@@ -1,0 +1,78 @@
+import uuid
+from typing import List, Optional
+from fastapi import APIRouter, Depends, UploadFile, File, Form, Query, status
+from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.database import get_db
+from app.schemas.document import DocumentUploadResponse, DocumentListItem, DocumentDetail, DocumentStatusResponse
+from app.services.document_service import DocumentService
+from app.services.learning_path_service import delete_paths_for_conversation
+from app.dependencies import get_current_active_user
+from app.models.user import User
+
+router = APIRouter()
+
+
+@router.post(
+    "/upload",
+    response_model=DocumentUploadResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Upload tài liệu PDF vào một phiên chat",
+)
+async def upload_document(
+    file: UploadFile = File(..., description="File PDF (tối đa 50MB)"),
+    conversation_id: str = Form(..., min_length=1, max_length=64),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    return await DocumentService.save_uploaded_pdf(db, file, current_user.id, conversation_id)
+
+
+@router.get("/", response_model=List[DocumentListItem], summary="Lấy danh sách tài liệu")
+async def list_documents(
+    conversation_id: Optional[str] = Query(None, description="Chỉ lấy tài liệu của phiên này"),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    return await DocumentService.get_user_documents(db, current_user.id, conversation_id)
+
+
+@router.delete("/conversation/{conversation_id}", summary="Xóa toàn bộ dữ liệu của một phiên")
+async def delete_conversation_documents(
+    conversation_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    # Xóa tài liệu → Quiz / FlashcardSet / Summary tự xóa theo (FK ondelete CASCADE)
+    count = await DocumentService.delete_conversation_documents(db, conversation_id, current_user.id)
+    # LearningPath không có FK tới document nên phải xóa tay theo conversation_id
+    await delete_paths_for_conversation(db, current_user.id, conversation_id)
+    await db.commit()
+    return {"success": True, "deleted": count}
+
+
+@router.get("/{id}", response_model=DocumentDetail, summary="Lấy chi tiết tài liệu")
+async def get_document(
+    id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    return await DocumentService.get_document_by_id(db, id, current_user.id)
+
+
+@router.get("/{id}/status", response_model=DocumentStatusResponse, summary="Kiểm tra trạng thái xử lý PDF")
+async def get_document_status(
+    id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    return await DocumentService.get_document_by_id(db, id, current_user.id)
+
+
+@router.delete("/{id}", status_code=status.HTTP_200_OK, summary="Xóa tài liệu")
+async def delete_document(
+    id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    await DocumentService.delete_document(db, id, current_user.id)
+    return {"success": True, "message": "Xóa tài liệu thành công."}

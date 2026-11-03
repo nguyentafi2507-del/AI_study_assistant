@@ -1,0 +1,79 @@
+﻿# app/services/summary_service.py
+# Tóm tắt tài liệu, gắn theo đoạn chat.
+
+import uuid
+from typing import List
+
+from fastapi import HTTPException
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.study_content import Summary
+from app.services.ai_service import AIService
+from app.services.session_utils import get_ready_document
+
+STYLE_GUIDE = {
+    "brief": "Tóm tắt ngắn gọn trong 1-2 đoạn.",
+    "detailed": "Tóm tắt chi tiết, chia thành các mục có tiêu đề rõ ràng.",
+    "bullet_points": "Tóm tắt thành danh sách gạch đầu dòng các ý chính.",
+}
+
+SUMMARY_PROMPT = """Bạn là trợ lý học tập. Hãy tóm tắt tài liệu bên dưới bằng tiếng Việt, chỉ dựa trên nội dung tài liệu, không bịa.
+{style_guide}
+
+=== NỘI DUNG TÀI LIỆU ===
+{context}
+=== HẾT TÀI LIỆU ===
+
+Bản tóm tắt:"""
+
+
+async def generate_summary(
+    db: AsyncSession, user_id: uuid.UUID, conversation_id: str, document_id: uuid.UUID, style: str
+) -> Summary:
+    doc = await get_ready_document(db, document_id, user_id, conversation_id)
+
+    ai = AIService()
+    chunks = await ai.retrieve_relevant_chunks(doc.id, "nội dung chính và kết luận của tài liệu", k=12)
+    if not chunks:
+        raise HTTPException(status_code=404, detail="Không tìm thấy nội dung trong tài liệu.")
+
+    content = await ai.generate_with_context(SUMMARY_PROMPT, chunks, style_guide=STYLE_GUIDE[style])
+
+    summary = Summary(
+        user_id=user_id,
+        conversation_id=conversation_id,
+        document_id=doc.id,
+        style=style,
+        content=content,
+    )
+    db.add(summary)
+    await db.commit()
+    await db.refresh(summary)
+    return summary
+
+
+async def list_summaries(db: AsyncSession, user_id: uuid.UUID, conversation_id: str) -> List[Summary]:
+    result = await db.execute(
+        select(Summary)
+        .where(Summary.user_id == user_id, Summary.conversation_id == conversation_id)
+        .order_by(Summary.created_at.desc())
+    )
+    return list(result.scalars().all())
+
+
+async def get_summary(
+    db: AsyncSession, summary_id: uuid.UUID, user_id: uuid.UUID, conversation_id: str
+) -> Summary:
+    summary = (
+        await db.execute(
+            select(Summary).where(
+                Summary.id == summary_id,
+                Summary.user_id == user_id,
+                Summary.conversation_id == conversation_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if summary is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy bản tóm tắt trong đoạn chat này.")
+    return summary

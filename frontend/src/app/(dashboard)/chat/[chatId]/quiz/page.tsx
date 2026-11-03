@@ -1,0 +1,322 @@
+"use client";
+
+import { use, useState } from "react";
+import { FileQuestion, CheckCircle, XCircle, Plus, BookOpen, Loader2, ArrowLeft } from "lucide-react";
+import { RightPanel } from "@/components/layout/RightPanel";
+import { useGenerateQuiz, useQuizzes, useReadyDocs } from "@/hooks/useStudy";
+import type { Quiz } from "@/types/study";
+
+const DIFFICULTY_LABEL: Record<string, string> = { easy: "Dễ", medium: "Vừa", hard: "Khó" };
+
+const selectStyle = {
+  background: "var(--bg-elevated)",
+  border: "1px solid var(--border-default)",
+  color: "var(--text-primary)",
+};
+
+export default function QuizPage({ params }: { params: Promise<{ chatId: string }> }) {
+  const { chatId } = use(params);
+  const { data: quizzes = [], isLoading } = useQuizzes(chatId);
+  const readyDocs = useReadyDocs(chatId);
+  const generate = useGenerateQuiz(chatId);
+
+  const [showForm, setShowForm] = useState(false);
+  const [documentId, setDocumentId] = useState("");
+  const [numQuestions, setNumQuestions] = useState(5);
+  const [difficulty, setDifficulty] = useState("medium");
+
+  // Đang làm bài
+  const [active, setActive] = useState<Quiz | null>(null);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [submitted, setSubmitted] = useState(false);
+
+  const selectedDoc = documentId || readyDocs[0]?.id || "";
+
+  const handleGenerate = () => {
+    if (!selectedDoc) return;
+    generate.mutate(
+      { document_id: selectedDoc, num_questions: numQuestions, difficulty },
+      { onSuccess: () => setShowForm(false) }
+    );
+  };
+
+  const startQuiz = (quiz: Quiz) => {
+    setActive(quiz);
+    setAnswers({});
+    setSubmitted(false);
+  };
+
+  // ───────── Màn hình làm bài ─────────
+  if (active) {
+    const score = active.questions.filter((q) => answers[q.id] === q.correct_answer).length;
+    const percent = Math.round((score / active.questions.length) * 100);
+    const allAnswered = active.questions.every((q) => answers[q.id]);
+
+    return (
+      <div className="flex h-full">
+        <div className="flex-1 overflow-y-auto px-8 py-8 animate-fade-in">
+          <button
+            onClick={() => setActive(null)}
+            className="flex items-center gap-1 text-sm mb-4"
+            style={{ color: "var(--text-secondary)" }}
+          >
+            <ArrowLeft size={14} /> Quay lại danh sách
+          </button>
+          <h1 className="text-xl font-bold mb-1" style={{ color: "var(--text-primary)" }}>
+            {active.title}
+          </h1>
+          <p className="text-xs mb-6" style={{ color: "var(--text-muted)" }}>
+            {active.questions.length} câu hỏi · Độ khó {DIFFICULTY_LABEL[active.difficulty]}
+          </p>
+
+          {submitted && (
+            <div
+              className="p-4 rounded-2xl mb-6"
+              style={{ background: "rgba(99,102,241,0.1)", border: "1px solid rgba(99,102,241,0.25)" }}
+            >
+              <p className="text-lg font-bold" style={{ color: "var(--text-primary)" }}>
+                {score}/{active.questions.length} câu đúng ({percent}%)
+              </p>
+            </div>
+          )}
+
+          <div className="space-y-5">
+            {active.questions.map((q, i) => (
+              <div
+                key={q.id}
+                className="p-4 rounded-2xl"
+                style={{ background: "var(--bg-secondary)", border: "1px solid var(--border-subtle)" }}
+              >
+                <p className="text-sm font-medium mb-3" style={{ color: "var(--text-primary)" }}>
+                  Câu {i + 1}. {q.question_text}
+                </p>
+                <div className="space-y-2">
+                  {(q.options ?? []).map((opt) => {
+                    const chosen = answers[q.id] === opt;
+                    const isCorrect = opt === q.correct_answer;
+                    let border = "var(--border-default)";
+                    let bg = "transparent";
+                    if (submitted && isCorrect) {
+                      border = "#22c55e";
+                      bg = "rgba(34,197,94,0.1)";
+                    } else if (submitted && chosen) {
+                      border = "#ef4444";
+                      bg = "rgba(239,68,68,0.1)";
+                    } else if (chosen) {
+                      border = "var(--accent-from)";
+                      bg = "rgba(99,102,241,0.1)";
+                    }
+                    return (
+                      <button
+                        key={opt}
+                        disabled={submitted}
+                        onClick={() => setAnswers((a) => ({ ...a, [q.id]: opt }))}
+                        className="w-full text-left px-4 py-2.5 rounded-xl text-sm transition-colors"
+                        style={{ border: `1px solid ${border}`, background: bg, color: "var(--text-primary)" }}
+                      >
+                        {opt}
+                      </button>
+                    );
+                  })}
+                </div>
+                {submitted && (
+                  <div className="mt-3 flex gap-2 text-xs" style={{ color: "var(--text-secondary)" }}>
+                    {answers[q.id] === q.correct_answer ? (
+                      <CheckCircle size={14} color="#22c55e" className="flex-shrink-0 mt-0.5" />
+                    ) : (
+                      <XCircle size={14} color="#ef4444" className="flex-shrink-0 mt-0.5" />
+                    )}
+                    <span>{q.explanation ?? `Đáp án đúng: ${q.correct_answer}`}</span>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-6 flex gap-3">
+            {!submitted ? (
+              <button
+                disabled={!allAnswered}
+                onClick={() => setSubmitted(true)}
+                className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-40"
+                style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
+              >
+                Nộp bài
+              </button>
+            ) : (
+              <button
+                onClick={() => startQuiz(active)}
+                className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white"
+                style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
+              >
+                Làm lại
+              </button>
+            )}
+          </div>
+        </div>
+        <RightPanel />
+      </div>
+    );
+  }
+
+  // ───────── Danh sách quiz của đoạn chat ─────────
+  return (
+    <div className="flex h-full">
+      <div className="flex-1 overflow-y-auto px-8 py-8 animate-fade-in">
+        <div className="flex items-center justify-between mb-8">
+          <div>
+            <div className="flex items-center gap-3 mb-1">
+              <div
+                className="flex items-center justify-center w-10 h-10 rounded-xl"
+                style={{ background: "rgba(245,158,11,0.15)", border: "1px solid rgba(245,158,11,0.3)" }}
+              >
+                <FileQuestion size={20} color="#f59e0b" />
+              </div>
+              <h1 className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>
+                Quiz
+              </h1>
+            </div>
+            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+              Câu hỏi trắc nghiệm tạo từ tài liệu của đoạn chat này
+            </p>
+          </div>
+          <button
+            onClick={() => setShowForm((v) => !v)}
+            className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white transition-all"
+            style={{
+              background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))",
+              boxShadow: "0 4px 16px rgba(99,102,241,0.3)",
+            }}
+          >
+            <Plus size={15} />
+            Tạo Quiz mới
+          </button>
+        </div>
+
+        {showForm && (
+          <div
+            className="p-5 rounded-2xl mb-6 space-y-4"
+            style={{ background: "var(--bg-secondary)", border: "1px solid var(--border-default)" }}
+          >
+            {readyDocs.length === 0 ? (
+              <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+                Đoạn chat này chưa có tài liệu sẵn sàng. Hãy upload PDF ở khung bên phải và chờ đến khi hiện
+                &quot;Sẵn sàng&quot;.
+              </p>
+            ) : (
+              <>
+                <label className="block text-xs" style={{ color: "var(--text-muted)" }}>
+                  Tài liệu nguồn
+                  <select
+                    value={selectedDoc}
+                    onChange={(e) => setDocumentId(e.target.value)}
+                    className="mt-1 w-full px-3 py-2 rounded-xl text-sm"
+                    style={selectStyle}
+                  >
+                    {readyDocs.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="grid grid-cols-2 gap-4">
+                  <label className="block text-xs" style={{ color: "var(--text-muted)" }}>
+                    Số câu hỏi
+                    <input
+                      type="number"
+                      min={1}
+                      max={20}
+                      value={numQuestions}
+                      onChange={(e) => setNumQuestions(Math.min(20, Math.max(1, Number(e.target.value) || 1)))}
+                      className="mt-1 w-full px-3 py-2 rounded-xl text-sm"
+                      style={selectStyle}
+                    />
+                  </label>
+                  <label className="block text-xs" style={{ color: "var(--text-muted)" }}>
+                    Độ khó
+                    <select
+                      value={difficulty}
+                      onChange={(e) => setDifficulty(e.target.value)}
+                      className="mt-1 w-full px-3 py-2 rounded-xl text-sm"
+                      style={selectStyle}
+                    >
+                      <option value="easy">Dễ</option>
+                      <option value="medium">Vừa</option>
+                      <option value="hard">Khó</option>
+                    </select>
+                  </label>
+                </div>
+                <button
+                  onClick={handleGenerate}
+                  disabled={generate.isPending}
+                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-60"
+                  style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
+                >
+                  {generate.isPending && <Loader2 size={14} className="animate-spin" />}
+                  {generate.isPending ? "AI đang tạo câu hỏi..." : "Tạo quiz"}
+                </button>
+              </>
+            )}
+          </div>
+        )}
+
+        <h2 className="text-base font-semibold mb-4" style={{ color: "var(--text-primary)" }}>
+          Quiz của đoạn chat này
+        </h2>
+
+        {isLoading ? (
+          <Loader2 size={18} className="animate-spin" style={{ color: "var(--text-muted)" }} />
+        ) : quizzes.length === 0 ? (
+          <div
+            className="p-6 rounded-2xl text-center"
+            style={{ background: "var(--bg-secondary)", border: "1px dashed var(--border-default)" }}
+          >
+            <BookOpen size={24} className="mx-auto mb-2" style={{ color: "var(--text-muted)" }} />
+            <p className="text-sm font-medium" style={{ color: "var(--text-secondary)" }}>
+              Chưa có quiz nào trong đoạn chat này
+            </p>
+            <p className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>
+              Chọn &quot;Tạo Quiz mới&quot; để AI ra đề từ tài liệu của đoạn chat
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {quizzes.map((quiz) => (
+              <div
+                key={quiz.id}
+                className="flex items-center gap-4 p-4 rounded-2xl"
+                style={{ background: "var(--bg-secondary)", border: "1px solid var(--border-subtle)" }}
+              >
+                <div
+                  className="flex items-center justify-center w-10 h-10 rounded-xl flex-shrink-0"
+                  style={{ background: "rgba(245,158,11,0.1)", border: "1px solid rgba(245,158,11,0.2)" }}
+                >
+                  <FileQuestion size={18} color="#f59e0b" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium truncate" style={{ color: "var(--text-primary)" }}>
+                    {quiz.title}
+                  </p>
+                  <p className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>
+                    {quiz.questions.length} câu hỏi · {DIFFICULTY_LABEL[quiz.difficulty]} ·{" "}
+                    {new Date(quiz.created_at).toLocaleDateString("vi-VN")}
+                  </p>
+                </div>
+                <button
+                  onClick={() => startQuiz(quiz)}
+                  className="px-4 py-1.5 rounded-lg text-xs font-semibold text-white"
+                  style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
+                >
+                  Bắt đầu
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <RightPanel />
+    </div>
+  );
+}

@@ -1,0 +1,21 @@
+from abc import ABC, abstractmethod
+from typing import List, Dict, Any
+
+class BaseLLMProvider(ABC):
+    """Interface trừu tượng định nghĩa các hành động giao tiếp với LLM."""
+    
+    @abstractmethod
+    async def generate(self, prompt: str, system_prompt: str = None, **kwargs) -> str:
+        """Sinh văn bản từ prompt."""
+        pass
+
+    @abstractmethod
+    async def embed(self, text: str) -> List[float]:
+        """Tạo vector embedding cho đoạn văn bản."""
+        pass
+
+    @abstractmethod
+    async def generate_structured(self, prompt: str, schema: Dict[str, Any], system_prompt: str = None, **kwargs) -> Dict[str, Any]:
+        """Sinh dữ liệu có cấu trúc (JSON) đảm bảo khớp với schema yêu cầu."""
+        pass
+
