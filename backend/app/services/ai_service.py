@@ -1,24 +1,25 @@
 import uuid
+import logging
 from typing import List, Dict, Any
-from app.ai.ollama_provider import OllamaProvider
+
 from app.ai.base_provider import BaseLLMProvider
 from app.ai.embeddings import EmbeddingService
 from app.ai.vector_store import VectorStore
 from app.config import settings
+from app.ai.factory import build_provider
+
+logger = logging.getLogger(__name__)
+
 
 class AIService:
     """Service điều phối toàn bộ AI pipeline bao gồm RAG và LLM generation."""
-    
+
     def __init__(self):
         self.embedding_service = EmbeddingService()
         self.vector_store = VectorStore()
-        
+
     def get_llm_provider(self) -> BaseLLMProvider:
-        """Factory trả về LLM provider dựa trên biến môi trường."""
-        if settings.LLM_PROVIDER == "ollama":
-            return OllamaProvider()
-        # Mở rộng cho openai, gemini ở đây
-        return OllamaProvider()
+        return build_provider(settings.LLM_PROVIDER)
 
     async def retrieve_relevant_chunks(self, document_id: uuid.UUID, query: str, k: int = 5) -> List[str]:
         """Thực hiện RAG: Embed câu query và lấy các chunk tài liệu liên quan nhất từ Qdrant."""

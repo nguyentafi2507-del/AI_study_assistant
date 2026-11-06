@@ -1,293 +1,284 @@
-﻿# 📁 Cấu trúc thư mục — AI Study Assistant
+# 📁 Cấu trúc thư mục — AI Study Assistant
 
-> Tài liệu mô tả chi tiết cấu trúc toàn bộ project, vai trò từng file/folder và mối quan hệ giữa chúng.
+> Tài liệu mô tả chi tiết cấu trúc toàn bộ dự án, vai trò từng file/thư mục và luồng tương tác giữa các thành phần. Cập nhật chính xác theo codebase hiện tại.
 
 ---
 
-## 🗂️ Tổng quan cây thư mục
+## 🗂️ Tổng quan cây thư mục gốc
 
 ```
-AI study assistant/
-├── .env                         # Biến môi trường (DB, Redis, LLM keys, JWT secret)
-├── .env.example                 # Template cấu hình môi trường
-├── .gitignore
-├── docker-compose.yml           # Orchestrate: backend, frontend, postgres, redis, qdrant, celery
-├── README.md                    # Tổng quan project
-├── STRUCTURE.md                 # File này — mô tả cấu trúc thư mục
-├── READING_ORDER.md             # Thứ tự đọc code theo luồng xử lý
-├── LICENSE
+AI_study_assistant/
+├── .env                         # Biến môi trường local (DB, Redis, LLM API keys, JWT secret)
+├── .env.example                 # Template cấu hình mẫu kèm giải thích từng biến
+├── .gitignore                   # Quy tắc bỏ qua file (Python, Node, Docker, Uploads, Cache, OS)
+├── docker-compose.yml           # Khởi chạy toàn bộ hệ thống: backend, frontend, postgres, redis, qdrant, celery
+├── README.md                    # Tài liệu tổng quan dự án, badges, tính năng, hướng dẫn nhanh
+├── ROADMAP.md                   # Kế hoạch phát triển, các mốc MVP (MVP 1, 2, 3) và timeline
+├── STRUCTURE.md                 # Tài liệu này — bản đồ kiến trúc chi tiết của dự án
+├── LICENSE                      # Giấy phép mã nguồn mở (MIT License)
+├── link swagger ui              # File ghi chú nhanh địa chỉ UI: Frontend, API docs, Qdrant dashboard
 │
-├── backend/                     # Python FastAPI — API server & business logic
-├── frontend/                    # Next.js 16 — React UI
-├── docs/                        # Tài liệu bổ sung
-├── infra/                       # Infrastructure config (Nginx, scripts)
-└── uploads/                     # Thư mục lưu file PDF người dùng upload (root-level)
+├── backend/                     # Python FastAPI — REST API server, RAG pipeline, Celery worker
+├── frontend/                    # Next.js 16 (React 19) — Giao diện dashboard học tập
+├── docs/                        # Tài liệu kỹ thuật chi tiết (Setup, API, Architecture, Contributing)
+├── infra/                       # Cấu hình hạ tầng (Nginx reverse proxy, shell scripts khởi tạo)
+└── uploads/                     # Thư mục lưu file PDF upload ở cấp dự án (chứa .gitkeep)
 ```
 
 ---
 
 ## 🐍 Backend (`backend/`)
 
+Toàn bộ backend được xây dựng trên **FastAPI**, sử dụng kiến trúc phân tầng (Controller/Router → Service → Model/Repository) kết hợp tác vụ xử lý nền với **Celery + Redis** và tìm kiếm vector qua **Qdrant**.
+
 ```
 backend/
-├── Dockerfile
-├── .dockerignore
-├── alembic.ini                  # Cấu hình Alembic migration tool
-├── requirements.txt             # Python dependencies
-├── pyproject.toml               # Project metadata & tool config
+├── Dockerfile                   # Docker build file cho backend API & Celery worker
+├── .dockerignore                # Các file bỏ qua khi đóng gói Docker image
+├── alembic.ini                  # File cấu hình migration database với Alembic
+├── requirements.txt             # Danh sách thư viện Python (FastAPI, SQLAlchemy, LangChain, Qdrant...)
+├── pyproject.toml               # Cấu hình công cụ & metadata dự án Python
 │
 ├── alembic/
-│   ├── env.py                   # Alembic environment: kết nối DB async, import models
-│   └── versions/                # Thư mục chứa các file migration (hiện còn trống)
+│   ├── env.py                   # Môi trường chạy Alembic: nạp model SQLAlchemy & kết nối async
+│   └── versions/                # Thư mục chứa các file migration tự động sinh (alembic revisions)
 │
-├── uploads/                     # Thư mục lưu file PDF (backend-level, dùng trong Docker)
+├── uploads/
+│   └── .gitkeep                 # Thư mục mount file upload bên trong container backend
 │
 └── app/
     ├── __init__.py
-    ├── main.py                  # FastAPI app entrypoint: khởi tạo app, CORS, mount router
-    ├── config.py                # Settings từ .env (Pydantic BaseSettings)
-    ├── dependencies.py          # FastAPI dependencies: get_db(), get_current_user()
+    ├── main.py                  # Entry point FastAPI: nạp CORS, custom middleware, routes & startup event
+    ├── config.py                # Quản lý cài đặt cấu hình từ .env thông qua Pydantic Settings
+    ├── dependencies.py          # Dependency Injection (get_db, get_current_user, get_current_active_user)
     │
-    ├── core/                    # Utilities & infrastructure cốt lõi
-    │   ├── database.py          # Async SQLAlchemy engine, SessionLocal, Base declarative
-    │   ├── security.py          # JWT encode/decode, bcrypt hash/verify password
-    │   ├── middleware.py        # Request logging, error handling middleware
-    │   ├── exceptions.py        # Custom HTTP exceptions (AppException, 401, 403, 404...)
-    │   ├── logging.py           # Logger setup
-    │   └── pdf_extractor.py     # PyMuPDF: trích xuất text từ file PDF
+    ├── core/                    # Hạ tầng nền tảng & tiện ích cốt lõi
+    │   ├── __init__.py
+    │   ├── database.py          # Cấu hình Async SQLAlchemy Engine, async_sessionmaker, Base Declarative
+    │   ├── security.py          # Tiện ích bảo mật: băm mật khẩu (bcrypt), mã hóa/giải mã JWT token
+    │   ├── middleware.py        # Middleware tùy biến: log thời gian request, RateLimitMiddleware
+    │   ├── exceptions.py        # Định nghĩa các Custom Exception và hàm đăng ký handler toàn cục
+    │   ├── logging.py           # Thiết lập cấu hình ghi log định dạng chuẩn cho toàn ứng dụng
+    │   └── pdf_extractor.py     # Module trích xuất văn bản và đếm trang PDF dùng PyMuPDF (fitz)
     │
-    ├── models/                  # SQLAlchemy ORM models (ánh xạ tới bảng PostgreSQL)
-    │   ├── __init__.py          # Import tất cả models để Alembic nhận diện
-    │   ├── user.py              # Model: User (id, email, hashed_password, created_at...)
-    │   ├── document.py          # Model: Document (id, user_id, filename, status, chunks...)
-    │   ├── study_content.py     # Model: ChatMessage, Quiz, Flashcard, Summary
-    │   ├── learning_path.py     # Model: LearningPath, LearningStep
-    │   └── progress.py          # Model: UserProgress (theo dõi tiến trình học)
+    ├── models/                  # SQLAlchemy ORM Models (ánh xạ cấu trúc bảng PostgreSQL)
+    │   ├── __init__.py          # Export toàn bộ models để Alembic và Base.metadata nhận diện
+    │   ├── user.py              # Model: User (id, email, hashed_password, is_active, created_at...)
+    │   ├── document.py          # Model: Document & DocumentChunk (quan hệ 1-N, lưu chunk & số token)
+    │   ├── study_content.py     # Model: Quiz, QuizQuestion, FlashcardSet, Flashcard, Summary
+    │   ├── learning_path.py     # Model: LearningPath, LearningStep (lộ trình học theo từng bước)
+    │   └── progress.py          # Model: UserProgress (theo dõi điểm số và mức độ hoàn thành bài học)
     │
-    ├── schemas/                 # Pydantic schemas — request/response validation & serialization
-    │   ├── auth.py              # RegisterRequest, LoginRequest, TokenResponse, UserOut
-    │   ├── document.py          # DocumentCreate, DocumentOut, DocumentStatus
-    │   ├── study.py             # ChatRequest, ChatResponse, QuizOut, FlashcardOut, SummaryOut
-    │   ├── learning_path.py     # LearningPathRequest, LearningPathOut, LearningStepOut
-    │   └── progress.py          # ProgressOut, ProgressUpdate
+    ├── schemas/                 # Pydantic Schemas (Validation dữ liệu Request/Response API)
+    │   ├── __init__.py
+    │   ├── auth.py              # Schemas: Đăng ký, đăng nhập, cấp lại token, thông tin User profile
+    │   ├── document.py          # Schemas: Upload response, danh sách document, trạng thái xử lý
+    │   ├── study.py             # Schemas: ChatRequest/Response, Quiz, Flashcard review, Summary
+    │   ├── learning_path.py     # Schemas: Yêu cầu tạo lộ trình, dữ liệu trả về của từng step
+    │   └── progress.py          # Schemas: Dữ liệu theo dõi tiến trình và cập nhật kết quả ôn tập
     │
-    ├── api/                     # API layer — routing
-    │   ├── router.py            # APIRouter tổng hợp: mount tất cả v1 routers vào /api/v1
+    ├── api/                     # Lớp Controller tiếp nhận HTTP Request
+    │   ├── __init__.py
+    │   ├── router.py            # Gom tất cả các router v1 vào tiền tố chung `/api/v1`
     │   └── v1/
     │       ├── __init__.py
-    │       ├── auth.py          # POST /auth/register, /auth/login, /auth/refresh, /auth/logout
-    │       ├── documents.py     # POST /documents/upload, GET /documents, DELETE /documents/{id}
-    │       ├── study.py         # POST /study/chat, /study/quiz, /study/flashcards, /study/summary
-    │       ├── learning_path.py # POST /learning-path/generate, GET /learning-path
-    │       └── progress.py      # GET /progress, POST /progress/update
+    │       ├── auth.py          # Endpoints: /auth/register, /auth/login, /auth/refresh, /auth/me
+    │       ├── documents.py     # Endpoints: /documents/upload, /documents, /documents/{id}
+    │       ├── study.py         # Endpoints: /study/chat, /study/quiz, /study/flashcards, /study/summary
+    │       ├── learning_path.py # Endpoints: /learning-path/generate, /learning-path
+    │       └── progress.py      # Endpoints: /progress, /progress/update
     │
-    ├── services/                # Business logic layer
-    │   ├── auth_service.py      # Đăng ký, đăng nhập, tạo/refresh JWT, logout
-    │   ├── document_service.py  # Lưu PDF, trigger Celery task, list/delete documents
-    │   ├── ai_service.py        # RAG pipeline: vector search + LLM generate
-    │   ├── quiz_service.py      # Tạo quiz từ tài liệu qua LLM
-    │   ├── flashcard_service.py # Tạo flashcard/mnemonic từ tài liệu qua LLM
-    │   ├── summary_service.py   # Tóm tắt tài liệu qua LLM
-    │   ├── learning_path_service.py # Tạo lộ trình học cá nhân hóa
-    │   └── progress_service.py  # Cập nhật & truy vấn tiến trình học
+    ├── services/                # Tầng Business Logic xử lý nghiệp vụ chính
+    │   ├── __init__.py
+    │   ├── auth_service.py      # Nghiệp vụ xác thực người dùng, cấp phát và refresh token
+    │   ├── document_service.py  # Lưu file PDF cục bộ, kích hoạt tác vụ Celery nền, xóa tài liệu
+    │   ├── session_utils.py     # Tiện ích phiên chat: kiểm tra tài liệu thuộc phiên, parse JSON từ LLM
+    │   ├── ai_service.py        # Bộ điều phối RAG: tìm kiếm vector tương đồng và gửi context tới LLM
+    │   ├── quiz_service.py      # Nghiệp vụ tạo câu hỏi trắc nghiệm, lưu trữ và chấm điểm quiz
+    │   ├── flashcard_service.py # Nghiệp vụ sinh bộ thẻ nhớ kèm mnemonic, lưu log review (SRS)
+    │   ├── summary_service.py   # Nghiệp vụ tóm tắt tài liệu theo phong cách yêu cầu
+    │   ├── learning_path_service.py # Nghiệp vụ sinh lộ trình học cá nhân hóa theo mục tiêu
+    │   └── progress_service.py  # Quản lý và thống kê tiến độ học tập của người dùng
     │
-    ├── ai/                      # AI / LLM integration layer
-    │   ├── base_provider.py     # Abstract BaseLLMProvider (interface chung cho mọi LLM)
-    │   ├── ollama_provider.py   # Ollama local LLM (llama3, mistral, nomic-embed-text)
-    │   ├── gemini_provider.py   # Google Gemini (langchain-google-genai)
-    │   ├── openai_provider.py   # OpenAI GPT (langchain-openai)
-    │   ├── embeddings.py        # Tạo vector embeddings từ text chunks
-    │   ├── vector_store.py      # Qdrant wrapper: upsert, search similarity
-    │   └── prompts/             # Prompt templates cho từng tính năng
+    ├── ai/                      # Tầng tích hợp Trí tuệ Nhân tạo & Vector Store
+    │   ├── __init__.py
+    │   ├── base_provider.py     # Abstract Class BaseLLMProvider (định nghĩa chuẩn interface cho LLM)
+    │   ├── ollama_provider.py   # Triển khai provider cho Local LLM (Llama 3, Mistral qua Ollama)
+    │   ├── gemini_provider.py   # Triển khai provider cho Google Gemini (LangChain Google GenAI)
+    │   ├── openai_provider.py   # Triển khai provider cho OpenAI GPT (AsyncOpenAI SDK, structured JSON)
+    │   ├── embeddings.py        # Dịch vụ sinh vector embeddings từ text chunks
+    │   ├── vector_store.py      # Lớp bao bọc Qdrant client: tạo collection, upsert vector, search k-NN
+    │   └── prompts/             # Quản lý các prompt templates chuyên biệt
+    │       ├── __init__.py
     │       ├── quiz_prompt.py
     │       ├── flashcard_prompt.py
-    │       ├── summary_prompt.py
-    │       └── learning_path_prompt.py
+    │       └── summary_prompt.py
     │
-    ├── tasks/                   # Celery background tasks
-    │   ├── celery_app.py        # Khởi tạo Celery app, kết nối Redis broker
-    │   ├── document_tasks.py    # process_pdf_task: extract → chunk → embed → Qdrant
-    │   └── email_tasks.py       # (stub) Task gửi email thông báo
+    ├── tasks/                   # Các tác vụ xử lý nền bất đồng bộ (Celery Worker)
+    │   ├── __init__.py
+    │   ├── celery_app.py        # Khởi tạo Celery application, kết nối Redis Broker & Backend
+    │   ├── document_tasks.py    # `process_pdf_task`: Trích xuất text → Chunking → Embeddings → Lưu Qdrant & DB
+    │   └── email_tasks.py       # Tác vụ gửi email thông báo định kỳ (stub)
     │
-    └── tests/
-        ├── conftest.py          # Test fixtures (test DB, TestClient, test user)
-        ├── test_auth.py         # Tests cho auth endpoints
-        ├── test_documents.py    # Tests cho document endpoints
-        ├── test_quiz.py         # Tests cho quiz generation
-        └── test_learning_path.py # Tests cho learning path
+    └── tests/                   # Kiểm thử tự động (Pytest)
+        ├── __init__.py
+        ├── conftest.py          # Cấu hình fixtures dùng chung (DB in-memory, TestClient, Mock user)
+        ├── test_auth.py         # Kiểm thử luồng Đăng ký, Đăng nhập, Token Refresh
+        ├── test_documents.py    # Kiểm thử upload file PDF, xác thực định dạng, xóa tài liệu
+        ├── test_quiz.py         # Kiểm thử sinh bài thi trắc nghiệm
+        └── test_learning_path.py# Kiểm thử tạo lộ trình học tập
 ```
 
 ---
 
 ## ⚛️ Frontend (`frontend/`)
 
+Frontend xây dựng với **Next.js 16 (App Router)**, **React 19**, **TypeScript**, định kiểu giao diện bằng **TailwindCSS v4**, quản lý state với **Zustand** và đồng bộ dữ liệu server qua **TanStack React Query v5**. Mọi tính năng học tập (Chat, Quiz, Flashcard, Learning Path) được liên kết theo từng phiên làm việc cụ thể (`chatId`).
+
 ```
 frontend/
-├── Dockerfile
-├── .dockerignore
-├── .env.local                   # NEXT_PUBLIC_API_URL (trỏ tới backend)
-├── next.config.ts               # Next.js config (rewrites, image domains...)
-├── tsconfig.json                # TypeScript config
-├── package.json                 # Dependencies: Next 16, React 19, Zustand 5, TanStack Query v5...
-├── postcss.config.mjs           # PostCSS + TailwindCSS v4
-├── eslint.config.mjs            # ESLint config
+├── Dockerfile                   # Docker image cho Frontend (Node alpine)
+├── .dockerignore                # Danh sách file bỏ qua khi build Docker
+├── .env.local                   # URL trỏ tới Backend API (NEXT_PUBLIC_API_URL)
+├── .gitignore                   # Cấu hình bỏ qua của frontend (.next, node_modules...)
+├── AGENTS.md                    # Hướng dẫn quy tắc code cho các agent AI
+├── CLAUDE.md                    # Hướng dẫn ngữ cảnh phát triển cho Claude Code
+├── package.json                 # Khai báo dependencies & npm scripts (dev, build, start, lint)
+├── package-lock.json            # Lockfile cố định phiên bản các thư viện npm
+├── next.config.ts               # Cấu hình Next.js (rewrites, host, headers)
+├── tsconfig.json                # Cấu hình TypeScript compiler
+├── postcss.config.mjs           # Cấu hình PostCSS với TailwindCSS
+├── eslint.config.mjs            # Cấu hình kiểm tra chuẩn code ESLint
+├── README.md                    # Hướng dẫn chạy và thông tin riêng của frontend
 │
-├── public/                      # Static assets (favicon, images)
+├── public/                      # Static assets phục vụ trực tiếp bởi Next.js
+│   ├── file.svg
+│   ├── globe.svg
+│   ├── next.svg
+│   ├── vercel.svg
+│   └── window.svg
 │
 └── src/
-    ├── app/                     # Next.js App Router
-    │   ├── layout.tsx           # Root layout: Google Inter font + <Providers>
-    │   ├── page.tsx             # Root page: redirect tới /login hoặc /chat
-    │   ├── globals.css          # Global CSS: Tailwind directives, CSS variables, animations
+    ├── app/                     # Next.js App Router cấu trúc theo Route Groups
+    │   ├── favicon.ico
+    │   ├── globals.css          # CSS toàn cục, định nghĩa CSS variables, hiệu ứng gradient, animation
+    │   ├── layout.tsx           # Root layout: font Inter, nạp QueryClientProvider & Toaster
+    │   ├── page.tsx             # Trang điều hướng gốc: kiểm tra auth để chuyển tới /login hoặc /chat
     │   │
-    │   ├── (auth)/              # Auth route group — không có layout dashboard
-    │   │   ├── layout.tsx       # Auth layout: centered card, gradient background
+    │   ├── (auth)/              # Nhóm trang xác thực (giao diện biệt lập không có sidebar)
+    │   │   ├── layout.tsx       # Khung căn giữa với hiệu ứng nền chuyển màu
     │   │   ├── login/
-    │   │   │   └── page.tsx     # Trang đăng nhập (React Hook Form + Zod validation)
+    │   │   │   └── page.tsx     # Trang Đăng nhập (React Hook Form, validation, lưu JWT)
     │   │   └── register/
-    │   │       └── page.tsx     # Trang đăng ký
+    │   │       └── page.tsx     # Trang Đăng ký tài khoản người dùng mới
     │   │
-    │   └── (dashboard)/         # Dashboard route group — có Sidebar + RightPanel
-    │       ├── layout.tsx       # Dashboard layout: Auth Guard + 3-column grid
-    │       ├── chat/
-    │       │   ├── page.tsx     # Trang chat mặc định (redirect tới chatId mới)
-    │       │   └── [chatId]/
-    │       │       └── page.tsx # Trang chat theo session ID
-    │       ├── quiz/
-    │       │   └── page.tsx     # Trang Quiz Generator (chọn doc → generate → làm bài)
-    │       ├── flashcards/
-    │       │   └── page.tsx     # Trang Flashcard (3D flip, mnemonic, navigation)
-    │       └── learning-path/
-    │           └── page.tsx     # Trang Learning Path (nhập mục tiêu → AI tạo lộ trình)
+    │   └── (dashboard)/         # Nhóm trang chức năng chính (có layout Sidebar bên trái)
+    │       ├── layout.tsx       # Dashboard layout: Auth Guard bảo vệ + Sidebar điều hướng
+    │       └── chat/
+    │           ├── page.tsx     # Tự động chuyển tiếp vào phiên chat hợp lệ hoặc tạo phiên mới
+    │           └── [chatId]/
+    │               ├── layout.tsx # Layout cấp phiên chat
+    │               ├── page.tsx   # Trang Chat RAG chính theo chatId (kết hợp ChatWindow + RightPanel)
+    │               ├── quiz/
+    │               │   └── page.tsx # Màn hình tạo đề & làm trắc nghiệm tương tác với tài liệu của phiên
+    │               ├── flashcards/
+    │               │   └── page.tsx # Màn hình ôn tập Flashcard 3D flip, mnemonic, phím tắt ←/→/Space
+    │               └── learning-path/
+    │                   └── page.tsx # Màn hình hiển thị lộ trình học AI tạo theo tài liệu của phiên
     │
-    ├── components/              # React components tái sử dụng
-    │   ├── Providers.tsx        # QueryClientProvider + Toaster (react-hot-toast)
-    │   ├── chat/                # Components cho Chat UI
-    │   │   ├── ChatWindow.tsx   # Container chat: header + MessageList + ChatInput
-    │   │   ├── MessageList.tsx  # Render danh sách tin nhắn với auto-scroll
-    │   │   ├── MessageBubble.tsx # Hiển thị một tin nhắn (user/assistant, Markdown support)
-    │   │   ├── ChatInput.tsx    # Ô nhập tin nhắn, attach document, gửi (Enter / Button)
-    │   │   └── TypingIndicator.tsx # Hiệu ứng "AI đang trả lời..." (3 chấm nhảy)
-    │   └── layout/              # Components bố cục dashboard
-    │       ├── Sidebar.tsx      # Navigation trái: logo, menu (Chat/Quiz/Flashcard/Path), user info
-    │       └── RightPanel.tsx   # Panel phải: upload PDF drag-drop, danh sách tài liệu, trạng thái
+    ├── components/              # Các UI Component có thể tái sử dụng
+    │   ├── Providers.tsx        # Bọc QueryClientProvider (React Query) và Toast notifications
+    │   ├── chat/                # Các thành phần giao diện phục vụ màn hình Chat
+    │   │   ├── ChatWindow.tsx   # Khung chứa chat chính: Header, MessageList, ChatInput
+    │   │   ├── MessageList.tsx  # Danh sách tin nhắn hỗ trợ tự động cuộn xuống cuối
+    │   │   ├── MessageBubble.tsx# Bong bóng tin nhắn người dùng / AI, render Markdown & code syntax
+    │   │   ├── ChatInput.tsx    # Ô nhập tin nhắn, hỗ trợ @mention gắn thẻ tài liệu và phím tắt gửi
+    │   │   └── TypingIndicator.tsx # Hoạt ảnh ba chấm nhảy khi AI đang phản hồi
+    │   └── layout/              # Các khung bố cục chính của Dashboard
+    │       ├── Sidebar.tsx      # Thanh điều hướng trái: logo, menu tính năng, danh sách chat, user profile
+    │       └── RightPanel.tsx   # Cột phải: kéo thả upload PDF, hiển thị tiến độ Celery, danh sách doc của phiên
     │
-    ├── hooks/                   # Custom React hooks (giao tiếp API qua React Query)
+    ├── hooks/                   # Custom React Hooks giao tiếp Backend qua React Query
     │   ├── useAuth.ts           # useLogin(), useRegister(), useLogout(), useMe()
-    │   ├── useChat.ts           # useSendMessage(), useChatHistory(), useCreateChat()
-    │   └── useDocuments.ts      # useDocuments(), useUploadDocument(), useDeleteDocument()
+    │   ├── useChat.ts           # Quản lý danh sách conversation, gửi câu hỏi chat RAG
+    │   ├── useDocuments.ts      # useConversationDocuments(), useUploadDocument(), useDeleteDocument()
+    │   └── useStudy.ts          # useQuizzes(), useGenerateQuiz(), useFlashcardSets(), useReviewFlashcard()...
     │
-    ├── store/                   # Zustand global state stores
-    │   ├── authStore.ts         # auth state: user, accessToken, setAuth(), clearAuth()
-    │   ├── chatStore.ts         # chat state: messages, activeChatId, selectedDocs
-    │   └── documentStore.ts     # document state: documents list, uploadStatus
+    ├── store/                   # Quản lý Global State phía Client bằng Zustand
+    │   ├── authStore.ts         # Lưu trữ trạng thái đăng nhập, User info, Access Token (bền bỉ qua LocalStorage)
+    │   ├── chatStore.ts         # Quản lý danh sách cuộc hội thoại, phiên chat đang chọn
+    │   └── documentStore.ts     # Trạng thái danh sách tài liệu và tiến trình upload
     │
-    ├── lib/                     # Utility libraries
-    │   ├── api.ts               # Axios instance: baseURL, JWT header, auto-refresh interceptor
-    │   ├── auth.ts              # Auth API calls: login(), register(), refresh(), logout()
-    │   └── utils.ts             # cn() (clsx+tailwind-merge), formatDate(), formatFileSize()
+    ├── lib/                     # Thư viện tiện ích dùng chung
+    │   ├── api.ts               # Khởi tạo Axios client với cấu hình tự động gắn Bearer Token & auto-refresh
+    │   ├── auth.ts              # Các hàm gọi API xác thực thuần (login, register, refresh, logout)
+    │   └── utils.ts             # Hàm tiện ích: nối chuỗi class tailwind (cn), định dạng ngày tháng, kích thước file
     │
-    └── types/                   # TypeScript type definitions
-        ├── auth.ts              # User, LoginPayload, RegisterPayload, AuthTokens
-        ├── chat.ts              # Message, ChatSession, ChatRequest
-        └── document.ts          # Document, DocumentStatus, UploadResponse
+    └── types/                   # Định nghĩa các kiểu dữ liệu TypeScript (Strict Type Safety)
+        ├── auth.ts              # User, AuthTokens, LoginPayload, RegisterPayload
+        ├── chat.ts              # Message, Conversation, ChatRequest, ChatResponse
+        ├── document.ts          # DocumentItem, DocumentStatus, DocumentUploadResponse
+        └── study.ts             # Quiz, Question, FlashcardSet, Flashcard, LearningPath, Summary
 ```
 
 ---
 
-## 🏗️ Infrastructure & Config
+## 🏛️ Tài liệu dự án (`docs/`) & Hạ tầng (`infra/`)
 
 ```
-docker-compose.yml               # Services: backend, frontend, postgres, redis, qdrant, celery-worker
-.env                             # Tất cả biến môi trường (xem .env.example)
-.env.example                     # Template môi trường với mô tả từng biến
-│
-infra/
-├── nginx/                       # Nginx reverse proxy config
-└── scripts/                     # Utility scripts (setup, backup...)
-│
 docs/
-├── SETUP.md                     # Hướng dẫn cài đặt & chạy (Docker + Local)
-├── API.md                       # Tài liệu API endpoints
-├── ARCHITECTURE.md              # Mô tả kiến trúc chi tiết
-└── CONTRIBUTING.md              # Hướng dẫn đóng góp code
+├── SETUP.md                     # Hướng dẫn chi tiết thiết lập môi trường (Docker & Local cho 3 LLM Providers)
+├── API.md                       # Đặc tả chi tiết các REST API endpoints và định dạng payload
+├── ARCHITECTURE.md              # Sơ đồ và phân tích kiến trúc hệ thống, RAG pipeline & Celery task
+└── CONTRIBUTING.md              # Quy tắc đóng góp mã nguồn, branching model và commit convention
+
+infra/
+├── nginx/
+│   └── nginx.conf               # Cấu hình Nginx reverse proxy điều phối traffic tới frontend/backend
+└── scripts/
+    ├── init_db.sh               # Script khởi tạo cơ sở dữ liệu và bảng cần thiết
+    └── seed_data.sh             # Script nạp dữ liệu mẫu để chạy thử nghiệm
 ```
 
 ---
 
-## 🔗 Mối quan hệ giữa các layer
+## 🔗 Luồng tương tác giữa Frontend và Backend
 
 ```
-[Frontend]                         [Backend]
-                                   
-useAuth.ts (hook)          ←→      api/v1/auth.py (router)
-  → authStore.ts                     → auth_service.py
-  → lib/auth.ts                          → core/security.py (JWT)
-  → lib/api.ts (Axios)                   → models/user.py (DB)
+[ Frontend: Next.js 16 ]                           [ Backend: FastAPI ]
 
-useDocuments.ts (hook)     ←→      api/v1/documents.py (router)
-  → documentStore.ts                 → document_service.py
-  → RightPanel.tsx                       → tasks/document_tasks.py (Celery)
-                                              → core/pdf_extractor.py
-                                              → ai/embeddings.py
-                                              → ai/vector_store.py (Qdrant)
+1. Xác thực (Authentication)
+   useAuth.ts / lib/auth.ts  ────────(REST)───────►  api/v1/auth.py
+   (Zustand: authStore)                                └── auth_service.py ──► PostgreSQL (User)
 
-useChat.ts (hook)          ←→      api/v1/study.py (router)
-  → chatStore.ts                     → ai_service.py
-  → ChatWindow.tsx                       → ai/vector_store.py (search)
-  → MessageBubble.tsx                    → ai/base_provider.py
-  → ChatInput.tsx                            → ollama_provider.py
-                                              → gemini_provider.py
-                                              → openai_provider.py
-```
+2. Quản lý Tài liệu PDF (Async Processing)
+   RightPanel.tsx (Upload)   ────────(POST)───────►  api/v1/documents.py
+   useDocuments.ts                                     └── document_service.py (lưu file)
+                                                             └── Celery: process_pdf_task
+                                                                   ├── pdf_extractor.py (PyMuPDF)
+                                                                   ├── embeddings.py
+                                                                   ├── vector_store.py ──► Qdrant
+                                                                   └── PostgreSQL (Document, Chunks)
 
----
+3. Hỏi đáp RAG theo ngữ cảnh tài liệu
+   ChatWindow.tsx / ChatInput ───────(POST)───────►  api/v1/study.py (/chat)
+   useChat.ts                                          └── ai_service.py
+                                                             ├── Qdrant (truy xuất top-k chunks)
+                                                             └── BaseLLMProvider ──► Ollama / Gemini / OpenAI
 
-## ⚙️ Luồng dữ liệu tổng thể
-
-```
-[Browser]
-    │
-    ▼
-[Next.js App Router]
-  ├── (auth)/login  ──────────────────────────→  POST /api/v1/auth/login
-  │                                                  auth_service.py → JWT → authStore
-  │
-  └── (dashboard)/
-       ├── layout.tsx (Auth Guard: check authStore)
-       │
-       ├── [RightPanel] drag-drop PDF  ────────→  POST /api/v1/documents/upload
-       │                                             document_service.py
-       │                                               → Celery: process_pdf_task
-       │                                                   → pdf_extractor → embeddings → Qdrant
-       │
-       ├── chat/[chatId]  ─────────────────────→  POST /api/v1/study/chat
-       │     chatStore / useChat / ChatWindow        ai_service.py
-       │     MessageList / MessageBubble              → Qdrant (context search)
-       │     ChatInput / TypingIndicator              → BaseLLMProvider (generate)
-       │
-       ├── quiz/  ─────────────────────────────→  POST /api/v1/study/quiz
-       │                                             quiz_service.py + quiz_prompt.py
-       │
-       ├── flashcards/  ───────────────────────→  POST /api/v1/study/flashcards
-       │                                             flashcard_service.py + flashcard_prompt.py
-       │
-       └── learning-path/  ────────────────────→  POST /api/v1/learning-path/generate
-                                                      learning_path_service.py
-                                                      + learning_path_prompt.py
+4. Tính năng Học tập nâng cao
+   /chat/[chatId]/quiz       ───────(POST/GET)────►  api/v1/study.py (/quiz) ──► quiz_service.py
+   /chat/[chatId]/flashcards ───────(POST/GET)────►  api/v1/study.py (/flashcards) ──► flashcard_service.py
+   /chat/[chatId]/learning-path ────(POST/GET)────►  api/v1/learning_path.py ──► learning_path_service.py
 ```
 
 ---
 
-## 🔧 Nguyên tắc mở rộng
+## 🧭 Hướng dẫn mở rộng hệ thống
 
-| Muốn thêm... | Làm ở đâu |
+| Muốn làm gì? | Vị trí cần can thiệp |
 |---|---|
-| **LLM Provider mới** | Tạo file mới trong `backend/app/ai/`, kế thừa `BaseLLMProvider` |
-| **API Endpoint mới** | Thêm route trong `backend/app/api/v1/`, service trong `backend/app/services/` |
-| **Trang Dashboard mới** | Thêm folder trong `frontend/src/app/(dashboard)/` |
-| **Component mới** | Thêm trong `frontend/src/components/` |
-| **Custom Hook mới** | Thêm trong `frontend/src/hooks/`, kết nối với Zustand store |
-| **DB Model mới** | Thêm trong `backend/app/models/`, chạy `alembic revision --autogenerate` |
-| **Prompt mới** | Thêm file trong `backend/app/ai/prompts/` |
-| **Background Task mới** | Thêm trong `backend/app/tasks/` |
+| **Thêm LLM Provider mới** (vd: Anthropic Claude, Groq) | 1. Tạo file mới trong `backend/app/ai/`, kế thừa `BaseLLMProvider`.<br>2. Cập nhật phương thức factory trong `backend/app/services/ai_service.py`.<br>3. Bổ sung cấu hình vào `backend/app/config.py` và `.env.example`. |
+| **Thêm API Endpoint nghiệp vụ mới** | 1. Định nghĩa Schemas trong `backend/app/schemas/`.<br>2. Viết logic tại `backend/app/services/`.<br>3. Đăng ký endpoint trong `backend/app/api/v1/`. |
+| **Thêm bảng / Model Database mới** | 1. Tạo model mới trong `backend/app/models/` và export qua `__init__.py`.<br>2. Chạy lệnh: `alembic revision --autogenerate -m "tên_migration"` rồi `alembic upgrade head`. |
+| **Thêm trang chức năng theo đoạn chat** | 1. Thêm thư mục trong `frontend/src/app/(dashboard)/chat/[chatId]/ten-trang/`.<br>2. Bổ sung custom hook trong `frontend/src/hooks/useStudy.ts`.<br>3. Thêm link điều hướng trên Header hoặc Sidebar. |

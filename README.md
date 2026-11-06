@@ -1,6 +1,12 @@
-﻿# 🎓 AI Study Assistant
+# 🎓 AI Study Assistant
 
 > Trợ lý học tập thông minh sử dụng AI — phân tích PDF, chat RAG trực tiếp với tài liệu, tạo câu hỏi ôn tập, flashcard ghi nhớ, tổng hợp nội dung và lập lộ trình học cá nhân hóa.
+
+![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=flat-square&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.111+-009688?style=flat-square&logo=fastapi&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=nextdotjs&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)
+![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
 
 ---
 
@@ -133,6 +139,8 @@ Token hết hạn → Axios Interceptor tự động gọi POST /api/v1/auth/ref
 | 🚀 [docs/SETUP.md](./docs/SETUP.md) | Hướng dẫn cài đặt & chạy ứng dụng |
 | 🔌 [docs/API.md](./docs/API.md) | Tài liệu API endpoints |
 | 🏛️ [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | Mô tả kiến trúc chi tiết |
+| 🤝 [docs/CONTRIBUTING.md](./docs/CONTRIBUTING.md) | Hướng dẫn đóng góp code |
+| 🗺️ [ROADMAP.md](./ROADMAP.md) | Kế hoạch phát triển & MVP milestones |
 
 ---
 

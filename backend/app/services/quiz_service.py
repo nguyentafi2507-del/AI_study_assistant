@@ -12,19 +12,26 @@ from sqlalchemy.orm import selectinload
 from app.models.study_content import Quiz, QuizQuestion
 from app.services.ai_service import AIService
 from app.services.session_utils import get_ready_document, parse_llm_json
+import logging
+import re
+
+logger = logging.getLogger(__name__)
+
+_LETTER_RE = re.compile(r"^\s*([A-Da-d])\s*[\.\):\-]?\s*$")
+_PREFIX_RE = re.compile(r"^\s*[A-Da-d][\.\)]\s+")
 
 # Lưu ý: dấu { } literal phải viết {{ }} vì prompt được .format()
 QUIZ_PROMPT = """Bạn là giáo viên ra đề. Dựa CHỈ trên nội dung tài liệu bên dưới, hãy tạo đúng {num_questions} câu hỏi trắc nghiệm (MCQ) bằng tiếng Việt, độ khó: {difficulty}.
 
 Yêu cầu:
 - Mỗi câu có đúng 4 lựa chọn, trong đó có 1 đáp án đúng.
-- "correct_answer" phải trùng khớp nguyên văn với một phần tử trong "options".
+- "correct_answer" phải là NGUYÊN VĂN nội dung của đáp án đúng (không phải chữ cái A/B/C/D).
 - "explanation" giải thích ngắn gọn vì sao đáp án đó đúng.
 - Chỉ trả về một mảng JSON, không thêm chữ nào khác, không dùng markdown.
 
 Định dạng:
 [
-  {{"question_text": "...", "options": ["A", "B", "C", "D"], "correct_answer": "A", "explanation": "..."}}
+  {{"question_text": "Câu hỏi?", "options": ["nội dung lựa chọn 1", "nội dung lựa chọn 2", "nội dung lựa chọn 3", "nội dung lựa chọn 4"], "correct_answer": "nội dung lựa chọn 2", "explanation": "..."}}
 ]
 
 === NỘI DUNG TÀI LIỆU ===
@@ -33,6 +40,38 @@ Yêu cầu:
 
 JSON:"""
 
+
+def _normalize_question(it) -> QuizQuestion | None:
+    """Chuẩn hóa 1 câu hỏi từ AI. Trả None nếu không cứu được."""
+    if not isinstance(it, dict):
+        return None
+    text = it.get("question_text") or it.get("question")
+    raw_correct = it.get("correct_answer", it.get("answer"))
+    if not text or raw_correct is None:
+        return None
+
+    options = [_PREFIX_RE.sub("", str(o)).strip() for o in (it.get("options") or [])]
+    correct = str(raw_correct).strip()
+
+    if options:
+        m = _LETTER_RE.match(correct)
+        if m:  # model trả chữ cái: đổi sang nội dung lựa chọn tương ứng
+            idx = ord(m.group(1).upper()) - ord("A")
+            if idx < len(options):
+                correct = options[idx]
+        else:  # bỏ tiền tố "B. " và so khớp không phân biệt hoa thường
+            by_lower = {o.lower(): o for o in options}
+            correct = by_lower.get(_PREFIX_RE.sub("", correct).strip().lower(), correct)
+        if correct not in options:
+            return None
+
+    return QuizQuestion(
+        question_text=str(text),
+        question_type="MCQ" if options else "OPEN",
+        options=options or None,
+        correct_answer=correct,
+        explanation=it.get("explanation"),
+    )
 
 async def _load(db: AsyncSession, quiz_id: uuid.UUID) -> Quiz:
     return (
@@ -59,26 +98,21 @@ async def generate_quiz(
     try:
         items = parse_llm_json(raw)
         if isinstance(items, dict):
-            items = items.get("questions", [])
+            # Chấp nhận {"questions": [...]}, khóa khác chứa list, hoặc 1 câu đơn lẻ
+            items = items.get("questions") or next(
+                (v for v in items.values() if isinstance(v, list)), [items]
+            )
         questions: List[QuizQuestion] = []
         for it in items[:num_questions]:
-            options = [str(o) for o in it.get("options", [])]
-            correct = str(it["correct_answer"])
-            if options and correct not in options:
-                continue  # bỏ câu AI trả sai định dạng
-            questions.append(
-                QuizQuestion(
-                    question_text=str(it["question_text"]),
-                    question_type="MCQ" if options else "OPEN",
-                    options=options or None,
-                    correct_answer=correct,
-                    explanation=it.get("explanation"),
-                )
-            )
+            q = _normalize_question(it)
+            if q:
+                questions.append(q)
     except (ValueError, KeyError, TypeError, AttributeError) as e:
+        logger.warning("Raw LLM output (parse lỗi): %s", raw[:1500])
         raise HTTPException(status_code=502, detail=f"AI trả về định dạng không hợp lệ, hãy thử lại. ({str(e)[:100]})")
 
     if not questions:
+        logger.warning("Raw LLM output (không có câu hợp lệ): %s", raw[:1500])
         raise HTTPException(status_code=502, detail="AI không tạo được câu hỏi hợp lệ, hãy thử lại.")
 
     quiz = Quiz(

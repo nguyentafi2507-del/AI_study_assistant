@@ -21,13 +21,19 @@ class Settings(BaseSettings):
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     OLLAMA_LLM_MODEL: str = "llama3"
     OLLAMA_EMBEDDING_MODEL: str = "nomic-embed-text"
-    
+
+    # Embedding (độc lập với LLM_PROVIDER)
+    EMBEDDING_PROVIDER: str = "ollama"  # ollama | openai | gemini
+    EMBEDDING_DIM: int = 768            # PHẢI khớp model embedding đang dùng
+    GEMINI_EMBEDDING_MODEL: str = "models/text-embedding-004"
+
     # API Keys for Fallback/Other providers
     OPENAI_API_KEY: Optional[str] = None
     OPENAI_MODEL: str = "gpt-4o"
-    OPENAI_EMBEDDING_MODEL: str = "text-embedding-ada-002"
+    OPENAI_EMBEDDING_MODEL: str = "text-embedding-3-small"
     
     GEMINI_API_KEY: Optional[str] = None
+    GEMINI_MODEL: str = "gemini-2.5-flash"
     
     # Qdrant Config
     QDRANT_HOST: str = "localhost"

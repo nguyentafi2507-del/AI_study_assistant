@@ -1,67 +1,96 @@
 import json
 import re
+import logging
 from typing import List, Dict, Any
+
 import ollama
+
 from app.config import settings
 from app.ai.base_provider import BaseLLMProvider
 
+logger = logging.getLogger(__name__)
+
+_THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
+
+
+def _clean(text: str) -> str:
+    """Bỏ khối <think>...</think> của các model có chế độ suy luận (qwen3, deepseek-r1...)."""
+    text = _THINK_RE.sub("", text or "")
+    # Model bị cắt giữa chừng: có <think> mở mà không có thẻ đóng
+    idx = text.lower().find("<think>")
+    if idx != -1:
+        text = text[:idx]
+    return text.strip()
+
+
+def _extract_json(content: str) -> Dict[str, Any]:
+    """Parse JSON, chịu được markdown fence hoặc chữ thừa quanh JSON."""
+    content = re.sub(r"^```(?:json)?\s*|\s*```$", "", content.strip())
+    try:
+        return json.loads(content)
+    except json.JSONDecodeError:
+        match = re.search(r"(\{.*\})", content, re.DOTALL)
+        if match:
+            try:
+                return json.loads(match.group(1))
+            except json.JSONDecodeError:
+                pass
+    raise ValueError(f"Ollama trả về JSON không hợp lệ: {content[:500]}")
+
+
 class OllamaProvider(BaseLLMProvider):
     """Implement BaseLLMProvider cho Ollama (chạy LLM local)."""
-    
+
     def __init__(self):
         self.client = ollama.AsyncClient(host=settings.OLLAMA_BASE_URL)
         self.llm_model = settings.OLLAMA_LLM_MODEL
         self.embedding_model = settings.OLLAMA_EMBEDDING_MODEL
+
+    async def _chat(self, **kwargs):
+        """Gọi chat với think=False; nếu thư viện ollama cũ không hỗ trợ thì gọi lại không có."""
+        try:
+            return await self.client.chat(think=False, **kwargs)
+        except TypeError:
+            return await self.client.chat(**kwargs)
 
     async def generate(self, prompt: str, system_prompt: str = None, **kwargs) -> str:
         messages = []
         if system_prompt:
             messages.append({"role": "system", "content": system_prompt})
         messages.append({"role": "user", "content": prompt})
-        
-        response = await self.client.chat(
+
+        response = await self._chat(
             model=self.llm_model,
             messages=messages,
-            options=kwargs
+            options=kwargs or None,
         )
-        return response['message']['content']
+        return _clean(response["message"]["content"])
 
     async def embed(self, text: str) -> List[float]:
         response = await self.client.embeddings(
             model=self.embedding_model,
-            prompt=text
+            prompt=text,
         )
-        return response['embedding']
+        return response["embedding"]
 
-    async def generate_structured(self, prompt: str, schema: Dict[str, Any], system_prompt: str = None, **kwargs) -> Dict[str, Any]:
+    async def generate_structured(
+        self, prompt: str, schema: Dict[str, Any], system_prompt: str = None, **kwargs
+    ) -> Dict[str, Any]:
         messages = []
         if system_prompt:
             messages.append({"role": "system", "content": system_prompt})
-        
-        # Hướng dẫn chi tiết định dạng JSON mong muốn trong prompt
+
         schema_instruction = (
-            f"\n\nYÊU CẦU QUAN TRỌNG: Bạn chỉ được phép trả về duy nhất 1 chuỗi JSON hợp lệ. "
-            f"Không kèm theo lời dẫn, không giải thích. Định dạng JSON phải tuân thủ schema sau:\n"
+            "\n\nYÊU CẦU QUAN TRỌNG: Bạn chỉ được phép trả về duy nhất 1 chuỗi JSON hợp lệ. "
+            "Không kèm theo lời dẫn, không giải thích. Định dạng JSON phải tuân thủ schema sau:\n"
             f"{json.dumps(schema, ensure_ascii=False)}"
         )
         messages.append({"role": "user", "content": prompt + schema_instruction})
-        
-        response = await self.client.chat(
+
+        response = await self._chat(
             model=self.llm_model,
             messages=messages,
             format="json",
-            options=kwargs
+            options=kwargs or None,
         )
-        content = response['message']['content']
-        
-        try:
-            return json.loads(content)
-        except json.JSONDecodeError:
-            # Fallback nếu JSON bị lẫn markdown ticks
-            match = re.search(r"(\{.*\})", content, re.DOTALL)
-            if match:
-                try:
-                    return json.loads(match.group(1))
-                except json.JSONDecodeError:
-                    pass
-            raise ValueError(f"Ollama trả về JSON không hợp lệ: {content}")
+        return _extract_json(_clean(response["message"]["content"]))

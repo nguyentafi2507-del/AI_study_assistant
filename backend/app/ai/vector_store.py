@@ -13,25 +13,21 @@ class VectorStore:
 
     def __init__(self):
         self.client = QdrantClient(host=settings.QDRANT_HOST, port=settings.QDRANT_PORT)
-        self.collection_name = settings.QDRANT_COLLECTION_NAME
+        # Gắn dimension vào tên collection: đổi model embedding sẽ không bị lỗi lệch size
+        self.collection_name = f"{settings.QDRANT_COLLECTION_NAME}_{settings.EMBEDDING_DIM}"
         self._ensure_collection_exists()
 
     def _ensure_collection_exists(self):
-        # Số chiều phải khớp model embedding đang dùng (hiện 1024)
-        vector_size = 1024
-        if settings.LLM_PROVIDER == "openai":
-            vector_size = 1536
-
         try:
             collections = self.client.get_collections()
             exists = any(c.name == self.collection_name for c in collections.collections)
             if not exists:
                 self.client.create_collection(
                     collection_name=self.collection_name,
-                    vectors_config=VectorParams(size=vector_size, distance=Distance.COSINE),
+                    vectors_config=VectorParams(size=settings.EMBEDDING_DIM, distance=Distance.COSINE),
                 )
         except Exception as e:
-            logger.error(f"Lỗi kiểm tra/tạo Collection trong Qdrant: {str(e)}")
+            logger.error(f"Lỗi kiểm tra/tạo Collection trong Qdrant: {e}")
 
     def add_chunks(self, document_id: uuid.UUID, chunks: List[str], embeddings: List[List[float]]) -> None:
         """Thêm các vector chunks của tài liệu vào Qdrant."""

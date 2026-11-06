@@ -86,7 +86,9 @@ async def _process_document(SessionLocal, document_id: uuid.UUID) -> None:
         embeddings = await embedding_service.embed_chunks(chunks)
 
         # 5. Lưu vectors vào Qdrant
+        # 5. Lưu vectors vào Qdrant (xóa bản cũ trước để idempotent)
         vector_store = VectorStore()
+        vector_store.delete_document(document_id)
         vector_store.add_chunks(document_id, chunks, embeddings)
 
         # 6. Lưu chunks vào PostgreSQL và đánh dấu hoàn thành
@@ -109,10 +111,14 @@ async def _process_document(SessionLocal, document_id: uuid.UUID) -> None:
 
         logger.info("Xử lý tài liệu %s thành công!", title)
 
+
     except Exception as e:
         logger.exception("Lỗi khi xử lý tài liệu %s", document_id)
+        try:
+            VectorStore().delete_document(document_id)
+        except Exception:
+            logger.warning("Không dọn được vectors của %s", document_id)
         await _set_error(SessionLocal, document_id, str(e))
-
 
 @celery_app.task
 @async_task

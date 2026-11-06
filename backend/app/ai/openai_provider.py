@@ -1,7 +1,77 @@
-﻿# app/ai/openai_provider.py
-# OpenAI implementation của BaseLLMProvider
-# - Sử dụng openai Python SDK
-# - generate(): gọi ChatCompletion API
-# - embed(): gọi Embeddings API
-# - Xử lý rate limit, retry, timeout
-# TODO: Implement
+import json
+import re
+import logging
+from typing import List, Dict, Any
+
+from openai import AsyncOpenAI
+
+from app.config import settings
+from app.ai.base_provider import BaseLLMProvider
+
+logger = logging.getLogger(__name__)
+
+
+class OpenAIProvider(BaseLLMProvider):
+    """Implement BaseLLMProvider cho OpenAI GPT (via openai Python SDK)."""
+
+    def __init__(self):
+        if not settings.OPENAI_API_KEY:
+            raise ValueError(
+                "OPENAI_API_KEY chưa được cấu hình trong .env. "
+                "Hãy đặt LLM_PROVIDER=openai và cung cấp OPENAI_API_KEY."
+            )
+        self.client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
+        self.llm_model = settings.OPENAI_MODEL
+        self.embedding_model = settings.OPENAI_EMBEDDING_MODEL
+
+    async def generate(self, prompt: str, system_prompt: str = None, **kwargs) -> str:
+        messages = []
+        if system_prompt:
+            messages.append({"role": "system", "content": system_prompt})
+        messages.append({"role": "user", "content": prompt})
+
+        response = await self.client.chat.completions.create(
+            model=self.llm_model,
+            messages=messages,
+            temperature=kwargs.get("temperature", 0.7),
+        )
+        return response.choices[0].message.content
+
+    async def embed(self, text: str) -> List[float]:
+        response = await self.client.embeddings.create(
+            model=self.embedding_model,
+            input=text,
+        )
+        return response.data[0].embedding
+
+    async def generate_structured(
+        self, prompt: str, schema: Dict[str, Any], system_prompt: str = None, **kwargs
+    ) -> Dict[str, Any]:
+        schema_instruction = (
+            "\n\nYÊU CẦU QUAN TRỌNG: Chỉ trả về duy nhất 1 chuỗi JSON hợp lệ. "
+            "Không kèm lời dẫn hay giải thích. Schema cần tuân thủ:\n"
+            f"{json.dumps(schema, ensure_ascii=False)}"
+        )
+        messages = []
+        if system_prompt:
+            messages.append({"role": "system", "content": system_prompt})
+        messages.append({"role": "user", "content": prompt + schema_instruction})
+
+        response = await self.client.chat.completions.create(
+            model=self.llm_model,
+            messages=messages,
+            response_format={"type": "json_object"},  # GPT-4o / GPT-3.5-turbo-1106+
+            temperature=kwargs.get("temperature", 0.3),
+        )
+        content = response.choices[0].message.content
+
+        try:
+            return json.loads(content)
+        except json.JSONDecodeError:
+            match = re.search(r"(\{.*\})", content, re.DOTALL)
+            if match:
+                try:
+                    return json.loads(match.group(1))
+                except json.JSONDecodeError:
+                    pass
+            raise ValueError(f"OpenAI trả về JSON không hợp lệ: {content}")
