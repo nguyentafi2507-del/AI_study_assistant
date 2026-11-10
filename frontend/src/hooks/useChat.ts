@@ -12,28 +12,39 @@ export function useChat() {
     isTyping,
     setActiveConversation,
     createConversation,
-    addMessage,
-    setTyping,
     updateConversationTitle,
     deleteConversation: removeConversation,
+    createSession,
+    setActiveSession,
+    deleteSession,
+    addMessage,
+    setTyping,
     getActiveConversation,
   } = useChatStore();
+
+  const activeConversation = getActiveConversation();
+  const activeSession = activeConversation?.sessions.find(
+    (s) => s.id === activeConversation.activeSessionId
+  );
 
   const sendMessageMutation = useMutation({
     mutationFn: async ({
       conversationId,
+      sessionId,
       displayContent,
       message,
       mentionedIds,
     }: {
       conversationId: string;
+      sessionId: string;
       displayContent: string; // hiện trong khung chat (kèm @thẻ)
       message: string; // gửi cho backend
       mentionedIds: string[];
     }) => {
-      addMessage(conversationId, { role: "user", content: displayContent });
+      addMessage(conversationId, sessionId, { role: "user", content: displayContent });
       setTyping(true);
 
+      // conversation_id = cuộc trò chuyện ngoài → AI tìm trên TẤT CẢ tài liệu chung
       const res = await api.post(
         "/study/chat",
         {
@@ -45,8 +56,8 @@ export function useChat() {
       );
       return res.data.response as string;
     },
-    onSuccess: (response, { conversationId }) => {
-      addMessage(conversationId, { role: "assistant", content: response });
+    onSuccess: (response, { conversationId, sessionId }) => {
+      addMessage(conversationId, sessionId, { role: "assistant", content: response });
       setTyping(false);
     },
     onError: (error: any) => {
@@ -62,7 +73,7 @@ export function useChat() {
     },
   });
 
-  // Gửi tin nhắn cho phiên đang mở, kèm các tài liệu được gắn thẻ (nếu có)
+  // Gửi tin nhắn vào phiên đang mở, kèm các tài liệu được gắn thẻ (nếu có)
   const sendMessage = (content: string, mentions: { id: string; title: string }[] = []) => {
     const text = content.trim();
     if (!text) return;
@@ -73,26 +84,29 @@ export function useChat() {
     const docs = queryClient.getQueryData<DocumentItem[]>(DOCS_KEY) ?? [];
     const ready = docs.filter((d) => d.conversation_id === conv!.id && d.status === "READY");
     if (ready.length === 0) {
-      toast.error("Phiên này chưa có tài liệu sẵn sàng. Hãy upload PDF ở khung bên phải.");
+      toast.error("Cuộc trò chuyện này chưa có tài liệu sẵn sàng. Hãy upload PDF ở khung bên phải.");
       return;
     }
+
+    const session = conv.sessions.find((s) => s.id === conv!.activeSessionId) ?? createSession(conv.id);
 
     const tagLine = mentions.map((m) => `@${m.title}`).join(" ");
     sendMessageMutation.mutate({
       conversationId: conv.id,
+      sessionId: session.id,
       displayContent: tagLine ? `${tagLine}\n${text}` : text,
       message: text,
       mentionedIds: mentions.map((m) => m.id),
     });
   };
 
-  // Xóa phiên: xóa tài liệu của phiên trên server trước, rồi mới xóa phiên
+  // Xóa cuộc trò chuyện: xóa tài liệu/quiz/flashcard/roadmap trên server trước, rồi mới xóa ở client
   const deleteConversation = async (id: string): Promise<boolean> => {
     try {
       await api.delete(`/documents/conversation/${id}`);
     } catch (error: any) {
       toast.error(
-        !error?.response ? "Không kết nối được tới máy chủ" : "Xóa tài liệu của đoạn chat thất bại"
+        !error?.response ? "Không kết nối được tới máy chủ" : "Xóa dữ liệu của cuộc trò chuyện thất bại"
       );
       return false;
     }
@@ -104,13 +118,17 @@ export function useChat() {
   return {
     conversations,
     activeConversationId,
+    activeConversation,
+    activeSession,
     isTyping,
-    activeConversation: getActiveConversation(),
+    isSending: sendMessageMutation.isPending,
     setActiveConversation,
     createConversation,
-    sendMessage,
-    isSending: sendMessageMutation.isPending,
     updateConversationTitle,
     deleteConversation,
+    createSession,
+    setActiveSession,
+    deleteSession,
+    sendMessage,
   };
 }

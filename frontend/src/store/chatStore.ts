@@ -8,18 +8,47 @@ export interface ChatMessage {
   createdAt: string;
 }
 
-export interface Conversation {
+// Một phiên trò chuyện: lịch sử tin nhắn riêng
+export interface ChatSession {
   id: string;
   title: string;
   messages: ChatMessage[];
   createdAt: string;
 }
 
+// Một cuộc trò chuyện: chứa tài liệu dùng chung (conversation_id ở backend) và nhiều phiên
+export interface Conversation {
+  id: string;
+  title: string;
+  sessions: ChatSession[];
+  activeSessionId: string | null;
+  createdAt: string;
+}
+
 const DEFAULT_TITLE = "Cuộc trò chuyện mới";
+const DEFAULT_SESSION_TITLE = "Phiên mới";
 
 function uid(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
   return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function newSession(): ChatSession {
+  return { id: uid(), title: DEFAULT_SESSION_TITLE, messages: [], createdAt: new Date().toISOString() };
+}
+
+/** Tin nhắn mới nhất trong mọi phiên của cuộc trò chuyện */
+export function getLastMessage(conv: Conversation): ChatMessage | undefined {
+  let last: ChatMessage | undefined;
+  for (const s of conv.sessions) {
+    const m = s.messages[s.messages.length - 1];
+    if (m && (!last || m.createdAt > last.createdAt)) last = m;
+  }
+  return last;
+}
+
+export function getLastActivity(conv: Conversation): string {
+  return getLastMessage(conv)?.createdAt ?? conv.createdAt;
 }
 
 interface ChatState {
@@ -29,10 +58,19 @@ interface ChatState {
 
   setActiveConversation: (id: string | null) => void;
   createConversation: () => Conversation;
-  addMessage: (conversationId: string, msg: { role: "user" | "assistant"; content: string }) => void;
-  setTyping: (typing: boolean) => void;
   updateConversationTitle: (id: string, title: string) => void;
   deleteConversation: (id: string) => void;
+
+  createSession: (conversationId: string) => ChatSession;
+  setActiveSession: (conversationId: string, sessionId: string) => void;
+  deleteSession: (conversationId: string, sessionId: string) => void;
+  addMessage: (
+    conversationId: string,
+    sessionId: string,
+    msg: { role: "user" | "assistant"; content: string }
+  ) => void;
+
+  setTyping: (typing: boolean) => void;
   getActiveConversation: () => Conversation | undefined;
 }
 
@@ -46,10 +84,12 @@ export const useChatStore = create<ChatState>()(
       setActiveConversation: (id) => set({ activeConversationId: id }),
 
       createConversation: () => {
+        const session = newSession();
         const conv: Conversation = {
           id: uid(),
           title: DEFAULT_TITLE,
-          messages: [],
+          sessions: [session],
+          activeSessionId: session.id,
           createdAt: new Date().toISOString(),
         };
         set((s) => ({
@@ -58,24 +98,6 @@ export const useChatStore = create<ChatState>()(
         }));
         return conv;
       },
-
-      addMessage: (conversationId, msg) =>
-        set((s) => ({
-          conversations: s.conversations.map((c) => {
-            if (c.id !== conversationId) return c;
-            const message: ChatMessage = {
-              id: uid(),
-              role: msg.role,
-              content: msg.content,
-              createdAt: new Date().toISOString(),
-            };
-            const title =
-              c.title === DEFAULT_TITLE && msg.role === "user" ? msg.content.slice(0, 40) : c.title;
-            return { ...c, title, messages: [...c.messages, message] };
-          }),
-        })),
-
-      setTyping: (typing) => set({ isTyping: typing }),
 
       updateConversationTitle: (id, title) =>
         set((s) => ({
@@ -92,6 +114,72 @@ export const useChatStore = create<ChatState>()(
           };
         }),
 
+      createSession: (conversationId) => {
+        const session = newSession();
+        set((s) => ({
+          conversations: s.conversations.map((c) =>
+            c.id === conversationId
+              ? { ...c, sessions: [session, ...c.sessions], activeSessionId: session.id }
+              : c
+          ),
+        }));
+        return session;
+      },
+
+      setActiveSession: (conversationId, sessionId) =>
+        set((s) => ({
+          conversations: s.conversations.map((c) =>
+            c.id === conversationId ? { ...c, activeSessionId: sessionId } : c
+          ),
+        })),
+
+      deleteSession: (conversationId, sessionId) =>
+        set((s) => ({
+          conversations: s.conversations.map((c) => {
+            if (c.id !== conversationId) return c;
+            let sessions = c.sessions.filter((x) => x.id !== sessionId);
+            if (sessions.length === 0) sessions = [newSession()]; // luôn còn ít nhất 1 phiên
+            const activeSessionId =
+              c.activeSessionId === sessionId || !sessions.some((x) => x.id === c.activeSessionId)
+                ? sessions[0].id
+                : c.activeSessionId;
+            return { ...c, sessions, activeSessionId };
+          }),
+        })),
+
+      addMessage: (conversationId, sessionId, msg) =>
+        set((s) => ({
+          conversations: s.conversations.map((c) => {
+            if (c.id !== conversationId) return c;
+            const message: ChatMessage = {
+              id: uid(),
+              role: msg.role,
+              content: msg.content,
+              createdAt: new Date().toISOString(),
+            };
+            const isFirstUserMsg = msg.role === "user";
+            return {
+              ...c,
+              // Tên cuộc trò chuyện tự đặt theo câu hỏi đầu tiên (đổi lại được bằng nút bút chì)
+              title: c.title === DEFAULT_TITLE && isFirstUserMsg ? msg.content.slice(0, 40) : c.title,
+              sessions: c.sessions.map((x) =>
+                x.id !== sessionId
+                  ? x
+                  : {
+                      ...x,
+                      title:
+                        x.title === DEFAULT_SESSION_TITLE && isFirstUserMsg
+                          ? msg.content.slice(0, 40)
+                          : x.title,
+                      messages: [...x.messages, message],
+                    }
+              ),
+            };
+          }),
+        })),
+
+      setTyping: (typing) => set({ isTyping: typing }),
+
       getActiveConversation: () => {
         const { conversations, activeConversationId } = get();
         return conversations.find((c) => c.id === activeConversationId);
@@ -99,6 +187,22 @@ export const useChatStore = create<ChatState>()(
     }),
     {
       name: "asa-chat",
+      version: 1,
+      // Dữ liệu cũ: cuộc trò chuyện có `messages` trực tiếp → gói thành 1 phiên
+      migrate: (persisted: any) => {
+        const conversations = (persisted?.conversations ?? []).map((c: any) => {
+          if (Array.isArray(c.sessions)) return c;
+          const { messages, ...rest } = c;
+          const session: ChatSession = {
+            id: uid(),
+            title: messages?.[0]?.content?.slice(0, 40) || DEFAULT_SESSION_TITLE,
+            messages: messages ?? [],
+            createdAt: c.createdAt ?? new Date().toISOString(),
+          };
+          return { ...rest, sessions: [session], activeSessionId: session.id };
+        });
+        return { ...persisted, conversations };
+      },
       partialize: (s) => ({
         conversations: s.conversations,
         activeConversationId: s.activeConversationId,

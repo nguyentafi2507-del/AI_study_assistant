@@ -1,8 +1,9 @@
 ﻿# app/services/quiz_service.py
 # Quiz gắn theo đoạn chat (conversation_id). Mọi truy vấn đều lọc cả user_id lẫn conversation_id.
+# Tạo từ một tài liệu (document_id) hoặc từ tất cả tài liệu sẵn sàng của đoạn chat (document_id = None).
 
 import uuid
-from typing import List
+from typing import List, Optional
 
 from fastapi import HTTPException
 from sqlalchemy import select
@@ -11,7 +12,7 @@ from sqlalchemy.orm import selectinload
 
 from app.models.study_content import Quiz, QuizQuestion
 from app.services.ai_service import AIService
-from app.services.session_utils import get_ready_document, parse_llm_json
+from app.services.session_utils import get_ready_documents, parse_llm_json, source_title
 import logging
 import re
 
@@ -73,6 +74,7 @@ def _normalize_question(it) -> QuizQuestion | None:
         explanation=it.get("explanation"),
     )
 
+
 async def _load(db: AsyncSession, quiz_id: uuid.UUID) -> Quiz:
     return (
         await db.execute(select(Quiz).where(Quiz.id == quiz_id).options(selectinload(Quiz.questions)))
@@ -83,14 +85,16 @@ async def generate_quiz(
     db: AsyncSession,
     user_id: uuid.UUID,
     conversation_id: str,
-    document_id: uuid.UUID,
+    document_id: Optional[uuid.UUID],
     num_questions: int,
     difficulty: str,
 ) -> Quiz:
-    doc = await get_ready_document(db, document_id, user_id, conversation_id)
+    docs = await get_ready_documents(db, user_id, conversation_id, [document_id] if document_id else None)
 
     ai = AIService()
-    chunks = await ai.retrieve_relevant_chunks(doc.id, "các khái niệm, định nghĩa và nội dung quan trọng nhất", k=10)
+    chunks = await ai.retrieve_across_documents(
+        docs, "các khái niệm, định nghĩa và nội dung quan trọng nhất", total_k=12
+    )
     if not chunks:
         raise HTTPException(status_code=404, detail="Không tìm thấy nội dung trong tài liệu.")
 
@@ -118,8 +122,8 @@ async def generate_quiz(
     quiz = Quiz(
         user_id=user_id,
         conversation_id=conversation_id,
-        document_id=doc.id,
-        title=f"Quiz — {doc.title}"[:255],
+        document_id=docs[0].id if document_id else None,
+        title=f"Quiz — {source_title(docs)}"[:255],
         difficulty=difficulty,
         questions=questions,
     )

@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.document import Document, DocumentStatus
+from app.models.study_content import Quiz, FlashcardSet, Summary
 
 
 async def get_ready_document(
@@ -48,6 +49,25 @@ async def get_ready_documents(
     if not docs:
         raise HTTPException(status_code=400, detail="Đoạn chat này chưa có tài liệu sẵn sàng.")
     return docs
+
+
+def source_title(docs: List[Document]) -> str:
+    """Tên nguồn để đặt tiêu đề: 1 tài liệu → tên file, nhiều tài liệu → '<n> tài liệu'."""
+    return docs[0].title if len(docs) == 1 else f"{len(docs)} tài liệu"
+
+
+async def delete_study_content_for_conversation(db: AsyncSession, user_id: uuid.UUID, conversation_id: str) -> None:
+    """Gọi khi xóa đoạn chat. Nội dung tạo từ cả đoạn chat có document_id = NULL nên
+    không tự cascade theo tài liệu, phải xóa tay theo conversation_id."""
+    for model in (Quiz, FlashcardSet, Summary):
+        rows = (
+            await db.execute(
+                select(model).where(model.user_id == user_id, model.conversation_id == conversation_id)
+            )
+        ).scalars().all()
+        for row in rows:
+            await db.delete(row)  # ORM delete để cascade xuống câu hỏi / thẻ
+    await db.flush()
 
 
 def parse_llm_json(raw: str) -> Any:

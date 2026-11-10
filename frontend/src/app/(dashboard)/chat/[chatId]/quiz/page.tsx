@@ -1,12 +1,28 @@
 "use client";
 
-import { use, useState } from "react";
-import { FileQuestion, CheckCircle, XCircle, Plus, BookOpen, Loader2, ArrowLeft } from "lucide-react";
+import { use, useRef, useState } from "react";
+import {
+  FileQuestion,
+  CheckCircle,
+  XCircle,
+  Plus,
+  BookOpen,
+  Loader2,
+  ArrowLeft,
+  Brain,
+  Map,
+  MessageSquare,
+  RotateCcw,
+  Flame,
+  ListChecks,
+} from "lucide-react";
 import { RightPanel } from "@/components/layout/RightPanel";
+import { CompletionCard, gradeFor, type Suggestion } from "@/components/study/CompletionCard";
 import { useGenerateQuiz, useQuizzes, useReadyDocs } from "@/hooks/useStudy";
 import type { Quiz } from "@/types/study";
 
 const DIFFICULTY_LABEL: Record<string, string> = { easy: "Dễ", medium: "Vừa", hard: "Khó" };
+const HARDER: Record<string, string> = { easy: "medium", medium: "hard", hard: "hard" };
 
 const selectStyle = {
   background: "var(--bg-elevated)",
@@ -29,13 +45,15 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
   const [active, setActive] = useState<Quiz | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
+  const resultRef = useRef<HTMLDivElement>(null);
 
-  const selectedDoc = documentId || readyDocs[0]?.id || "";
+  // "" = tất cả tài liệu của đoạn chat
+  const selectedDoc = documentId;
 
   const handleGenerate = () => {
-    if (!selectedDoc) return;
+    if (readyDocs.length === 0) return;
     generate.mutate(
-      { document_id: selectedDoc, num_questions: numQuestions, difficulty },
+      { document_id: selectedDoc || undefined, num_questions: numQuestions, difficulty },
       { onSuccess: () => setShowForm(false) }
     );
   };
@@ -46,18 +64,97 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
     setSubmitted(false);
   };
 
+  const handleSubmit = () => {
+    setSubmitted(true);
+    // Cuộn lên đầu để thấy kết quả
+    setTimeout(() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+  };
+
   // ───────── Màn hình làm bài ─────────
   if (active) {
+    const total = active.questions.length;
     const score = active.questions.filter((q) => answers[q.id] === q.correct_answer).length;
-    const percent = Math.round((score / active.questions.length) * 100);
+    const percent = Math.round((score / total) * 100);
     const allAnswered = active.questions.every((q) => answers[q.id]);
+
+    const nextDifficulty = HARDER[active.difficulty] ?? "hard";
+
+    const retry: Suggestion = {
+      id: "retry",
+      title: "Làm lại quiz này",
+      desc: "Thử lại để cải thiện điểm",
+      icon: RotateCcw,
+      color: "#f59e0b",
+      onClick: () => startQuiz(active),
+    };
+    const flashcards: Suggestion = {
+      id: "flashcards",
+      title: "Ôn bằng Flashcard",
+      desc: "Ghi nhớ khái niệm trước khi thử lại",
+      icon: Brain,
+      color: "#4ade80",
+      href: `/chat/${chatId}/flashcards`,
+    };
+    const roadmap: Suggestion = {
+      id: "roadmap",
+      title: "Xem Roadmap học tập",
+      desc: "Lập hoặc tiếp tục lộ trình học",
+      icon: Map,
+      color: "#60a5fa",
+      href: `/chat/${chatId}/learning-path`,
+    };
+    const askAI: Suggestion = {
+      id: "chat",
+      title: "Hỏi AI phần chưa hiểu",
+      desc: "Quay lại chat để hỏi thêm về tài liệu",
+      icon: MessageSquare,
+      color: "#a78bfa",
+      href: `/chat/${chatId}`,
+    };
+    const harder: Suggestion = {
+      id: "harder",
+      title: `Thử quiz độ khó ${DIFFICULTY_LABEL[nextDifficulty]}`,
+      desc: `Tạo ${total} câu mới, khó hơn`,
+      icon: Flame,
+      color: "#f97316",
+      loading: generate.isPending,
+      onClick: () =>
+        generate.mutate(
+          {
+            document_id: active.document_id ?? undefined,
+            num_questions: total,
+            difficulty: nextDifficulty,
+          },
+          { onSuccess: (q) => startQuiz(q) }
+        ),
+    };
+    const other: Suggestion = {
+      id: "other",
+      title: "Chọn quiz khác",
+      desc: "Quay lại danh sách quiz",
+      icon: ListChecks,
+      color: "#94a3b8",
+      onClick: () => setActive(null),
+    };
+
+    let suggestions: Suggestion[];
+    if (percent >= 90) {
+      suggestions = [active.difficulty !== "hard" ? harder : roadmap, roadmap, flashcards, other];
+    } else if (percent >= 60) {
+      suggestions = [retry, flashcards, roadmap, other];
+    } else {
+      suggestions = [flashcards, retry, askAI, other];
+    }
+    // Bỏ trùng (khi đã là độ khó cao nhất thì harder được thay bằng roadmap)
+    suggestions = suggestions.filter((s, i, arr) => arr.findIndex((x) => x.id === s.id) === i);
+    suggestions[0] = { ...suggestions[0], primary: true };
 
     return (
       <div className="flex h-full">
         <div className="flex-1 overflow-y-auto px-8 py-8 animate-fade-in">
           <button
             onClick={() => setActive(null)}
-            className="flex items-center gap-1 text-sm mb-4"
+            className="flex items-center gap-1.5 text-sm mb-4"
             style={{ color: "var(--text-secondary)" }}
           >
             <ArrowLeft size={14} /> Quay lại danh sách
@@ -65,19 +162,22 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
           <h1 className="text-xl font-bold mb-1" style={{ color: "var(--text-primary)" }}>
             {active.title}
           </h1>
-          <p className="text-xs mb-6" style={{ color: "var(--text-muted)" }}>
-            {active.questions.length} câu hỏi · Độ khó {DIFFICULTY_LABEL[active.difficulty]}
+          <p className="text-sm mb-6" style={{ color: "var(--text-secondary)" }}>
+            {total} câu hỏi · Độ khó {DIFFICULTY_LABEL[active.difficulty]}
           </p>
 
+          <div ref={resultRef} />
           {submitted && (
-            <div
-              className="p-4 rounded-2xl mb-6"
-              style={{ background: "rgba(99,102,241,0.1)", border: "1px solid rgba(99,102,241,0.25)" }}
-            >
-              <p className="text-lg font-bold" style={{ color: "var(--text-primary)" }}>
-                {score}/{active.questions.length} câu đúng ({percent}%)
-              </p>
-            </div>
+            <CompletionCard
+              grade={gradeFor(percent)}
+              celebrate={percent >= 75}
+              stats={[
+                { label: "Điểm", value: `${percent}%` },
+                { label: "Câu đúng", value: `${score}/${total}` },
+                { label: "Câu sai", value: String(total - score) },
+              ]}
+              suggestions={suggestions}
+            />
           )}
 
           <div className="space-y-5">
@@ -85,9 +185,9 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
               <div
                 key={q.id}
                 className="p-4 rounded-2xl"
-                style={{ background: "var(--bg-secondary)", border: "1px solid var(--border-subtle)" }}
+                style={{ background: "var(--bg-secondary)", border: "1px solid var(--border-default)" }}
               >
-                <p className="text-sm font-medium mb-3" style={{ color: "var(--text-primary)" }}>
+                <p className="text-[15px] font-medium mb-3" style={{ color: "var(--text-primary)" }}>
                   Câu {i + 1}. {q.question_text}
                 </p>
                 <div className="space-y-2">
@@ -98,13 +198,13 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
                     let bg = "transparent";
                     if (submitted && isCorrect) {
                       border = "#22c55e";
-                      bg = "rgba(34,197,94,0.1)";
+                      bg = "rgba(34,197,94,0.12)";
                     } else if (submitted && chosen) {
                       border = "#ef4444";
-                      bg = "rgba(239,68,68,0.1)";
+                      bg = "rgba(239,68,68,0.12)";
                     } else if (chosen) {
                       border = "var(--accent-from)";
-                      bg = "rgba(99,102,241,0.1)";
+                      bg = "rgba(99,102,241,0.12)";
                     }
                     return (
                       <button
@@ -120,11 +220,11 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
                   })}
                 </div>
                 {submitted && (
-                  <div className="mt-3 flex gap-2 text-xs" style={{ color: "var(--text-secondary)" }}>
+                  <div className="mt-3 flex gap-2 text-sm" style={{ color: "var(--text-secondary)" }}>
                     {answers[q.id] === q.correct_answer ? (
-                      <CheckCircle size={14} color="#22c55e" className="flex-shrink-0 mt-0.5" />
+                      <CheckCircle size={15} color="#22c55e" className="flex-shrink-0 mt-0.5" />
                     ) : (
-                      <XCircle size={14} color="#ef4444" className="flex-shrink-0 mt-0.5" />
+                      <XCircle size={15} color="#ef4444" className="flex-shrink-0 mt-0.5" />
                     )}
                     <span>{q.explanation ?? `Đáp án đúng: ${q.correct_answer}`}</span>
                   </div>
@@ -133,26 +233,21 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
             ))}
           </div>
 
-          <div className="mt-6 flex gap-3">
-            {!submitted ? (
+          {!submitted && (
+            <div className="mt-6 flex items-center gap-3">
               <button
                 disabled={!allAnswered}
-                onClick={() => setSubmitted(true)}
+                onClick={handleSubmit}
                 className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-40"
                 style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
               >
                 Nộp bài
               </button>
-            ) : (
-              <button
-                onClick={() => startQuiz(active)}
-                className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white"
-                style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
-              >
-                Làm lại
-              </button>
-            )}
-          </div>
+              <span className="text-sm" style={{ color: "var(--text-secondary)" }}>
+                Đã trả lời {Object.keys(answers).length}/{total} câu
+              </span>
+            </div>
+          )}
         </div>
         <RightPanel />
       </div>
@@ -170,14 +265,14 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
                 className="flex items-center justify-center w-10 h-10 rounded-xl"
                 style={{ background: "rgba(245,158,11,0.15)", border: "1px solid rgba(245,158,11,0.3)" }}
               >
-                <FileQuestion size={20} color="#f59e0b" />
+                <FileQuestion size={20} color="#fbbf24" />
               </div>
               <h1 className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>
                 Quiz
               </h1>
             </div>
             <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-              Câu hỏi trắc nghiệm tạo từ tài liệu của đoạn chat này
+              Câu hỏi trắc nghiệm tạo từ tài liệu chung của cuộc trò chuyện này
             </p>
           </div>
           <button
@@ -200,12 +295,12 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
           >
             {readyDocs.length === 0 ? (
               <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-                Đoạn chat này chưa có tài liệu sẵn sàng. Hãy upload PDF ở khung bên phải và chờ đến khi hiện
-                &quot;Sẵn sàng&quot;.
+                Cuộc trò chuyện này chưa có tài liệu sẵn sàng. Hãy upload PDF ở khung bên phải và chờ đến khi
+                hiện &quot;Sẵn sàng&quot;.
               </p>
             ) : (
               <>
-                <label className="block text-xs" style={{ color: "var(--text-muted)" }}>
+                <label className="block text-sm" style={{ color: "var(--text-secondary)" }}>
                   Tài liệu nguồn
                   <select
                     value={selectedDoc}
@@ -213,6 +308,7 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
                     className="mt-1 w-full px-3 py-2 rounded-xl text-sm"
                     style={selectStyle}
                   >
+                    <option value="">Tất cả tài liệu của cuộc trò chuyện ({readyDocs.length})</option>
                     {readyDocs.map((d) => (
                       <option key={d.id} value={d.id}>
                         {d.title}
@@ -221,7 +317,7 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
                   </select>
                 </label>
                 <div className="grid grid-cols-2 gap-4">
-                  <label className="block text-xs" style={{ color: "var(--text-muted)" }}>
+                  <label className="block text-sm" style={{ color: "var(--text-secondary)" }}>
                     Số câu hỏi
                     <input
                       type="number"
@@ -233,7 +329,7 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
                       style={selectStyle}
                     />
                   </label>
-                  <label className="block text-xs" style={{ color: "var(--text-muted)" }}>
+                  <label className="block text-sm" style={{ color: "var(--text-secondary)" }}>
                     Độ khó
                     <select
                       value={difficulty}
@@ -262,22 +358,22 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
         )}
 
         <h2 className="text-base font-semibold mb-4" style={{ color: "var(--text-primary)" }}>
-          Quiz của đoạn chat này
+          Quiz của cuộc trò chuyện này
         </h2>
 
         {isLoading ? (
-          <Loader2 size={18} className="animate-spin" style={{ color: "var(--text-muted)" }} />
+          <Loader2 size={18} className="animate-spin" style={{ color: "var(--text-secondary)" }} />
         ) : quizzes.length === 0 ? (
           <div
             className="p-6 rounded-2xl text-center"
-            style={{ background: "var(--bg-secondary)", border: "1px dashed var(--border-default)" }}
+            style={{ background: "var(--bg-secondary)", border: "1px dashed var(--border-strong)" }}
           >
-            <BookOpen size={24} className="mx-auto mb-2" style={{ color: "var(--text-muted)" }} />
-            <p className="text-sm font-medium" style={{ color: "var(--text-secondary)" }}>
-              Chưa có quiz nào trong đoạn chat này
+            <BookOpen size={24} className="mx-auto mb-2" style={{ color: "var(--text-secondary)" }} />
+            <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
+              Chưa có quiz nào
             </p>
-            <p className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>
-              Chọn &quot;Tạo Quiz mới&quot; để AI ra đề từ tài liệu của đoạn chat
+            <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
+              Chọn &quot;Tạo Quiz mới&quot; để AI ra đề từ tài liệu chung
             </p>
           </div>
         ) : (
@@ -286,26 +382,26 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
               <div
                 key={quiz.id}
                 className="flex items-center gap-4 p-4 rounded-2xl"
-                style={{ background: "var(--bg-secondary)", border: "1px solid var(--border-subtle)" }}
+                style={{ background: "var(--bg-secondary)", border: "1px solid var(--border-default)" }}
               >
                 <div
                   className="flex items-center justify-center w-10 h-10 rounded-xl flex-shrink-0"
-                  style={{ background: "rgba(245,158,11,0.1)", border: "1px solid rgba(245,158,11,0.2)" }}
+                  style={{ background: "rgba(245,158,11,0.12)", border: "1px solid rgba(245,158,11,0.25)" }}
                 >
-                  <FileQuestion size={18} color="#f59e0b" />
+                  <FileQuestion size={18} color="#fbbf24" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium truncate" style={{ color: "var(--text-primary)" }}>
+                  <p className="text-[15px] font-medium truncate" style={{ color: "var(--text-primary)" }}>
                     {quiz.title}
                   </p>
-                  <p className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>
+                  <p className="text-sm mt-0.5" style={{ color: "var(--text-secondary)" }}>
                     {quiz.questions.length} câu hỏi · {DIFFICULTY_LABEL[quiz.difficulty]} ·{" "}
                     {new Date(quiz.created_at).toLocaleDateString("vi-VN")}
                   </p>
                 </div>
                 <button
                   onClick={() => startQuiz(quiz)}
-                  className="px-4 py-1.5 rounded-lg text-xs font-semibold text-white"
+                  className="px-4 py-1.5 rounded-lg text-sm font-semibold text-white"
                   style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
                 >
                   Bắt đầu

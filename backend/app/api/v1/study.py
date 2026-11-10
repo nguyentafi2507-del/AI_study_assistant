@@ -88,8 +88,9 @@ async def chat(
             ),
         )
 
-    # Có gắn thẻ thì lấy nhiều đoạn hơn từ các tài liệu đó
-    k = 8 if mentioned else 6
+    # Tổng số đoạn lấy cho cả đoạn chat, chia đều cho các tài liệu (mỗi tài liệu tối thiểu 2)
+    total_k = 8 if mentioned else 10
+    per_doc_k = max(2, -(-total_k // len(docs)))
     focus = (
         "Người học muốn tập trung vào các tài liệu: " + ", ".join(d.title for d in docs) + ".\n"
         if mentioned
@@ -100,7 +101,9 @@ async def chat(
         ai = AIService()
         chunks: List[str] = []
         for doc in docs:
-            chunks += await ai.retrieve_relevant_chunks(doc.id, data.message, k=k)
+            found = await ai.retrieve_relevant_chunks(doc.id, data.message, k=per_doc_k)
+            # Ghi rõ nguồn để AI biết đoạn nào thuộc tài liệu nào
+            chunks += [f"[Tài liệu: {doc.title}]\n{c}" for c in found]
 
         if not chunks:
             raise HTTPException(status_code=404, detail="Không tìm thấy nội dung liên quan trong tài liệu.")

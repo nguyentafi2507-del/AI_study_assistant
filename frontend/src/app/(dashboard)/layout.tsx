@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/authStore";
 import { authStorage } from "@/lib/auth";
-import { Sidebar } from "@/components/layout/Sidebar";
 
 export default function DashboardLayout({
   children,
@@ -30,17 +29,12 @@ export default function DashboardLayout({
 
   // Server và lần render đầu của client giống hệt nhau: một khung nền trống
   if (!authed) {
-    return (
-      <div className="h-screen" style={{ background: "var(--bg-primary)" }} />
-    );
+    return <div className="h-screen" style={{ background: "var(--bg-primary)" }} />;
   }
 
   return (
-    <div className="h-screen flex overflow-hidden" style={{ background: "var(--bg-primary)" }}>
-      <Sidebar />
-      <main className="flex-1 overflow-hidden">
-        {children}
-      </main>
+    <div className="h-screen overflow-hidden" style={{ background: "var(--bg-primary)" }}>
+      {children}
     </div>
   );
 }

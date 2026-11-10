@@ -1,9 +1,10 @@
 ﻿# app/services/flashcard_service.py
 # Flashcard / mnemonic gắn theo đoạn chat. Ôn tập dùng hộp Leitner (5 hộp).
+# Tạo từ một tài liệu (document_id) hoặc từ tất cả tài liệu sẵn sàng của đoạn chat (document_id = None).
 
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import List
+from typing import List, Optional
 
 from fastapi import HTTPException
 from sqlalchemy import select
@@ -12,7 +13,7 @@ from sqlalchemy.orm import selectinload
 
 from app.models.study_content import Flashcard, FlashcardSet
 from app.services.ai_service import AIService
-from app.services.session_utils import get_ready_document, parse_llm_json
+from app.services.session_utils import get_ready_documents, parse_llm_json, source_title
 
 MAX_BOX = 5
 BOX_INTERVAL_DAYS = {1: 1, 2: 2, 3: 4, 4: 8, 5: 16}
@@ -44,12 +45,18 @@ async def _load(db: AsyncSession, set_id: uuid.UUID) -> FlashcardSet:
 
 
 async def generate_flashcards(
-    db: AsyncSession, user_id: uuid.UUID, conversation_id: str, document_id: uuid.UUID, num_cards: int
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    conversation_id: str,
+    document_id: Optional[uuid.UUID],
+    num_cards: int,
 ) -> FlashcardSet:
-    doc = await get_ready_document(db, document_id, user_id, conversation_id)
+    docs = await get_ready_documents(db, user_id, conversation_id, [document_id] if document_id else None)
 
     ai = AIService()
-    chunks = await ai.retrieve_relevant_chunks(doc.id, "thuật ngữ, định nghĩa và khái niệm cần ghi nhớ", k=10)
+    chunks = await ai.retrieve_across_documents(
+        docs, "thuật ngữ, định nghĩa và khái niệm cần ghi nhớ", total_k=12
+    )
     if not chunks:
         raise HTTPException(status_code=404, detail="Không tìm thấy nội dung trong tài liệu.")
 
@@ -71,8 +78,8 @@ async def generate_flashcards(
     card_set = FlashcardSet(
         user_id=user_id,
         conversation_id=conversation_id,
-        document_id=doc.id,
-        title=f"Flashcard — {doc.title}"[:255],
+        document_id=docs[0].id if document_id else None,
+        title=f"Flashcard — {source_title(docs)}"[:255],
         cards=cards,
     )
     db.add(card_set)

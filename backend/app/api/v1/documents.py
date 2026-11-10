@@ -6,6 +6,7 @@ from app.core.database import get_db
 from app.schemas.document import DocumentUploadResponse, DocumentListItem, DocumentDetail, DocumentStatusResponse
 from app.services.document_service import DocumentService
 from app.services.learning_path_service import delete_paths_for_conversation
+from app.services.session_utils import delete_study_content_for_conversation
 from app.dependencies import get_current_active_user
 from app.models.user import User
 
@@ -16,7 +17,7 @@ router = APIRouter()
     "/upload",
     response_model=DocumentUploadResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Upload tài liệu PDF vào một phiên chat",
+    summary="Upload tài liệu PDF vào một đoạn chat",
 )
 async def upload_document(
     file: UploadFile = File(..., description="File PDF (tối đa 50MB)"),
@@ -29,22 +30,23 @@ async def upload_document(
 
 @router.get("/", response_model=List[DocumentListItem], summary="Lấy danh sách tài liệu")
 async def list_documents(
-    conversation_id: Optional[str] = Query(None, description="Chỉ lấy tài liệu của phiên này"),
+    conversation_id: Optional[str] = Query(None, description="Chỉ lấy tài liệu của đoạn chat này"),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
     return await DocumentService.get_user_documents(db, current_user.id, conversation_id)
 
 
-@router.delete("/conversation/{conversation_id}", summary="Xóa toàn bộ dữ liệu của một phiên")
+@router.delete("/conversation/{conversation_id}", summary="Xóa toàn bộ dữ liệu của một đoạn chat")
 async def delete_conversation_documents(
     conversation_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    # Xóa tài liệu → Quiz / FlashcardSet / Summary tự xóa theo (FK ondelete CASCADE)
+    # Quiz / FlashcardSet / Summary tạo từ cả đoạn chat có document_id = NULL nên xóa tay theo conversation_id
+    await delete_study_content_for_conversation(db, current_user.id, conversation_id)
     count = await DocumentService.delete_conversation_documents(db, conversation_id, current_user.id)
-    # LearningPath không có FK tới document nên phải xóa tay theo conversation_id
+    # LearningPath không có FK tới document nên cũng xóa tay
     await delete_paths_for_conversation(db, current_user.id, conversation_id)
     await db.commit()
     return {"success": True, "deleted": count}

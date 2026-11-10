@@ -1,20 +1,24 @@
 import uuid
 from datetime import datetime, timezone
+from typing import Optional
 from sqlalchemy import String, Integer, DateTime, ForeignKey, Uuid, Text, JSON
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
 
 # conversation_id = id đoạn chat do client sinh (cùng kiểu với Document.conversation_id),
 # KHÔNG có FK vì đoạn chat không phải bảng trong DB.
+# document_id = None nghĩa là nội dung được tạo từ TẤT CẢ tài liệu của đoạn chat.
 
 
 class Quiz(Base):
     __tablename__ = "quizzes"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    document_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("documents.id", ondelete="CASCADE"), nullable=False)
+    document_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid, ForeignKey("documents.id", ondelete="CASCADE"), nullable=True
+    )
     user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    conversation_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)  # MỚI
+    conversation_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     difficulty: Mapped[str] = mapped_column(String(50), default="medium")  # easy, medium, hard
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
@@ -43,9 +47,11 @@ class FlashcardSet(Base):
     __tablename__ = "flashcard_sets"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    document_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("documents.id", ondelete="CASCADE"), nullable=False)
+    document_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid, ForeignKey("documents.id", ondelete="CASCADE"), nullable=True
+    )
     user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    conversation_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)  # MỚI
+    conversation_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
@@ -73,9 +79,11 @@ class Summary(Base):
     __tablename__ = "summaries"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    document_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("documents.id", ondelete="CASCADE"), nullable=False)
+    document_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid, ForeignKey("documents.id", ondelete="CASCADE"), nullable=True
+    )
     user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    conversation_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)  # MỚI
+    conversation_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
     style: Mapped[str] = mapped_column(String(50), default="brief")  # brief, detailed, bullet_points
     content: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))

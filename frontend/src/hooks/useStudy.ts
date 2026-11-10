@@ -34,7 +34,8 @@ export function useQuizzes(chatId: string) {
 export function useGenerateQuiz(chatId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (p: { document_id: string; num_questions: number; difficulty: string }) =>
+    // document_id bỏ trống = dùng tất cả tài liệu của đoạn chat
+    mutationFn: async (p: { document_id?: string; num_questions: number; difficulty: string }) =>
       (
         await api.post<Quiz>(
           "/study/quiz",
@@ -62,7 +63,7 @@ export function useFlashcardSets(chatId: string) {
 export function useGenerateFlashcards(chatId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (p: { document_id: string; num_cards: number }) =>
+    mutationFn: async (p: { document_id?: string; num_cards: number }) =>
       (
         await api.post<FlashcardSet>(
           "/study/flashcards",

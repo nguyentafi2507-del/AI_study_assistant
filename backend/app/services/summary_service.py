@@ -1,8 +1,9 @@
 ﻿# app/services/summary_service.py
 # Tóm tắt tài liệu, gắn theo đoạn chat.
+# Tóm tắt một tài liệu (document_id) hoặc tất cả tài liệu sẵn sàng của đoạn chat (document_id = None).
 
 import uuid
-from typing import List
+from typing import List, Optional
 
 from fastapi import HTTPException
 from sqlalchemy import select
@@ -10,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.study_content import Summary
 from app.services.ai_service import AIService
-from app.services.session_utils import get_ready_document
+from app.services.session_utils import get_ready_documents
 
 STYLE_GUIDE = {
     "brief": "Tóm tắt ngắn gọn trong 1-2 đoạn.",
@@ -29,12 +30,19 @@ Bản tóm tắt:"""
 
 
 async def generate_summary(
-    db: AsyncSession, user_id: uuid.UUID, conversation_id: str, document_id: uuid.UUID, style: str
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    conversation_id: str,
+    document_id: Optional[uuid.UUID],
+    style: str,
 ) -> Summary:
-    doc = await get_ready_document(db, document_id, user_id, conversation_id)
+    docs = await get_ready_documents(db, user_id, conversation_id, [document_id] if document_id else None)
 
     ai = AIService()
-    chunks = await ai.retrieve_relevant_chunks(doc.id, "nội dung chính và kết luận của tài liệu", k=12)
+    # Nhiều tài liệu: gắn tên tài liệu để bản tóm tắt phân biệt được nguồn
+    chunks = await ai.retrieve_across_documents(
+        docs, "nội dung chính và kết luận của tài liệu", total_k=14, label=len(docs) > 1
+    )
     if not chunks:
         raise HTTPException(status_code=404, detail="Không tìm thấy nội dung trong tài liệu.")
 
@@ -43,7 +51,7 @@ async def generate_summary(
     summary = Summary(
         user_id=user_id,
         conversation_id=conversation_id,
-        document_id=doc.id,
+        document_id=docs[0].id if document_id else None,
         style=style,
         content=content,
     )
