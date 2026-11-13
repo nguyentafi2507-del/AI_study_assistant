@@ -153,3 +153,44 @@ async def get_quiz(db: AsyncSession, quiz_id: uuid.UUID, user_id: uuid.UUID, con
     if quiz is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy quiz trong đoạn chat này.")
     return quiz
+
+async def delete_quiz(db: AsyncSession, quiz_id: uuid.UUID, user_id: uuid.UUID, conversation_id: str) -> None:
+    quiz = await get_quiz(db, quiz_id, user_id, conversation_id)
+    await db.delete(quiz)  # cascade xuống câu hỏi và lượt làm bài
+    await db.commit()
+
+async def generate_quiz_from_context(
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    conversation_id: str,
+    chunks: List[str],
+    title: str,
+    num_questions: int,
+    difficulty: str,
+) -> Quiz:
+    """Tạo quiz từ một đoạn nội dung cho sẵn (vd. bài giảng của một chặng)."""
+    ai = AIService()
+    raw = await ai.generate_with_context(QUIZ_PROMPT, chunks, num_questions=num_questions, difficulty=difficulty)
+    try:
+        items = parse_llm_json(raw)
+        if isinstance(items, dict):
+            items = items.get("questions") or next(
+                (v for v in items.values() if isinstance(v, list)), [items]
+            )
+        questions = [q for q in (_normalize_question(it) for it in items[:num_questions]) if q]
+    except (ValueError, KeyError, TypeError, AttributeError) as e:
+        raise HTTPException(status_code=502, detail=f"AI trả về định dạng không hợp lệ, hãy thử lại. ({str(e)[:100]})")
+    if not questions:
+        raise HTTPException(status_code=502, detail="AI không tạo được câu hỏi hợp lệ, hãy thử lại.")
+
+    quiz = Quiz(
+        user_id=user_id,
+        conversation_id=conversation_id,
+        document_id=None,
+        title=title[:255],
+        difficulty=difficulty,
+        questions=questions,
+    )
+    db.add(quiz)
+    await db.commit()
+    return await _load(db, quiz.id)

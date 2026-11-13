@@ -1,12 +1,12 @@
-"use client";
+﻿"use client";
 
 import ReactMarkdown from "react-markdown";
-import { Message } from "@/types/chat";
+import type { ChatMessage } from "@/store/chatStore";
 import { cn, formatDate } from "@/lib/utils";
 import { BookOpen, User } from "lucide-react";
 
 interface MessageBubbleProps {
-  message: Message;
+  message: ChatMessage;
 }
 
 export function MessageBubble({ message }: MessageBubbleProps) {
@@ -59,9 +59,10 @@ export function MessageBubble({ message }: MessageBubbleProps) {
           )}
         </div>
         <span className="text-[10px] px-1" style={{ color: "var(--text-muted)" }}>
-          {formatDate(message.created_at)}
+          {formatDate(message.createdAt)}
         </span>
       </div>
     </div>
   );
 }
+

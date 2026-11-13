@@ -67,9 +67,7 @@ services:
     depends_on:
       backend:
         condition: service_healthy
-    environment:
-      WATCHPACK_POLLING: "true"
-    command: sh -c "npm install && rm -rf .next && npm run dev -- --webpack --port 3000"
+    command: sh -c "npm install && npm run build && npm run start -- --port 3000"
 
   # === PostgreSQL ===
   postgres:

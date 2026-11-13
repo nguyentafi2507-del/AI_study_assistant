@@ -1,14 +1,41 @@
 "use client";
 
-import { use, useState } from "react";
-import { Map, CheckCircle, Circle, Zap, Clock, Plus, X, Loader2, BookOpen } from "lucide-react";
+import { use, useEffect, useRef, useState } from "react";
+import {
+  Map,
+  CheckCircle,
+  Circle,
+  Zap,
+  Clock,
+  Plus,
+  X,
+  Loader2,
+  BookOpen,
+  ArrowLeft,
+  ArrowRight,
+  RefreshCw,
+  Target,
+  FileQuestion,
+  Brain,
+  MessageSquare,
+  Trophy,
+  Sparkles,
+  FileText,
+} from "lucide-react";
 import { RightPanel } from "@/components/layout/RightPanel";
+import { Markdown } from "@/components/study/Markdown";
+import { CollapsibleCard } from "@/components/study/CollapsibleCard";
+import { CompletionCard, type Suggestion } from "@/components/study/CompletionCard";
+import { StepChatPanel } from "@/components/study/StepChatPanel";
 import {
   useCompleteStep,
+  useDeleteLearningPath,
   useGenerateLearningPath,
+  useGenerateLesson,
   useLearningPaths,
   useReadyDocs,
 } from "@/hooks/useStudy";
+import type { LearningPath } from "@/types/study";
 
 const inputStyle = {
   background: "var(--bg-elevated)",
@@ -23,58 +50,395 @@ function formatDuration(minutes: number): string {
   return m ? `${h} giờ ${m} phút` : `${h} giờ`;
 }
 
+function SourceBadge({ path }: { path: LearningPath }) {
+  const n = path.document_ids?.length ?? 0;
+  const withDocs = n > 0;
+  const label = !withDocs ? "Kiến thức AI" : path.allow_external ? `${n} tài liệu + kiến thức ngoài` : `${n} tài liệu`;
+  return (
+    <span
+      className="hidden sm:flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full flex-shrink-0"
+      style={{
+        background: withDocs ? "rgba(59,130,246,0.15)" : "rgba(168,85,247,0.15)",
+        color: "var(--text-primary)",
+        border: `1px solid ${withDocs ? "rgba(59,130,246,0.35)" : "rgba(168,85,247,0.35)"}`,
+      }}
+    >
+      {withDocs ? <FileText size={12} /> : <Sparkles size={12} />}
+      {label}
+    </span>
+  );
+}
+
 export default function LearningPathPage({ params }: { params: Promise<{ chatId: string }> }) {
   const { chatId } = use(params);
   const { data: paths = [], isLoading } = useLearningPaths(chatId);
   const readyDocs = useReadyDocs(chatId);
   const generate = useGenerateLearningPath(chatId);
   const completeStep = useCompleteStep(chatId);
+  const lesson = useGenerateLesson(chatId);
+  const del = useDeleteLearningPath(chatId);
 
   const [showForm, setShowForm] = useState(false);
   const [goal, setGoal] = useState("");
   const [deadline, setDeadline] = useState("");
-  const [pathId, setPathId] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [allowExternal, setAllowExternal] = useState(false);
 
-  const path = paths.find((p) => p.id === pathId) ?? paths[0];
-  const steps = path?.steps ?? [];
-  const completed = steps.filter((s) => s.is_completed).length;
-  const progress = steps.length ? Math.round((completed / steps.length) * 100) : 0;
-  const activeStepId = steps.find((s) => !s.is_completed)?.id;
-  const remainingMinutes = steps.filter((s) => !s.is_completed).reduce((sum, s) => sum + s.estimated_duration_minutes, 0);
+  const [activePathId, setActivePathId] = useState<string | null>(null);
+  const [openStepId, setOpenStepId] = useState<string | null>(null);
+  const requested = useRef<Set<string>>(new Set());
+  const topRef = useRef<HTMLDivElement>(null);
+
+  const openPath = paths.find((p) => p.steps.some((s) => s.id === openStepId)) ?? null;
+  const openStep = openPath?.steps.find((s) => s.id === openStepId) ?? null;
+  const openSteps = openPath?.steps ?? [];
+  const openIndex = openStep ? openSteps.findIndex((s) => s.id === openStep.id) : -1;
+  const nextStep = openIndex >= 0 ? openSteps[openIndex + 1] : undefined;
+
+  // Mở chặng chưa có bài giảng thì tự sinh (mỗi chặng chỉ gửi một lần, lỗi thì bấm "Thử lại")
+  useEffect(() => {
+    if (!openStep || openStep.lesson_content) return;
+    if (lesson.isPending || requested.current.has(openStep.id)) return;
+    requested.current.add(openStep.id);
+    lesson.mutate({ stepId: openStep.id });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openStep?.id, openStep?.lesson_content]);
+
+  const scrollTop = () =>
+    setTimeout(() => topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+
+  const openLesson = (pathId: string, stepId: string) => {
+    setActivePathId(pathId);
+    setOpenStepId(stepId);
+    scrollTop();
+  };
+
+  const backToMap = () => {
+    setOpenStepId(null);
+    scrollTop();
+  };
+
+  const retryLesson = () => {
+    if (!openStep) return;
+    requested.current.add(openStep.id);
+    lesson.mutate({ stepId: openStep.id });
+  };
+
+  const rewriteLesson = () => {
+    if (!openStep) return;
+    if (!window.confirm("Viết lại bài giảng của chặng này? Bản hiện tại sẽ bị thay thế.")) return;
+    requested.current.add(openStep.id);
+    lesson.mutate({ stepId: openStep.id, regenerate: true });
+  };
+
+  const togglePick = (id: string) =>
+    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+
+  const allPicked = readyDocs.length > 0 && picked.length === readyDocs.length;
+  const canCreate = goal.trim().length >= 3;
 
   const handleGenerate = () => {
-    if (goal.trim().length < 3) return;
+    if (!canCreate) return;
     generate.mutate(
-      { goal: goal.trim(), deadline: deadline ? new Date(deadline).toISOString() : null },
+      {
+        goal: goal.trim(),
+        deadline: deadline ? new Date(deadline).toISOString() : null,
+        document_ids: picked,
+        allow_external: picked.length > 0 && allowExternal,
+      },
       {
         onSuccess: (created) => {
           setShowForm(false);
           setGoal("");
           setDeadline("");
-          setPathId(created.id);
+          setPicked([]);
+          setAllowExternal(false);
+          setActivePathId(created.id);
+          setOpenStepId(null);
         },
       }
+    );
+  };
+
+  const handleDelete = (p: LearningPath) => {
+    if (!window.confirm(`Xóa lộ trình "${p.title}" cùng toàn bộ bài giảng của nó?`)) return;
+    del.mutate(p.id, {
+      onSuccess: () => {
+        if (p.id === activePathId) setActivePathId(null);
+      },
+    });
+  };
+
+  const completionSuggestions: Suggestion[] = [
+    {
+      id: "quiz",
+      title: "Làm Quiz tổng kết",
+      desc: "Kiểm tra những gì bạn vừa học",
+      icon: FileQuestion,
+      color: "#fbbf24",
+      href: `/chat/${chatId}/quiz`,
+      primary: true,
+    },
+    {
+      id: "flashcards",
+      title: "Ôn bằng Flashcard",
+      desc: "Ghi nhớ lâu hơn với thẻ ôn tập",
+      icon: Brain,
+      color: "#4ade80",
+      href: `/chat/${chatId}/flashcards`,
+    },
+    {
+      id: "new-path",
+      title: "Lập lộ trình mới",
+      desc: "Đặt mục tiêu học tiếp theo",
+      icon: Plus,
+      color: "#60a5fa",
+      onClick: () => {
+        setOpenStepId(null);
+        setShowForm(true);
+        scrollTop();
+      },
+    },
+    {
+      id: "chat",
+      title: "Hỏi AI thêm",
+      desc: "Quay lại chat để hỏi sâu hơn",
+      icon: MessageSquare,
+      color: "#a78bfa",
+      href: `/chat/${chatId}`,
+    },
+  ];
+
+    // ───────────────── MÀN HÌNH BÀI HỌC (bài giảng + chat liền một khung) ─────────────────
+  if (openPath && openStep) {
+    const loadingLesson = lesson.isPending && lesson.variables?.stepId === openStep.id;
+    const failed = !openStep.lesson_content && !loadingLesson && requested.current.has(openStep.id);
+    const fromDocs = (openPath.document_ids?.length ?? 0) > 0;
+    const sourceText = !fromDocs
+      ? "Bài giảng từ kiến thức AI"
+      : openPath.allow_external
+      ? "Dựa trên tài liệu, có bổ sung kiến thức ngoài"
+      : "Chỉ dựa trên tài liệu";
+
+    return (
+      <StepChatPanel
+        key={openStep.id}
+        chatId={chatId}
+        step={openStep}
+        pathTitle={openPath.title}
+        stepNumber={openIndex + 1}
+        stepTotal={openSteps.length}
+        fromDocs={fromDocs}
+        sourceText={sourceText}
+        nextTopic={nextStep?.topic}
+        loadingLesson={loadingLesson}
+        lessonFailed={failed}
+        onRetryLesson={retryLesson}
+        onRewriteLesson={rewriteLesson}
+        onBack={backToMap}
+        onContinue={() => (nextStep ? openLesson(openPath.id, nextStep.id) : backToMap())}
+      />
+    );
+  }
+  // ───────────────── DANH SÁCH LỘ TRÌNH ─────────────────
+  const renderPathBody = (path: LearningPath) => {
+    const steps = path.steps;
+    const completed = steps.filter((s) => s.is_completed).length;
+    const progress = steps.length ? Math.round((completed / steps.length) * 100) : 0;
+    const allDone = steps.length > 0 && completed === steps.length;
+    const activeStepId = steps.find((s) => !s.is_completed)?.id;
+    const remaining = steps.filter((s) => !s.is_completed).reduce((sum, s) => sum + s.estimated_duration_minutes, 0);
+
+    return (
+      <>
+        {allDone && (
+          <CompletionCard
+            grade={{
+              emoji: "🎓",
+              title: "Bạn đã hoàn thành lộ trình!",
+              message: `Chúc mừng, bạn đã học xong ${steps.length} chặng của "${path.title}".`,
+              stars: 3,
+            }}
+            celebrate
+            stats={[
+              { label: "Chặng đã học", value: `${completed}/${steps.length}` },
+              {
+                label: "Thời lượng",
+                value: formatDuration(steps.reduce((s, x) => s + x.estimated_duration_minutes, 0)),
+              },
+            ]}
+            suggestions={completionSuggestions}
+          />
+        )}
+
+        <div
+          className="p-4 rounded-2xl mb-6"
+          style={{
+            background: "linear-gradient(135deg, rgba(99,102,241,0.14), rgba(139,92,246,0.08))",
+            border: "1px solid rgba(99,102,241,0.3)",
+          }}
+        >
+          <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+            <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>Mục tiêu: </span>
+            {path.goal}
+          </p>
+          <div className="flex items-center justify-between mt-3 mb-2 text-sm" style={{ color: "var(--text-secondary)" }}>
+            <span>
+              {completed}/{steps.length} chặng
+              {remaining > 0 ? ` · Còn khoảng ${formatDuration(remaining)}` : ""}
+            </span>
+            <span className="font-bold" style={{ color: "var(--text-primary)" }}>
+              {progress}%
+            </span>
+          </div>
+          <div className="h-2.5 rounded-full overflow-hidden" style={{ background: "rgba(0,0,0,0.3)" }}>
+            <div
+              className="h-full rounded-full transition-all duration-700"
+              style={{
+                width: `${progress}%`,
+                background: "linear-gradient(90deg, var(--accent-from), var(--accent-to))",
+              }}
+            />
+          </div>
+          {!allDone && activeStepId && (
+            <button
+              onClick={() => openLesson(path.id, activeStepId)}
+              className="mt-4 flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white"
+              style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
+            >
+              <Zap size={15} />
+              {completed === 0 ? "Bắt đầu học" : "Tiếp tục học"}
+            </button>
+          )}
+        </div>
+
+        <div className="relative">
+          <div className="absolute left-[19px] top-0 bottom-0 w-0.5" style={{ background: "var(--border-default)" }} />
+          <div className="space-y-4">
+            {steps.map((step, idx) => {
+              const done = step.is_completed;
+              const isActive = step.id === activeStepId;
+              return (
+                <div key={step.id} className="relative flex gap-4 pl-12">
+                  <div
+                    className="absolute left-0 flex items-center justify-center w-10 h-10 rounded-full flex-shrink-0 z-10"
+                    style={{
+                      background: done
+                        ? "linear-gradient(135deg, #22c55e, #16a34a)"
+                        : isActive
+                        ? "linear-gradient(135deg, var(--accent-from), var(--accent-to))"
+                        : "var(--bg-elevated)",
+                      border: `2px solid ${done ? "#22c55e" : isActive ? "var(--accent-from)" : "var(--border-strong)"}`,
+                      boxShadow: isActive ? "0 0 16px rgba(99,102,241,0.45)" : "none",
+                    }}
+                  >
+                    {done ? (
+                      <CheckCircle size={18} color="white" />
+                    ) : isActive ? (
+                      <Zap size={16} color="white" />
+                    ) : (
+                      <Circle size={16} style={{ color: "var(--text-secondary)" }} />
+                    )}
+                  </div>
+
+                  <button
+                    onClick={() => openLesson(path.id, step.id)}
+                    className="flex-1 text-left p-4 rounded-2xl transition hover:brightness-110"
+                    style={{
+                      background: isActive
+                        ? "rgba(99,102,241,0.12)"
+                        : done
+                        ? "rgba(34,197,94,0.08)"
+                        : "var(--bg-tertiary)",
+                      border: `1px solid ${
+                        isActive ? "rgba(99,102,241,0.45)" : done ? "rgba(34,197,94,0.3)" : "var(--border-default)"
+                      }`,
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <h3 className="text-[15px] font-semibold" style={{ color: "var(--text-primary)" }}>
+                        <span style={{ color: "var(--text-secondary)" }}>Chặng {idx + 1}: </span>
+                        {step.topic}
+                        {isActive && (
+                          <span
+                            className="ml-2 text-[11px] px-2 py-0.5 rounded-full font-medium"
+                            style={{ background: "rgba(99,102,241,0.25)", color: "var(--text-primary)" }}
+                          >
+                            Đang học
+                          </span>
+                        )}
+                      </h3>
+                      <div className="flex items-center gap-1 text-xs flex-shrink-0" style={{ color: "var(--text-secondary)" }}>
+                        <Clock size={12} />
+                        {formatDuration(step.estimated_duration_minutes)}
+                      </div>
+                    </div>
+                    {step.description && (
+                      <p className="text-sm mt-1.5" style={{ color: "var(--text-secondary)" }}>
+                        {step.description}
+                      </p>
+                    )}
+                    {step.objectives && step.objectives.length > 0 && (
+                      <ul className="mt-2.5 space-y-1">
+                        {step.objectives.map((o, i) => (
+                          <li key={i} className="flex gap-2 text-sm" style={{ color: "var(--text-secondary)" }}>
+                            <Target size={13} className="flex-shrink-0 mt-1" color="var(--accent-from)" />
+                            {o}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <div className="flex items-center justify-between mt-3">
+                      <span className="text-xs" style={{ color: step.lesson_content ? "#4ade80" : "var(--text-secondary)" }}>
+                        {step.lesson_content ? "Bài giảng đã sẵn sàng" : "Bài giảng sẽ được soạn khi bạn mở"}
+                      </span>
+                      <span className="flex items-center gap-1 text-sm font-semibold" style={{ color: "var(--accent-from)" }}>
+                        {done ? "Xem lại bài giảng" : "Học chặng này"} <ArrowRight size={14} />
+                      </span>
+                    </div>
+                  </button>
+                </div>
+              );
+            })}
+
+            {allDone && (
+              <div className="relative flex gap-4 pl-12">
+                <div
+                  className="absolute left-0 flex items-center justify-center w-10 h-10 rounded-full z-10"
+                  style={{ background: "linear-gradient(135deg, #f59e0b, #f97316)", border: "2px solid #f59e0b" }}
+                >
+                  <Trophy size={18} color="white" />
+                </div>
+                <p className="flex-1 p-4 text-[15px] font-semibold" style={{ color: "var(--text-primary)" }}>
+                  Đích đến: bạn đã hoàn thành lộ trình 🎉
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      </>
     );
   };
 
   return (
     <div className="flex h-full">
       <div className="flex-1 overflow-y-auto px-8 py-8 animate-fade-in">
-        {/* Header */}
+        <div ref={topRef} />
+
         <div className="flex items-center justify-between mb-8">
           <div className="flex items-center gap-3">
             <div
               className="flex items-center justify-center w-10 h-10 rounded-xl"
               style={{ background: "rgba(59,130,246,0.15)", border: "1px solid rgba(59,130,246,0.3)" }}
             >
-              <Map size={20} color="#3b82f6" />
+              <Map size={20} color="#60a5fa" />
             </div>
             <div>
               <h1 className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>
                 Roadmap học tập
               </h1>
               <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-                Lộ trình AI lập từ tài liệu của đoạn chat này
+                Lộ trình và bài giảng do AI soạn, có thể dựa trên tài liệu bạn chọn
               </p>
             </div>
           </div>
@@ -96,215 +460,152 @@ export default function LearningPathPage({ params }: { params: Promise<{ chatId:
             className="p-5 rounded-2xl mb-6 space-y-4"
             style={{ background: "var(--bg-secondary)", border: "1px solid var(--border-default)" }}
           >
-            {readyDocs.length === 0 ? (
-              <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-                Đoạn chat này chưa có tài liệu sẵn sàng. Hãy upload PDF ở khung bên phải và chờ đến khi hiện
-                &quot;Sẵn sàng&quot;.
-              </p>
-            ) : (
-              <>
-                <label className="block text-xs" style={{ color: "var(--text-muted)" }}>
-                  Mục tiêu học tập
-                  <textarea
-                    value={goal}
-                    onChange={(e) => setGoal(e.target.value)}
-                    rows={3}
-                    placeholder="Ví dụ: Nắm vững chương 1–3 để thi giữa kỳ"
-                    className="mt-1 w-full px-3 py-2 rounded-xl text-sm resize-none"
-                    style={inputStyle}
-                  />
-                </label>
-                <label className="block text-xs" style={{ color: "var(--text-muted)" }}>
-                  Hạn hoàn thành (không bắt buộc)
-                  <input
-                    type="date"
-                    value={deadline}
-                    onChange={(e) => setDeadline(e.target.value)}
-                    className="mt-1 w-full px-3 py-2 rounded-xl text-sm"
-                    style={inputStyle}
-                  />
-                </label>
-                <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-                  Lộ trình dùng {readyDocs.length} tài liệu sẵn sàng của đoạn chat này.
+            <label className="block text-sm" style={{ color: "var(--text-secondary)" }}>
+              Mục tiêu học tập / chủ đề
+              <textarea
+                value={goal}
+                onChange={(e) => setGoal(e.target.value)}
+                rows={3}
+                placeholder="Ví dụ: Nắm vững chương 1–3 để thi giữa kỳ, hoặc: Học cơ bản về mạng máy tính"
+                className="mt-1 w-full px-3 py-2 rounded-xl text-sm resize-none"
+                style={inputStyle}
+              />
+            </label>
+
+            <label className="block text-sm" style={{ color: "var(--text-secondary)" }}>
+              Hạn hoàn thành (không bắt buộc)
+              <input
+                type="date"
+                value={deadline}
+                onChange={(e) => setDeadline(e.target.value)}
+                className="mt-1 w-full px-3 py-2 rounded-xl text-sm"
+                style={inputStyle}
+              />
+            </label>
+
+            {/* Chọn tài liệu */}
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+                  Tài liệu dùng cho lộ trình (không bắt buộc)
                 </p>
-                <button
-                  onClick={handleGenerate}
-                  disabled={generate.isPending || goal.trim().length < 3}
-                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-60"
-                  style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
+                {readyDocs.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setPicked(allPicked ? [] : readyDocs.map((d) => d.id))}
+                    className="text-xs underline"
+                    style={{ color: "var(--accent-from)" }}
+                  >
+                    {allPicked ? "Bỏ chọn tất cả" : "Chọn tất cả"}
+                  </button>
+                )}
+              </div>
+
+              {readyDocs.length === 0 ? (
+                <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+                  Chưa có tài liệu sẵn sàng. Bạn vẫn có thể tạo lộ trình, AI sẽ dùng kiến thức của nó. Muốn bám
+                  tài liệu thì upload PDF ở khung bên phải.
+                </p>
+              ) : (
+                <div
+                  className="p-3 rounded-xl space-y-1.5 max-h-44 overflow-y-auto"
+                  style={{ background: "var(--bg-tertiary)", border: "1px solid var(--border-default)" }}
                 >
-                  {generate.isPending && <Loader2 size={14} className="animate-spin" />}
-                  {generate.isPending ? "AI đang lập lộ trình..." : "Tạo lộ trình"}
-                </button>
-              </>
-            )}
+                  {readyDocs.map((d) => (
+                    <label
+                      key={d.id}
+                      className="flex items-center gap-2.5 text-sm cursor-pointer"
+                      style={{ color: "var(--text-primary)" }}
+                    >
+                      <input type="checkbox" checked={picked.includes(d.id)} onChange={() => togglePick(d.id)} />
+                      <FileText size={14} style={{ color: "var(--accent-from)" }} className="flex-shrink-0" />
+                      <span className="truncate">{d.title}</span>
+                    </label>
+                  ))}
+                </div>
+              )}
+
+              {picked.length > 0 ? (
+                <div className="mt-3">
+                  <label
+                    className="flex items-start gap-2.5 text-sm cursor-pointer"
+                    style={{ color: "var(--text-primary)" }}
+                  >
+                    <input
+                      type="checkbox"
+                      className="mt-0.5"
+                      checked={allowExternal}
+                      onChange={(e) => setAllowExternal(e.target.checked)}
+                    />
+                    <span>
+                      Cho phép AI dùng kiến thức ngoài tài liệu
+                      <span className="block text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
+                        {allowExternal
+                          ? "AI ưu tiên tài liệu và bổ sung kiến thức ngoài khi cần (có ghi rõ phần bổ sung)."
+                          : "AI chỉ được dựa trên nội dung các tài liệu đã chọn."}
+                      </span>
+                    </span>
+                  </label>
+                </div>
+              ) : (
+                readyDocs.length > 0 && (
+                  <p className="text-xs mt-2" style={{ color: "var(--text-secondary)" }}>
+                    Không chọn tài liệu nào: AI sẽ tự soạn lộ trình và bài giảng bằng kiến thức của nó. Nội dung nên
+                    được đối chiếu thêm với giáo trình.
+                  </p>
+                )
+              )}
+            </div>
+
+            <button
+              onClick={handleGenerate}
+              disabled={generate.isPending || !canCreate}
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-60"
+              style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
+            >
+              {generate.isPending && <Loader2 size={14} className="animate-spin" />}
+              {generate.isPending ? "AI đang lập lộ trình..." : "Tạo lộ trình"}
+            </button>
           </div>
         )}
 
         {isLoading ? (
-          <Loader2 size={18} className="animate-spin" style={{ color: "var(--text-muted)" }} />
-        ) : !path ? (
+          <Loader2 size={18} className="animate-spin" style={{ color: "var(--text-secondary)" }} />
+        ) : paths.length === 0 ? (
           <div
             className="p-6 rounded-2xl text-center"
-            style={{ background: "var(--bg-secondary)", border: "1px dashed var(--border-default)" }}
+            style={{ background: "var(--bg-secondary)", border: "1px dashed var(--border-strong)" }}
           >
-            <BookOpen size={24} className="mx-auto mb-2" style={{ color: "var(--text-muted)" }} />
-            <p className="text-sm font-medium" style={{ color: "var(--text-secondary)" }}>
-              Chưa có lộ trình nào trong đoạn chat này
+            <BookOpen size={24} className="mx-auto mb-2" style={{ color: "var(--text-secondary)" }} />
+            <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
+              Chưa có lộ trình nào
             </p>
-            <p className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>
-              Chọn &quot;Tạo lộ trình mới&quot; và nhập mục tiêu để AI lập các bước học
+            <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
+              Chọn &quot;Tạo lộ trình mới&quot; và nhập chủ đề để AI lập các chặng học
             </p>
           </div>
         ) : (
-          <>
-            {paths.length > 1 && (
-              <select
-                value={path.id}
-                onChange={(e) => setPathId(e.target.value)}
-                className="mb-4 w-full px-3 py-2 rounded-xl text-sm"
-                style={inputStyle}
-              >
-                {paths.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.title}
-                  </option>
-                ))}
-              </select>
-            )}
-
-            {/* Overview card */}
-            <div
-              className="p-6 rounded-3xl mb-8"
-              style={{
-                background: "linear-gradient(135deg, rgba(99,102,241,0.12), rgba(139,92,246,0.08))",
-                border: "1px solid rgba(99,102,241,0.25)",
-              }}
-            >
-              <div className="flex items-center justify-between mb-4">
-                <div className="min-w-0">
-                  <h2 className="text-lg font-bold truncate" style={{ color: "var(--text-primary)" }}>
-                    {path.title}
-                  </h2>
-                  <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-                    {completed}/{steps.length} bước hoàn thành
-                    {remainingMinutes > 0 ? ` · Còn khoảng ${formatDuration(remainingMinutes)}` : ""}
-                  </p>
-                  <p className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>
-                    Mục tiêu: {path.goal}
-                  </p>
-                </div>
-                <div className="text-right flex-shrink-0 ml-4">
-                  <p className="text-3xl font-black gradient-text">{progress}%</p>
-                  <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-                    hoàn thành
-                  </p>
-                </div>
-              </div>
-              <div className="h-3 rounded-full overflow-hidden" style={{ background: "rgba(0,0,0,0.3)" }}>
-                <div
-                  className="h-full rounded-full transition-all duration-700"
-                  style={{
-                    width: `${progress}%`,
-                    background: "linear-gradient(90deg, var(--accent-from), var(--accent-to))",
-                  }}
-                />
-              </div>
-            </div>
-
-            <h2 className="text-base font-semibold mb-5" style={{ color: "var(--text-primary)" }}>
-              Các bước học
-            </h2>
-
-            <div className="relative">
-              <div className="absolute left-[19px] top-0 bottom-0 w-0.5" style={{ background: "var(--border-subtle)" }} />
-
-              <div className="space-y-4">
-                {steps.map((step) => {
-                  const done = step.is_completed;
-                  const isActive = step.id === activeStepId;
-                  return (
-                    <div key={step.id} className="relative flex gap-4 pl-12">
-                      <div
-                        className="absolute left-0 flex items-center justify-center w-10 h-10 rounded-full flex-shrink-0 z-10 transition-all"
-                        style={{
-                          background: done
-                            ? "linear-gradient(135deg, #22c55e, #16a34a)"
-                            : isActive
-                            ? "linear-gradient(135deg, var(--accent-from), var(--accent-to))"
-                            : "var(--bg-elevated)",
-                          border: `2px solid ${done ? "#22c55e" : isActive ? "var(--accent-from)" : "var(--border-default)"}`,
-                          boxShadow: isActive ? "0 0 16px rgba(99,102,241,0.4)" : "none",
-                        }}
-                      >
-                        {done ? (
-                          <CheckCircle size={18} color="white" />
-                        ) : isActive ? (
-                          <Zap size={16} color="white" />
-                        ) : (
-                          <Circle size={16} style={{ color: "var(--text-muted)" }} />
-                        )}
-                      </div>
-
-                      <div
-                        className="flex-1 p-4 rounded-2xl"
-                        style={{
-                          background: isActive
-                            ? "rgba(99,102,241,0.08)"
-                            : done
-                            ? "rgba(34,197,94,0.05)"
-                            : "var(--bg-secondary)",
-                          border: `1px solid ${
-                            isActive ? "rgba(99,102,241,0.3)" : done ? "rgba(34,197,94,0.2)" : "var(--border-subtle)"
-                          }`,
-                        }}
-                      >
-                        <div className="flex items-center justify-between gap-3">
-                          <h3 className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-                            {step.topic}
-                            {isActive && (
-                              <span
-                                className="ml-2 text-[10px] px-2 py-0.5 rounded-full font-medium"
-                                style={{ background: "rgba(99,102,241,0.15)", color: "var(--accent-from)" }}
-                              >
-                                Đang học
-                              </span>
-                            )}
-                          </h3>
-                          <div
-                            className="flex items-center gap-1 text-xs flex-shrink-0"
-                            style={{ color: "var(--text-muted)" }}
-                          >
-                            <Clock size={11} />
-                            {formatDuration(step.estimated_duration_minutes)}
-                          </div>
-                        </div>
-                        {step.description && (
-                          <p className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>
-                            {step.description}
-                          </p>
-                        )}
-                        {!done && (
-                          <button
-                            onClick={() => completeStep.mutate(step.id)}
-                            disabled={completeStep.isPending}
-                            className="mt-3 px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-60"
-                            style={{
-                              background: "var(--bg-elevated)",
-                              border: "1px solid var(--border-default)",
-                              color: "var(--text-primary)",
-                            }}
-                          >
-                            Đánh dấu hoàn thành
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </>
+          <div className="space-y-3">
+            {paths.map((p) => {
+              const done = p.steps.filter((s) => s.is_completed).length;
+              const pct = p.steps.length ? Math.round((done / p.steps.length) * 100) : 0;
+              return (
+                <CollapsibleCard
+                  key={p.id}
+                  icon={Map}
+                  color="#60a5fa"
+                  title={p.title}
+                  subtitle={`${done}/${p.steps.length} chặng · ${pct}% hoàn thành`}
+                  badge={<SourceBadge path={p} />}
+                  defaultOpen={p.id === activePathId || paths.length === 1}
+                  onDelete={() => handleDelete(p)}
+                  deleting={del.isPending && del.variables === p.id}
+                >
+                  {renderPathBody(p)}
+                </CollapsibleCard>
+              );
+            })}
+          </div>
         )}
       </div>
 

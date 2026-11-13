@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   // Bật standalone output để Docker chỉ cần copy file tối thiểu
-  output: "standalone",
+//   output: "standalone",
 
   // Allow cross-origin images if needed
   images: {

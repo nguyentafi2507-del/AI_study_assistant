@@ -20,6 +20,8 @@ import { RightPanel } from "@/components/layout/RightPanel";
 import { CompletionCard, gradeFor, type Suggestion } from "@/components/study/CompletionCard";
 import { useGenerateQuiz, useQuizzes, useReadyDocs } from "@/hooks/useStudy";
 import type { Quiz } from "@/types/study";
+import { CollapsibleCard } from "@/components/study/CollapsibleCard";
+import { useDeleteQuiz } from "@/hooks/useStudy";
 
 const DIFFICULTY_LABEL: Record<string, string> = { easy: "Dễ", medium: "Vừa", hard: "Khó" };
 const HARDER: Record<string, string> = { easy: "medium", medium: "hard", hard: "hard" };
@@ -35,6 +37,10 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
   const { data: quizzes = [], isLoading } = useQuizzes(chatId);
   const readyDocs = useReadyDocs(chatId);
   const generate = useGenerateQuiz(chatId);
+   const del = useDeleteQuiz(chatId);
+  const handleDelete = (q: Quiz) => {
+    if (window.confirm(`Xóa quiz "${q.title}" và toàn bộ câu hỏi của nó?`)) del.mutate(q.id);
+  };
 
   const [showForm, setShowForm] = useState(false);
   const [documentId, setDocumentId] = useState("");
@@ -377,36 +383,44 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
             </p>
           </div>
         ) : (
-          <div className="space-y-3">
+
+           <div className="space-y-3">
             {quizzes.map((quiz) => (
-              <div
+              <CollapsibleCard
                 key={quiz.id}
-                className="flex items-center gap-4 p-4 rounded-2xl"
-                style={{ background: "var(--bg-secondary)", border: "1px solid var(--border-default)" }}
+                icon={FileQuestion}
+                color="#fbbf24"
+                title={quiz.title}
+                subtitle={`${quiz.questions.length} câu hỏi · ${DIFFICULTY_LABEL[quiz.difficulty]} · ${new Date(
+                  quiz.created_at
+                ).toLocaleDateString("vi-VN")}`}
+                onDelete={() => handleDelete(quiz)}
+                deleting={del.isPending && del.variables === quiz.id}
               >
-                <div
-                  className="flex items-center justify-center w-10 h-10 rounded-xl flex-shrink-0"
-                  style={{ background: "rgba(245,158,11,0.12)", border: "1px solid rgba(245,158,11,0.25)" }}
-                >
-                  <FileQuestion size={18} color="#fbbf24" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-[15px] font-medium truncate" style={{ color: "var(--text-primary)" }}>
-                    {quiz.title}
-                  </p>
-                  <p className="text-sm mt-0.5" style={{ color: "var(--text-secondary)" }}>
-                    {quiz.questions.length} câu hỏi · {DIFFICULTY_LABEL[quiz.difficulty]} ·{" "}
-                    {new Date(quiz.created_at).toLocaleDateString("vi-VN")}
-                  </p>
-                </div>
+                <p className="text-xs font-semibold uppercase tracking-widest mb-3" style={{ color: "var(--text-secondary)" }}>
+                  Các câu hỏi trong bài
+                </p>
+                <ol className="space-y-2 mb-4">
+                  {quiz.questions.map((q, i) => (
+                    <li key={q.id} className="flex gap-3 text-sm" style={{ color: "var(--text-primary)" }}>
+                      <span
+                        className="flex items-center justify-center w-6 h-6 rounded-full text-xs font-semibold flex-shrink-0"
+                        style={{ background: "rgba(245,158,11,0.15)", color: "#fbbf24" }}
+                      >
+                        {i + 1}
+                      </span>
+                      <span className="leading-relaxed">{q.question_text}</span>
+                    </li>
+                  ))}
+                </ol>
                 <button
                   onClick={() => startQuiz(quiz)}
-                  className="px-4 py-1.5 rounded-lg text-sm font-semibold text-white"
+                  className="px-5 py-2 rounded-xl text-sm font-semibold text-white"
                   style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
                 >
-                  Bắt đầu
+                  Bắt đầu làm bài
                 </button>
-              </div>
+              </CollapsibleCard>
             ))}
           </div>
         )}

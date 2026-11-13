@@ -1,12 +1,12 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useRef } from "react";
-import { Message } from "@/types/chat";
+import type { ChatMessage } from "@/store/chatStore";
 import { MessageBubble } from "./MessageBubble";
 import { TypingIndicator } from "./TypingIndicator";
 
 interface MessageListProps {
-  messages: Message[];
+  messages: ChatMessage[];
   isTyping: boolean;
 }
 

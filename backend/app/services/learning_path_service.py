@@ -1,32 +1,56 @@
 ﻿# app/services/learning_path_service.py
 # Lộ trình học AI, gắn theo đoạn chat (conversation_id).
+# Nguồn kiến thức:
+#   - Có gắn tài liệu, allow_external=False  -> chỉ dùng tài liệu
+#   - Có gắn tài liệu, allow_external=True   -> ưu tiên tài liệu, được bổ sung kiến thức ngoài
+#   - Không gắn tài liệu                     -> AI dùng kiến thức của nó
 
 import uuid
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 from fastapi import HTTPException
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.models.document import Document
 from app.models.learning_path import LearningPath, LearningPathStep
 from app.schemas.learning_path import LearningPathUpdate
+from app.services import flashcard_service, quiz_service
 from app.services.ai_service import AIService
 from app.services.session_utils import get_ready_documents, parse_llm_json
 
-PATH_PROMPT = """Bạn là cố vấn học tập. Dựa trên nội dung tài liệu bên dưới và mục tiêu của người học, hãy lập lộ trình học gồm 4 đến 8 bước theo thứ tự hợp lý, bằng tiếng Việt.
+SOURCE_DOCS = "Hãy dựa CHỈ trên nội dung tài liệu được cung cấp, không dùng kiến thức bên ngoài. Nếu tài liệu không đề cập, hãy nói rõ."
+SOURCE_DOCS_PLUS = (
+    "Hãy ưu tiên nội dung tài liệu được cung cấp. Bạn ĐƯỢC PHÉP bổ sung kiến thức ngoài tài liệu khi cần để giải thích "
+    "đầy đủ, nhưng phải ghi rõ phần nào là kiến thức bổ sung ngoài tài liệu."
+)
+SOURCE_GENERAL = (
+    "Người học KHÔNG gắn tài liệu nào. Hãy dùng kiến thức chuyên môn chính xác, đáng tin cậy của bạn. "
+    "Nếu không chắc chắn về điều gì, hãy nói rõ thay vì khẳng định."
+)
+NO_DOC_CONTEXT = "(Không có tài liệu đính kèm.)"
+
+
+def _source_rule(has_docs: bool, allow_external: bool) -> str:
+    if not has_docs:
+        return SOURCE_GENERAL
+    return SOURCE_DOCS_PLUS if allow_external else SOURCE_DOCS
+
+
+PATH_PROMPT = """Bạn là cố vấn học tập. {source_rule} Hãy thiết kế một lộ trình học gồm 4 đến 8 CHẶNG theo thứ tự từ nền tảng đến nâng cao, bằng tiếng Việt, phù hợp với mục tiêu của người học.
 
 Mục tiêu của người học: {goal}
 {deadline_line}
 Yêu cầu:
 - "title": tên ngắn gọn cho lộ trình.
-- Mỗi bước có "topic" (ngắn), "description" (1-2 câu), "estimated_duration_minutes" (số nguyên phút).
-- Các bước phải bám sát nội dung tài liệu.
+- Mỗi chặng có: "topic" (tên chặng, ngắn), "description" (1-2 câu: chặng này sẽ học gì), "objectives" (2-4 mục tiêu, mỗi mục bắt đầu bằng động từ như "Hiểu...", "Phân biệt...", "Vận dụng..."), "estimated_duration_minutes" (số nguyên phút).
+- Chặng sau dựa trên chặng trước.
 - Chỉ trả về một đối tượng JSON, không thêm chữ nào khác, không dùng markdown.
 
 Định dạng:
-{{"title": "...", "steps": [{{"topic": "...", "description": "...", "estimated_duration_minutes": 60}}]}}
+{{"title": "...", "steps": [{{"topic": "...", "description": "...", "objectives": ["...", "..."], "estimated_duration_minutes": 60}}]}}
 
 === NỘI DUNG TÀI LIỆU ===
 {context}
@@ -34,11 +58,100 @@ Yêu cầu:
 
 JSON:"""
 
+LESSON_PROMPT = """Bạn là giáo viên giỏi. Hãy viết BÀI GIẢNG cho một chặng trong lộ trình học, bằng tiếng Việt. {source_rule}
+
+Lộ trình: {path_title}
+Mục tiêu của người học: {goal}
+Chặng cần dạy: {topic}
+Mô tả chặng: {description}
+{objectives_line}
+Cấu trúc bài giảng (dùng Markdown, tiêu đề cấp 2 "##"):
+## Giới thiệu
+Vì sao chặng này quan trọng, liên hệ với chặng trước.
+## Kiến thức chính
+Giải thích từng khái niệm rõ ràng, từ dễ đến khó. In đậm thuật ngữ quan trọng. Dùng danh sách hoặc bảng khi phù hợp.
+## Ví dụ minh họa
+1-2 ví dụ cụ thể.
+## Tóm tắt
+3-5 ý cần nhớ.
+## Tự kiểm tra
+3 câu hỏi ngắn để người học tự trả lời (kèm đáp án gợi ý ngay sau mỗi câu).
+
+Ghi chú: nếu nguồn kiến thức không đủ cho một phần, hãy nói rõ thay vì bịa.
+
+=== NỘI DUNG TÀI LIỆU ===
+{context}
+=== HẾT TÀI LIỆU ===
+
+Bài giảng:"""
+
+STEP_CHAT_PROMPT = """Bạn là gia sư đang kèm người học trong MỘT chặng của lộ trình học. Trả lời bằng tiếng Việt, ngắn gọn, dễ hiểu, bám chủ đề của chặng. Nếu câu hỏi lạc khỏi chủ đề, hãy nhẹ nhàng kéo về hoặc trả lời ngắn rồi gợi ý quay lại chặng.
+{source_rule}
+
+Lộ trình: {path_title}
+Mục tiêu của người học: {goal}
+Chặng đang học: {topic}
+{objectives_line}
+=== BÀI GIẢNG CỦA CHẶNG ===
+{lesson}
+=== HẾT BÀI GIẢNG ===
+
+=== TÀI LIỆU THAM KHẢO ===
+{context}
+=== HẾT TÀI LIỆU ===
+
+Lịch sử trò chuyện gần đây:
+{history}
+
+Người học hỏi: {question}
+
+Trả lời:"""
+
 
 async def _load(db: AsyncSession, path_id: uuid.UUID) -> LearningPath:
     return (
-        await db.execute(select(LearningPath).where(LearningPath.id == path_id).options(selectinload(LearningPath.steps)))
+        await db.execute(
+            select(LearningPath)
+            .where(LearningPath.id == path_id)
+            .options(selectinload(LearningPath.steps))
+            .execution_options(populate_existing=True)
+        )
     ).scalar_one()
+
+
+async def _get_step(
+    db: AsyncSession, step_id: uuid.UUID, user_id: uuid.UUID, conversation_id: str
+) -> Tuple[LearningPathStep, LearningPath]:
+    row = (
+        await db.execute(
+            select(LearningPathStep, LearningPath)
+            .join(LearningPath, LearningPathStep.path_id == LearningPath.id)
+            .where(
+                LearningPathStep.id == step_id,
+                LearningPath.user_id == user_id,
+                LearningPath.conversation_id == conversation_id,
+            )
+        )
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy chặng học trong đoạn chat này.")
+    return row[0], row[1]
+
+
+async def _path_docs(
+    db: AsyncSession, user_id: uuid.UUID, conversation_id: str, path: LearningPath
+) -> List[Document]:
+    """Tài liệu của lộ trình còn sẵn sàng (rỗng nếu không gắn hoặc đã bị xóa)."""
+    try:
+        ids = [uuid.UUID(x) for x in (path.document_ids or [])]
+    except ValueError:
+        ids = []
+    if not ids:
+        return []
+    try:
+        return await get_ready_documents(db, user_id, conversation_id, ids)
+    except HTTPException:
+        return []
 
 
 async def generate_learning_path(
@@ -48,39 +161,51 @@ async def generate_learning_path(
     goal: str,
     deadline: Optional[datetime],
     document_ids: List[uuid.UUID],
+    allow_external: bool = False,
 ) -> LearningPath:
-    docs = await get_ready_documents(db, user_id, conversation_id, document_ids or None)
-    # Nếu người dùng chỉ định mà có id không thuộc đoạn chat này thì từ chối
-    if document_ids and len(docs) != len(set(document_ids)):
-        raise HTTPException(status_code=400, detail="Có tài liệu không thuộc đoạn chat này hoặc chưa sẵn sàng.")
-
     ai = AIService()
-    chunks: List[str] = []
-    for doc in docs:
-        chunks += await ai.retrieve_relevant_chunks(doc.id, goal, k=4)
-    if not chunks:
-        raise HTTPException(status_code=404, detail="Không tìm thấy nội dung liên quan trong tài liệu.")
+    docs: List[Document] = []
 
+    if document_ids:
+        docs = await get_ready_documents(db, user_id, conversation_id, document_ids)
+        if len(docs) != len(set(document_ids)):
+            raise HTTPException(status_code=400, detail="Có tài liệu không thuộc đoạn chat này hoặc chưa sẵn sàng.")
+        chunks = await ai.retrieve_across_documents(docs, goal, total_k=max(8, len(docs) * 3), label=len(docs) > 1)
+        if not chunks:
+            raise HTTPException(status_code=404, detail="Không tìm thấy nội dung liên quan trong tài liệu.")
+    else:
+        chunks = [NO_DOC_CONTEXT]
+
+    allow_external = bool(allow_external and docs)
     deadline_line = f"Hạn hoàn thành: {deadline.date().isoformat()}.\n" if deadline else ""
-    raw = await ai.generate_with_context(PATH_PROMPT, chunks, goal=goal, deadline_line=deadline_line)
+    raw = await ai.generate_with_context(
+        PATH_PROMPT,
+        chunks,
+        source_rule=_source_rule(bool(docs), allow_external),
+        goal=goal,
+        deadline_line=deadline_line,
+    )
 
     try:
         data = parse_llm_json(raw)
-        steps = [
-            LearningPathStep(
-                step_index=i,
-                topic=str(s["topic"])[:255],
-                description=s.get("description"),
-                estimated_duration_minutes=int(s.get("estimated_duration_minutes", 30)),
+        steps = []
+        for i, s in enumerate(data["steps"]):
+            objectives = s.get("objectives") or []
+            steps.append(
+                LearningPathStep(
+                    step_index=i,
+                    topic=str(s["topic"])[:255],
+                    description=s.get("description"),
+                    objectives=[str(o) for o in objectives][:6] if isinstance(objectives, list) else None,
+                    estimated_duration_minutes=int(s.get("estimated_duration_minutes", 30)),
+                )
             )
-            for i, s in enumerate(data["steps"])
-        ]
         title = str(data.get("title") or goal)[:255]
     except (ValueError, KeyError, TypeError, AttributeError) as e:
         raise HTTPException(status_code=502, detail=f"AI trả về định dạng không hợp lệ, hãy thử lại. ({str(e)[:100]})")
 
     if not steps:
-        raise HTTPException(status_code=502, detail="AI không tạo được bước học nào, hãy thử lại.")
+        raise HTTPException(status_code=502, detail="AI không tạo được chặng học nào, hãy thử lại.")
 
     path = LearningPath(
         user_id=user_id,
@@ -88,12 +213,140 @@ async def generate_learning_path(
         title=title,
         goal=goal,
         deadline=deadline,
-        document_ids=[str(d.id) for d in docs],
+        document_ids=[str(d.id) for d in docs],  # rỗng = lộ trình dùng kiến thức AI
+        allow_external=allow_external,
         steps=steps,
     )
     db.add(path)
     await db.commit()
     return await _load(db, path.id)
+
+
+async def generate_step_lesson(
+    db: AsyncSession,
+    step_id: uuid.UUID,
+    user_id: uuid.UUID,
+    conversation_id: str,
+    regenerate: bool = False,
+) -> LearningPath:
+    """Sinh bài giảng cho một chặng (lưu lại, lần sau dùng luôn). Trả về cả lộ trình đã cập nhật."""
+    step, path = await _get_step(db, step_id, user_id, conversation_id)
+
+    if step.lesson_content and not regenerate:
+        return await _load(db, path.id)
+
+    docs = await _path_docs(db, user_id, conversation_id, path)
+    ai = AIService()
+    if docs:
+        query = f"{step.topic}. {step.description or ''} {path.goal}"
+        chunks = await ai.retrieve_across_documents(
+            docs, query, total_k=max(10, len(docs) * 3), label=len(docs) > 1
+        )
+        if not chunks:
+            raise HTTPException(status_code=404, detail="Không tìm thấy nội dung liên quan trong tài liệu.")
+    else:
+        chunks = [NO_DOC_CONTEXT]
+
+    objectives_line = (
+        "Mục tiêu của chặng:\n" + "\n".join(f"- {o}" for o in step.objectives) + "\n"
+        if step.objectives
+        else ""
+    )
+    content = await ai.generate_with_context(
+        LESSON_PROMPT,
+        chunks,
+        source_rule=_source_rule(bool(docs), path.allow_external),
+        path_title=path.title,
+        goal=path.goal,
+        topic=step.topic,
+        description=step.description or "",
+        objectives_line=objectives_line,
+    )
+    content = content.strip()
+    if not content:
+        raise HTTPException(status_code=502, detail="AI không viết được bài giảng, hãy thử lại.")
+
+    step.lesson_content = content
+    await db.commit()
+    return await _load(db, path.id)
+
+
+async def chat_about_step(
+    db: AsyncSession,
+    step_id: uuid.UUID,
+    user_id: uuid.UUID,
+    conversation_id: str,
+    message: str,
+    history: List[dict],
+) -> str:
+    """Hỏi đáp trong một chặng: có ngữ cảnh lộ trình + bài giảng + tài liệu (nếu có)."""
+    step, path = await _get_step(db, step_id, user_id, conversation_id)
+    docs = await _path_docs(db, user_id, conversation_id, path)
+
+    ai = AIService()
+    if docs:
+        chunks = await ai.retrieve_across_documents(
+            docs, f"{step.topic}. {message}", total_k=6, label=len(docs) > 1
+        )
+        if not chunks:
+            chunks = ["(Không tìm thấy đoạn tài liệu liên quan tới câu hỏi.)"]
+    else:
+        chunks = [NO_DOC_CONTEXT]
+
+    turns = []
+    for t in history[-8:]:
+        role = "Người học" if t.get("role") == "user" else "Gia sư"
+        turns.append(f"{role}: {str(t.get('content', ''))[:1500]}")
+    objectives_line = (
+        "Mục tiêu của chặng:\n" + "\n".join(f"- {o}" for o in step.objectives) + "\n"
+        if step.objectives
+        else ""
+    )
+
+    answer = await ai.generate_with_context(
+        STEP_CHAT_PROMPT,
+        chunks,
+        source_rule=_source_rule(bool(docs), path.allow_external),
+        path_title=path.title,
+        goal=path.goal,
+        topic=step.topic,
+        objectives_line=objectives_line,
+        lesson=(step.lesson_content or "(Chặng này chưa có bài giảng.)")[:6000],
+        history="\n".join(turns) or "(chưa có)",
+        question=message,
+    )
+    return answer.strip()
+
+
+async def make_step_quiz(
+    db: AsyncSession,
+    step_id: uuid.UUID,
+    user_id: uuid.UUID,
+    conversation_id: str,
+    num_questions: int,
+    difficulty: str,
+):
+    step, _ = await _get_step(db, step_id, user_id, conversation_id)
+    if not step.lesson_content:
+        raise HTTPException(status_code=400, detail="Chặng này chưa có bài giảng để ra câu hỏi.")
+    return await quiz_service.generate_quiz_from_context(
+        db, user_id, conversation_id, [step.lesson_content[:6000]], f"Quiz — {step.topic}", num_questions, difficulty
+    )
+
+
+async def make_step_flashcards(
+    db: AsyncSession,
+    step_id: uuid.UUID,
+    user_id: uuid.UUID,
+    conversation_id: str,
+    num_cards: int,
+):
+    step, _ = await _get_step(db, step_id, user_id, conversation_id)
+    if not step.lesson_content:
+        raise HTTPException(status_code=400, detail="Chặng này chưa có bài giảng để tạo thẻ.")
+    return await flashcard_service.generate_flashcards_from_context(
+        db, user_id, conversation_id, [step.lesson_content[:6000]], f"Flashcard — {step.topic}", num_cards
+    )
 
 
 async def list_learning_paths(db: AsyncSession, user_id: uuid.UUID, conversation_id: str) -> List[LearningPath]:
@@ -135,24 +388,18 @@ async def update_learning_path(
     return await _load(db, path.id)
 
 
+async def delete_learning_path(
+    db: AsyncSession, path_id: uuid.UUID, user_id: uuid.UUID, conversation_id: str
+) -> None:
+    path = await get_learning_path(db, path_id, user_id, conversation_id)
+    await db.delete(path)  # cascade xuống các chặng
+    await db.commit()
+
+
 async def mark_step_complete(
     db: AsyncSession, step_id: uuid.UUID, user_id: uuid.UUID, conversation_id: str
 ) -> LearningPath:
-    row = (
-        await db.execute(
-            select(LearningPathStep, LearningPath)
-            .join(LearningPath, LearningPathStep.path_id == LearningPath.id)
-            .where(
-                LearningPathStep.id == step_id,
-                LearningPath.user_id == user_id,
-                LearningPath.conversation_id == conversation_id,
-            )
-        )
-    ).first()
-    if row is None:
-        raise HTTPException(status_code=404, detail="Không tìm thấy bước học trong đoạn chat này.")
-
-    step, path = row
+    step, path = await _get_step(db, step_id, user_id, conversation_id)
     step.is_completed = True
     step.completed_at = datetime.now(timezone.utc)
     await db.commit()

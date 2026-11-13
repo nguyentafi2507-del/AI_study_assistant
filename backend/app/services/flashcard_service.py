@@ -139,3 +139,45 @@ async def review_flashcard(
     await db.commit()
     await db.refresh(card)
     return card
+
+async def delete_flashcard_set(
+    db: AsyncSession, set_id: uuid.UUID, user_id: uuid.UUID, conversation_id: str
+) -> None:
+    card_set = await get_flashcard_set(db, set_id, user_id, conversation_id)
+    await db.delete(card_set)  # cascade xuống các thẻ
+    await db.commit()
+
+async def generate_flashcards_from_context(
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    conversation_id: str,
+    chunks: List[str],
+    title: str,
+    num_cards: int,
+) -> FlashcardSet:
+    """Tạo bộ thẻ từ một đoạn nội dung cho sẵn (vd. bài giảng của một chặng)."""
+    ai = AIService()
+    raw = await ai.generate_with_context(FLASHCARD_PROMPT, chunks, num_cards=num_cards)
+    try:
+        items = parse_llm_json(raw)
+        if isinstance(items, dict):
+            items = items.get("cards", [])
+        cards = [
+            Flashcard(front=str(it["front"]), back=str(it["back"]), mnemonic_hint=it.get("mnemonic_hint"))
+            for it in items[:num_cards]
+        ]
+    except (ValueError, KeyError, TypeError, AttributeError) as e:
+        raise HTTPException(status_code=502, detail=f"AI trả về định dạng không hợp lệ, hãy thử lại. ({str(e)[:100]})")
+    if not cards:
+        raise HTTPException(status_code=502, detail="AI không tạo được thẻ nào, hãy thử lại.")
+
+    card_set = FlashcardSet(
+        user_id=user_id,
+        conversation_id=conversation_id,
+        document_id=None,
+        title=title[:255],
+        cards=cards,
+    )
+    db.add(card_set)
+    await db.commit()
+    return await _load(db, card_set.id)

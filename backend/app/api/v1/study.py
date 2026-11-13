@@ -228,3 +228,24 @@ async def list_summaries(
     current_user: User = Depends(get_current_active_user),
 ):
     return await summary_service.list_summaries(db, current_user.id, conversation_id)
+
+@router.delete("/quiz/{quiz_id}", summary="Xóa quiz")
+async def remove_quiz(
+    quiz_id: uuid.UUID,
+    conversation_id: str = ConversationQuery,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    await quiz_service.delete_quiz(db, quiz_id, current_user.id, conversation_id)
+    return {"success": True}
+
+
+@router.delete("/flashcard-sets/{set_id}", summary="Xóa bộ flashcard")
+async def remove_flashcard_set(
+    set_id: uuid.UUID,
+    conversation_id: str = ConversationQuery,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    await flashcard_service.delete_flashcard_set(db, set_id, current_user.id, conversation_id)
+    return {"success": True}

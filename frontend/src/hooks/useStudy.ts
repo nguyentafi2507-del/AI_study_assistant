@@ -101,11 +101,16 @@ export function useLearningPaths(chatId: string) {
 export function useGenerateLearningPath(chatId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (p: { goal: string; deadline?: string | null }) =>
+    mutationFn: async (p: {
+      goal: string;
+      deadline?: string | null;
+      document_ids: string[];
+      allow_external?: boolean;
+    }) =>
       (
         await api.post<LearningPath>(
           "/learning-path/generate",
-          { conversation_id: chatId, document_ids: [], ...p },
+          { conversation_id: chatId, allow_external: false, ...p },
           { timeout: GENERATE_TIMEOUT }
         )
       ).data,
@@ -128,5 +133,110 @@ export function useCompleteStep(chatId: string) {
       ).data,
     onSuccess: () => qc.invalidateQueries({ queryKey: learningPathsKey(chatId) }),
     onError: (e: any) => toast.error(errorMessage(e, "Cập nhật bước học thất bại.")),
+  });
+}
+
+export function useGenerateLesson(chatId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: { stepId: string; regenerate?: boolean }) =>
+      (
+        await api.post<LearningPath>(`/learning-path/steps/${p.stepId}/lesson`, null, {
+          params: { conversation_id: chatId, regenerate: p.regenerate ?? false },
+          timeout: GENERATE_TIMEOUT,
+        })
+      ).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: learningPathsKey(chatId) }),
+    onError: (e: any) => toast.error(errorMessage(e, "Không tạo được bài giảng, thử lại sau.")),
+  });
+}
+
+export function useDeleteQuiz(chatId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await api.delete(`/study/quiz/${id}`, { params: { conversation_id: chatId } });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: quizzesKey(chatId) });
+      toast.success("Đã xóa quiz");
+    },
+    onError: (e: any) => toast.error(errorMessage(e, "Xóa quiz thất bại.")),
+  });
+}
+
+export function useDeleteFlashcardSet(chatId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await api.delete(`/study/flashcard-sets/${id}`, { params: { conversation_id: chatId } });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: flashcardSetsKey(chatId) });
+      toast.success("Đã xóa bộ thẻ");
+    },
+    onError: (e: any) => toast.error(errorMessage(e, "Xóa bộ thẻ thất bại.")),
+  });
+}
+
+export function useDeleteLearningPath(chatId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await api.delete(`/learning-path/${id}`, { params: { conversation_id: chatId } });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: learningPathsKey(chatId) });
+      toast.success("Đã xóa lộ trình");
+    },
+    onError: (e: any) => toast.error(errorMessage(e, "Xóa lộ trình thất bại.")),
+  });
+}
+
+export function useAskStep(chatId: string) {
+  return useMutation({
+    mutationFn: async (p: { stepId: string; message: string; history: { role: string; content: string }[] }) =>
+      (
+        await api.post<{ response: string }>(
+          `/learning-path/steps/${p.stepId}/chat`,
+          { message: p.message, history: p.history },
+          { params: { conversation_id: chatId }, timeout: GENERATE_TIMEOUT }
+        )
+      ).data,
+    onError: (e: any) => toast.error(errorMessage(e, "Không gửi được câu hỏi, thử lại sau.")),
+  });
+}
+
+export function useCreateStepQuiz(chatId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: { stepId: string; num_questions?: number; difficulty?: string }) =>
+      (
+        await api.post<Quiz>(`/learning-path/steps/${p.stepId}/quiz`, null, {
+          params: {
+            conversation_id: chatId,
+            num_questions: p.num_questions ?? 5,
+            difficulty: p.difficulty ?? "medium",
+          },
+          timeout: GENERATE_TIMEOUT,
+        })
+      ).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: quizzesKey(chatId) }),
+    onError: (e: any) => toast.error(errorMessage(e, "Tạo quiz thất bại, thử lại sau.")),
+  });
+}
+
+export function useCreateStepFlashcards(chatId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: { stepId: string; num_cards?: number }) =>
+      (
+        await api.post<FlashcardSet>(`/learning-path/steps/${p.stepId}/flashcards`, null, {
+          params: { conversation_id: chatId, num_cards: p.num_cards ?? 10 },
+          timeout: GENERATE_TIMEOUT,
+        })
+      ).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: flashcardSetsKey(chatId) }),
+    onError: (e: any) => toast.error(errorMessage(e, "Tạo bộ thẻ thất bại, thử lại sau.")),
   });
 }
