@@ -135,12 +135,10 @@ Token hết hạn → Axios Interceptor tự động gọi POST /api/v1/auth/ref
 | File | Mô tả |
 |---|---|
 | 📄 [STRUCTURE.md](./STRUCTURE.md) | Cấu trúc cây thư mục chi tiết toàn bộ project |
-| 📖 [READING_ORDER.md](./READING_ORDER.md) | Thứ tự đọc code để hiểu luồng xử lý |
+| 🗺️ [ROADMAP.md](./ROADMAP.md) | Kế hoạch phát triển & MVP milestones |
 | 🚀 [docs/SETUP.md](./docs/SETUP.md) | Hướng dẫn cài đặt & chạy ứng dụng |
 | 🔌 [docs/API.md](./docs/API.md) | Tài liệu API endpoints |
-| 🏛️ [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | Mô tả kiến trúc chi tiết |
 | 🤝 [docs/CONTRIBUTING.md](./docs/CONTRIBUTING.md) | Hướng dẫn đóng góp code |
-| 🗺️ [ROADMAP.md](./ROADMAP.md) | Kế hoạch phát triển & MVP milestones |
 
 ---
 
@@ -164,20 +162,15 @@ Xem hướng dẫn chi tiết tại [docs/SETUP.md](./docs/SETUP.md)
 
 ---
 
-## 🗺️ Roadmap
+## 🗺️ Roadmap tóm tắt
 
-- [x] Kiến trúc, database schema & cấu trúc thư mục
-- [x] Hệ thống Auth JWT & Refresh Token
-- [x] Upload PDF & Xử lý Async với Celery + Qdrant Vector DB
-- [x] Dashboard 3 cột — Sidebar, Chat, RightPanel
-- [x] RAG Chat với AI (Ollama / Gemini / OpenAI)
-- [x] Quiz Generator (UI + Backend)
-- [x] Flashcard 3D flip với Mnemonic
-- [x] Learning Path Generator
-- [ ] Spaced Repetition System (SRS) cho Flashcard
-- [ ] Multi-document contextual conversation
-- [ ] Progress tracking & analytics dashboard
-- [ ] Export kết quả (PDF, CSV)
+- [x] **MVP 1.0**: Kiến trúc nền tảng, Auth JWT, Xử lý PDF Async (Celery + Qdrant), RAG Chat 3 LLM Providers.
+- [x] **MVP 1.1**: Mô hình 2 tầng (Conversation & Session), Quiz Generator & Chấm điểm tức thì, Flashcard 3D flip + Leitner SRS (5 hộp), Interactive Learning Path (Bài giảng AI theo chặng, hỏi đáp riêng chặng, tạo quiz/thẻ từ chặng), Màn hình tổng kết `CompletionCard`.
+- [ ] **MVP 2.0 (Đang phát triển)**: Bảng điều khiển phân tích tiến trình học (Analytics Dashboard), Real-time Streaming (SSE), Đa định dạng tài liệu (DOCX, TXT, OCR ảnh scan), Export Anki (`.apkg`) & PDF.
+- [ ] **MVP 3.0 (Kế hoạch)**: Gia sư giọng nói (Voice Tutor - STT/TTS), Học nhóm & Thi đấu Quiz đối kháng, Gamification (Huy hiệu, Streaks), Email nhắc học tự động.
+- [ ] **MVP 4.0 (Tương lai)**: Ứng dụng di động (PWA/Mobile), Semantic Cache, Browser Extension.
+
+Chi tiết xem tại [ROADMAP.md](./ROADMAP.md).
 
 ---
 
