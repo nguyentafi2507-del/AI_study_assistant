@@ -1,6 +1,7 @@
 import asyncio
 import uuid
 import logging
+from typing import List, Optional
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
@@ -10,7 +11,7 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from app.config import settings
 from app.tasks.celery_app import celery_app
 from app.models.document import Document, DocumentChunk, DocumentStatus
-from app.core.pdf_extractor import PDFExtractor
+from app.core.document_extractor import extract_document
 from app.ai.embeddings import EmbeddingService
 from app.ai.vector_store import VectorStore
 
@@ -58,26 +59,34 @@ async def _process_document(SessionLocal, document_id: uuid.UUID) -> None:
         await db.commit()
 
     try:
-        # 2. Trích xuất văn bản
-        page_count = PDFExtractor.get_page_count(file_path)
-        full_text = PDFExtractor.extract_text(file_path)
+        # 2. Trích xuất văn bản (PDF, ảnh/PDF scan qua OCR, DOCX, TXT/MD, EPUB).
+        #    Chạy trong thread vì OCR có thể mất nhiều thời gian.
+        extracted = await asyncio.to_thread(extract_document, file_path)
+        if extracted.used_ocr:
+            logger.info("Tài liệu %s có trang được nhận dạng bằng OCR.", title)
 
         async with SessionLocal() as db:
             result = await db.execute(select(Document).where(Document.id == document_id))
             doc = result.scalar_one()
-            doc.page_count = page_count
+            doc.page_count = extracted.page_count  # 0 với định dạng không chia trang
             await db.commit()
 
-        # 3. Chia nhỏ văn bản
+        # 3. Chia nhỏ văn bản trong phạm vi từng đoạn trích xuất
+        #    (PDF/ảnh: mỗi trang một đoạn nên số trang trích dẫn luôn chính xác)
         text_splitter = RecursiveCharacterTextSplitter(
             chunk_size=800,
             chunk_overlap=150,
             length_function=len,
         )
-        chunks = text_splitter.split_text(full_text)
+        chunks: List[str] = []
+        chunk_pages: List[Optional[int]] = []
+        for segment in extracted.segments:
+            for piece in text_splitter.split_text(segment.text):
+                chunks.append(piece)
+                chunk_pages.append(segment.page)
 
         if not chunks:
-            raise ValueError("Không trích xuất được nội dung từ tài liệu (file có thể là ảnh scan).")
+            raise ValueError("Không trích xuất được nội dung từ tài liệu.")
 
         logger.info("Đã chia tài liệu thành %d chunks.", len(chunks))
 
@@ -85,11 +94,10 @@ async def _process_document(SessionLocal, document_id: uuid.UUID) -> None:
         embedding_service = EmbeddingService()
         embeddings = await embedding_service.embed_chunks(chunks)
 
-        # 5. Lưu vectors vào Qdrant
         # 5. Lưu vectors vào Qdrant (xóa bản cũ trước để idempotent)
         vector_store = VectorStore()
         vector_store.delete_document(document_id)
-        vector_store.add_chunks(document_id, chunks, embeddings)
+        vector_store.add_chunks(document_id, chunks, embeddings, pages=chunk_pages)
 
         # 6. Lưu chunks vào PostgreSQL và đánh dấu hoàn thành
         async with SessionLocal() as db:
@@ -98,6 +106,7 @@ async def _process_document(SessionLocal, document_id: uuid.UUID) -> None:
                     DocumentChunk(
                         document_id=document_id,
                         chunk_index=idx,
+                        page_number=chunk_pages[idx],
                         content=content,
                         token_count=len(content.split()),  # ước lượng nhanh bằng số từ
                     )
@@ -111,7 +120,6 @@ async def _process_document(SessionLocal, document_id: uuid.UUID) -> None:
 
         logger.info("Xử lý tài liệu %s thành công!", title)
 
-
     except Exception as e:
         logger.exception("Lỗi khi xử lý tài liệu %s", document_id)
         try:
@@ -120,12 +128,13 @@ async def _process_document(SessionLocal, document_id: uuid.UUID) -> None:
             logger.warning("Không dọn được vectors của %s", document_id)
         await _set_error(SessionLocal, document_id, str(e))
 
+
 @celery_app.task
 @async_task
 async def process_pdf_task(document_id_str: str):
     """
-    Task chạy ngầm: trích xuất văn bản từ PDF, chia chunk,
-    embed thành vector rồi lưu vào Qdrant + PostgreSQL.
+    Task chạy ngầm cho mọi định dạng tài liệu (tên giữ nguyên để tương thích): trích xuất văn bản,
+    chia chunk, embed thành vector rồi lưu vào Qdrant + PostgreSQL.
     """
     document_id = uuid.UUID(document_id_str)
 

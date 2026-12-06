@@ -1,20 +1,25 @@
-﻿# app/api/v1/study.py
-#   POST /study/chat
+# app/api/v1/study.py
+#   POST /study/chat                 (trả lời một lần, kèm nguồn)
+#   POST /study/chat/stream          (SSE: nguồn → từng đoạn chữ → done)
 #   POST /study/quiz                 GET /study/quizzes?conversation_id=      GET /study/quiz/{id}?conversation_id=
 #   POST /study/flashcards           GET /study/flashcard-sets?conversation_id=   GET /study/flashcard-sets/{id}?conversation_id=
 #   POST /study/flashcards/review
 #   POST /study/summary              GET /study/summaries?conversation_id=
 # Quiz / flashcard / summary đều gắn với một đoạn chat (conversation_id).
 
+import json
 import uuid
+import asyncio
 import logging
-from typing import List
+from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.ai.agent import AgentContext, run_study_agent, stream_study_agent
 from app.core.database import get_db
 from app.dependencies import get_current_active_user
 from app.models.user import User
@@ -49,27 +54,98 @@ Câu hỏi: {question}
 
 Trả lời:"""
 
+MAX_SOURCES = 5
+SNIPPET_LEN = 240
+
+
+class HistoryMessage(BaseModel):
+    role: str
+    content: str
+
 
 class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1)
     conversation_id: str = Field(..., min_length=1, max_length=64)
     # Tài liệu được gắn thẻ bằng @. Rỗng = dùng mọi tài liệu của phiên
     mentioned_document_ids: List[uuid.UUID] = []
+    # Lịch sử các lượt chat gần đây để LangGraph Agent giữ ngữ cảnh hội thoại
+    history: List[HistoryMessage] = []
+    # True = dùng LangGraph AI Agent (gọi tools tự động); False = RAG truyền thống 1 bước
+    use_agent: bool = True
+
+
+class SourceOut(BaseModel):
+    document_id: str
+    title: str
+    page: Optional[int] = None  # None với tài liệu xử lý trước khi có tính năng trích dẫn trang
+    snippet: str
+    score: float
+
+
+class AgentArtifactOut(BaseModel):
+    type: str  # quiz | flashcards | learning_path
+    id: str
+    title: str
+    subtitle: Optional[str] = None
+    url: str
+
+
+class AgentToolStepOut(BaseModel):
+    tool: str
+    label: str
+    status: str = "done"
 
 
 class ChatResponse(BaseModel):
     response: str
+    sources: List[SourceOut] = []
+    artifacts: List[AgentArtifactOut] = []
+    tool_steps: List[AgentToolStepOut] = []
 
 
-@router.post("/chat", response_model=ChatResponse, summary="Chat RAG với tài liệu của phiên")
-async def chat(
-    data: ChatRequest,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
-):
+# ───────────────────────── Chat RAG ─────────────────────────
+def _context_chunks(items: List[Dict[str, Any]]) -> List[str]:
+    """Gom các đoạn thành context, mỗi đoạn gắn tên tài liệu (và trang nếu có)."""
+    ordered = sorted(items, key=lambda i: (i["title"], i["document_id"], i["chunk_index"]))
+    out: List[str] = []
+    for it in ordered:
+        where = f"{it['title']}, trang {it['page']}" if it.get("page") else it["title"]
+        out.append(f"[Tài liệu: {where}]\n{it['content']}")
+    return out
+
+
+def _build_sources(items: List[Dict[str, Any]]) -> List[SourceOut]:
+    """Nguồn hiển thị cho người dùng: gộp theo (tài liệu, trang), giữ đoạn có điểm cao nhất."""
+    best: Dict[Tuple[str, Optional[int]], Dict[str, Any]] = {}
+    for it in items:
+        key = (it["document_id"], it.get("page"))
+        if key not in best or it["score"] > best[key]["score"]:
+            best[key] = it
+    top = sorted(best.values(), key=lambda i: i["score"], reverse=True)[:MAX_SOURCES]
+    sources: List[SourceOut] = []
+    for it in top:
+        text = " ".join(it["content"].split())
+        if len(text) > SNIPPET_LEN:
+            text = text[:SNIPPET_LEN].rstrip() + "…"
+        sources.append(
+            SourceOut(
+                document_id=it["document_id"],
+                title=it["title"],
+                page=it.get("page"),
+                snippet=text,
+                score=round(float(it["score"]), 4),
+            )
+        )
+    return sources
+
+
+async def _prepare_chat(
+    data: ChatRequest, db: AsyncSession, user: User
+) -> Tuple[AIService, List[str], str, List[SourceOut]]:
+    """Chọn tài liệu, truy xuất đoạn liên quan. Mọi lỗi HTTP phát sinh ở đây (trước khi stream)."""
     # Chỉ lấy tài liệu sẵn sàng, đúng phiên, đúng người dùng
     stmt = select(Document).where(
-        Document.user_id == current_user.id,
+        Document.user_id == user.id,
         Document.conversation_id == data.conversation_id,
         Document.status == DocumentStatus.READY.value,
     )
@@ -88,36 +164,153 @@ async def chat(
             ),
         )
 
-    # Tổng số đoạn lấy cho cả đoạn chat, chia đều cho các tài liệu (mỗi tài liệu tối thiểu 2)
-    total_k = 8 if mentioned else 10
-    per_doc_k = max(2, -(-total_k // len(docs)))
     focus = (
         "Người học muốn tập trung vào các tài liệu: " + ", ".join(d.title for d in docs) + ".\n"
         if mentioned
         else ""
     )
+    total_k = 8 if mentioned else 10
 
     try:
         ai = AIService()
-        chunks: List[str] = []
-        for doc in docs:
-            found = await ai.retrieve_relevant_chunks(doc.id, data.message, k=per_doc_k)
-            # Ghi rõ nguồn để AI biết đoạn nào thuộc tài liệu nào
-            chunks += [f"[Tài liệu: {doc.title}]\n{c}" for c in found]
-
-        if not chunks:
-            raise HTTPException(status_code=404, detail="Không tìm thấy nội dung liên quan trong tài liệu.")
-
-        answer = await ai.generate_with_context(
-            CHAT_PROMPT, chunks, question=data.message, focus=focus
-        )
-        return ChatResponse(response=answer)
-
+        items = await ai.retrieve_with_sources(docs, data.message, total_k=total_k)
     except HTTPException:
         raise
     except Exception as e:
+        logger.exception("Lỗi truy xuất tài liệu")
+        raise HTTPException(status_code=502, detail=f"Lỗi khi truy xuất tài liệu: {str(e)[:200]}")
+
+    if not items:
+        raise HTTPException(status_code=404, detail="Không tìm thấy nội dung liên quan trong tài liệu.")
+
+    return ai, _context_chunks(items), focus, _build_sources(items)
+
+
+async def _build_agent_focus_note(db: AsyncSession, user: User, data: ChatRequest) -> str:
+    """Nếu người dùng @mention tài liệu, cung cấp tên + ID tài liệu để Agent ưu tiên."""
+    if not data.mentioned_document_ids:
+        return ""
+    stmt = select(Document).where(
+        Document.user_id == user.id,
+        Document.conversation_id == data.conversation_id,
+        Document.id.in_(data.mentioned_document_ids),
+    )
+    docs = list((await db.execute(stmt)).scalars().all())
+    if not docs:
+        return ""
+    listed = ", ".join(f"{d.title} (id: {d.id})" for d in docs)
+    return f"[Người học đang @mention tập trung vào tài liệu: {listed}]"
+
+
+@router.post("/chat", response_model=ChatResponse, summary="Chat với AI Study Agent (LangGraph) hoặc RAG")
+async def chat(
+    data: ChatRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    if data.use_agent:
+        ctx = AgentContext(
+            db=db,
+            user_id=current_user.id,
+            conversation_id=data.conversation_id,
+            mentioned_document_ids=data.mentioned_document_ids,
+        )
+        focus_note = await _build_agent_focus_note(db, current_user, data)
+        history = [m.model_dump() for m in data.history]
+        try:
+            out = await run_study_agent(ctx, data.message, history=history, focus_note=focus_note)
+            return ChatResponse(
+                response=out["response"],
+                sources=_build_sources(out["raw_sources"]),
+                artifacts=[AgentArtifactOut(**a) for a in out["artifacts"]],
+                tool_steps=[AgentToolStepOut(**t) for t in out["tool_steps"]],
+            )
+        except Exception as e:
+            logger.exception("Lỗi chạy LangGraph Study Agent")
+            raise HTTPException(status_code=502, detail=f"Lỗi khi gọi AI Agent: {str(e)[:200]}")
+
+    ai, chunks, focus, sources = await _prepare_chat(data, db, current_user)
+    try:
+        answer = await ai.generate_with_context(CHAT_PROMPT, chunks, question=data.message, focus=focus)
+        return ChatResponse(response=answer, sources=sources)
+    except Exception as e:
         logger.exception("Lỗi chat RAG")
         raise HTTPException(status_code=502, detail=f"Lỗi khi gọi AI: {str(e)[:200]}")
+
+
+def _sse(payload: Dict[str, Any]) -> str:
+    return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
+
+
+async def _agent_event_stream(data: ChatRequest, db: AsyncSession, current_user: User):
+    ctx = AgentContext(
+        db=db,
+        user_id=current_user.id,
+        conversation_id=data.conversation_id,
+        mentioned_document_ids=data.mentioned_document_ids,
+    )
+    focus_note = await _build_agent_focus_note(db, current_user, data)
+    history = [m.model_dump() for m in data.history]
+
+    try:
+        async for evt in stream_study_agent(ctx, data.message, history=history, focus_note=focus_note):
+            kind = evt.get("type")
+            if kind == "sources_raw":
+                sources = _build_sources(evt["items"])
+                yield _sse({"type": "sources", "sources": [s.model_dump() for s in sources]})
+            else:
+                yield _sse(evt)
+        yield _sse({"type": "done"})
+    except asyncio.CancelledError:
+        raise
+    except Exception as e:
+        logger.exception("Lỗi stream LangGraph Study Agent")
+        yield _sse({"type": "error", "detail": f"Lỗi khi gọi AI Agent: {str(e)[:200]}"})
+
+
+@router.post("/chat/stream", summary="Chat dạng stream (LangGraph AI Agent / RAG SSE)")
+@router.post("/agent/stream", summary="LangGraph AI Study Agent dạng stream (SSE)")
+async def chat_stream(
+    data: ChatRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Các sự kiện SSE (`data: {json}`):
+      {"type": "tool_start", "tool": "...", "label": "..."}  Agent bắt đầu gọi công cụ
+      {"type": "tool_end",   "tool": "...", "label": "..."}  Agent gọi công cụ xong
+      {"type": "sources",    "sources": [...]}               Nguồn trích dẫn PDF
+      {"type": "artifacts",  "artifacts": [...]}             Quiz / Flashcard / Roadmap vừa tạo
+      {"type": "token",      "text": "..."}                  Từng đoạn chữ câu trả lời
+      {"type": "done"}                                       Kết thúc bình thường
+      {"type": "error",      "detail": "..."}                Lỗi giữa chừng"""
+    headers = {
+        "Cache-Control": "no-cache",
+        "Connection": "keep-alive",
+        "X-Accel-Buffering": "no",  # tắt buffer của nginx để chữ ra ngay
+    }
+
+    if data.use_agent:
+        return StreamingResponse(
+            _agent_event_stream(data, db, current_user),
+            media_type="text/event-stream",
+            headers=headers,
+        )
+
+    ai, chunks, focus, sources = await _prepare_chat(data, db, current_user)
+
+    async def rag_event_stream():
+        yield _sse({"type": "sources", "sources": [s.model_dump() for s in sources]})
+        try:
+            async for piece in ai.stream_with_context(CHAT_PROMPT, chunks, question=data.message, focus=focus):
+                yield _sse({"type": "token", "text": piece})
+            yield _sse({"type": "done"})
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            logger.exception("Lỗi stream chat RAG")
+            yield _sse({"type": "error", "detail": f"Lỗi khi gọi AI: {str(e)[:200]}"})
+
+    return StreamingResponse(rag_event_stream(), media_type="text/event-stream", headers=headers)
 
 
 # ───────────────────────── Quiz ─────────────────────────
@@ -228,6 +421,7 @@ async def list_summaries(
     current_user: User = Depends(get_current_active_user),
 ):
     return await summary_service.list_summaries(db, current_user.id, conversation_id)
+
 
 @router.delete("/quiz/{quiz_id}", summary="Xóa quiz")
 async def remove_quiz(

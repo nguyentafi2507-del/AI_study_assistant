@@ -199,11 +199,10 @@ export function ChatInput({ onSend, disabled, documents = [] }: ChatInputProps) 
 
         {/* Ô nhập */}
         <div
-          className="rounded-2xl px-4 py-3 transition-all duration-200"
+          className="card-night px-4 py-3 transition-all duration-200"
           style={{
-            background: "var(--bg-secondary)",
-            border: "1px solid var(--border-default)",
-            boxShadow: "0 4px 24px rgba(0,0,0,0.3)",
+            borderColor: "var(--border-default)",
+            boxShadow: "0 8px 28px rgba(4, 3, 24, 0.45)",
           }}
         >
           {/* Các thẻ đã gắn */}

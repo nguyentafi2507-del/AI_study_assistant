@@ -74,10 +74,14 @@ class FlashcardReviewRequest(BaseModel):
 
 
 # --- Summary Schemas ---
+# mindmap: content là mã Mermaid mindmap; các kiểu còn lại: content là Markdown
+SUMMARY_STYLE_PATTERN = "^(brief|detailed|bullet_points|executive|mindmap)$"
+
+
 class SummaryGenerateRequest(BaseModel):
     conversation_id: str = ConversationId
     document_id: Optional[uuid.UUID] = None
-    style: str = Field("brief", pattern="^(brief|detailed|bullet_points)$")
+    style: str = Field("brief", pattern=SUMMARY_STYLE_PATTERN)
 
 
 class SummarySchema(BaseModel):

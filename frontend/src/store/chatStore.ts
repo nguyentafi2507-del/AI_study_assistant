@@ -1,11 +1,37 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
+// Nguồn tham khảo đi kèm câu trả lời của AI (từ backend /study/chat/stream)
+export interface ChatSource {
+  document_id: string;
+  title: string;
+  page: number | null; // null với tài liệu upload trước khi có tính năng trích dẫn trang
+  snippet: string;
+  score: number;
+}
+
+export interface AgentToolStep {
+  tool: string;
+  label: string;
+  status: "running" | "done";
+}
+
+export interface AgentArtifact {
+  type: "quiz" | "flashcards" | "learning_path" | string;
+  id: string;
+  title: string;
+  subtitle?: string;
+  url: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
   createdAt: string;
+  sources?: ChatSource[];
+  toolSteps?: AgentToolStep[];
+  artifacts?: AgentArtifact[];
 }
 
 // Một phiên trò chuyện: lịch sử tin nhắn riêng
@@ -67,7 +93,13 @@ interface ChatState {
   addMessage: (
     conversationId: string,
     sessionId: string,
-    msg: { role: "user" | "assistant"; content: string }
+    msg: {
+      role: "user" | "assistant";
+      content: string;
+      sources?: ChatSource[];
+      toolSteps?: AgentToolStep[];
+      artifacts?: AgentArtifact[];
+    }
   ) => void;
 
   setTyping: (typing: boolean) => void;
@@ -156,6 +188,9 @@ export const useChatStore = create<ChatState>()(
               role: msg.role,
               content: msg.content,
               createdAt: new Date().toISOString(),
+              ...(msg.sources && msg.sources.length > 0 ? { sources: msg.sources } : {}),
+              ...(msg.toolSteps && msg.toolSteps.length > 0 ? { toolSteps: msg.toolSteps } : {}),
+              ...(msg.artifacts && msg.artifacts.length > 0 ? { artifacts: msg.artifacts } : {}),
             };
             const isFirstUserMsg = msg.role === "user";
             return {

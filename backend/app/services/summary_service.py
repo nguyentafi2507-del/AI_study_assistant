@@ -1,6 +1,8 @@
 ﻿# app/services/summary_service.py
 # Tóm tắt tài liệu, gắn theo đoạn chat.
 # Tóm tắt một tài liệu (document_id) hoặc tất cả tài liệu sẵn sàng của đoạn chat (document_id = None).
+# Các kiểu (style): brief | detailed | bullet_points | executive | mindmap
+#   mindmap: nội dung lưu là mã Mermaid mindmap (bắt đầu bằng dòng "mindmap"), frontend vẽ bằng mermaid.js.
 
 import uuid
 from typing import List, Optional
@@ -11,12 +13,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.study_content import Summary
 from app.services.ai_service import AIService
+from app.services.mindmap_utils import to_mermaid_mindmap
 from app.services.session_utils import get_ready_documents
 
 STYLE_GUIDE = {
     "brief": "Tóm tắt ngắn gọn trong 1-2 đoạn.",
     "detailed": "Tóm tắt chi tiết, chia thành các mục có tiêu đề rõ ràng.",
     "bullet_points": "Tóm tắt thành danh sách gạch đầu dòng các ý chính.",
+    "executive": (
+        "Viết bản TÓM TẮT ĐIỀU HÀNH (Executive Summary) bằng Markdown, tối đa khoảng 200 từ, gồm các mục: "
+        "**Bối cảnh / Mục đích**, **Phát hiện chính** (3-5 ý), **Kết luận**, **Việc nên làm tiếp** "
+        "(chỉ nêu nếu tài liệu có căn cứ, nếu không thì bỏ mục này)."
+    ),
 }
 
 SUMMARY_PROMPT = """Bạn là trợ lý học tập. Hãy tóm tắt tài liệu bên dưới bằng tiếng Việt, chỉ dựa trên nội dung tài liệu, không bịa.
@@ -27,6 +35,30 @@ SUMMARY_PROMPT = """Bạn là trợ lý học tập. Hãy tóm tắt tài liệu
 === HẾT TÀI LIỆU ===
 
 Bản tóm tắt:"""
+
+# Cho LLM viết dàn ý thụt lề đơn giản; mindmap_utils dựng thành cú pháp Mermaid hợp lệ.
+MINDMAP_PROMPT = """Bạn là trợ lý học tập. Hãy lập SƠ ĐỒ TƯ DUY bằng tiếng Việt, chỉ dựa trên nội dung tài liệu bên dưới, không bịa.
+
+Định dạng trả về (chỉ dàn ý thụt lề, không markdown, không giải thích, không đánh số, không gạch đầu dòng):
+- Dòng đầu tiên: chủ đề chính của tài liệu.
+- Các dòng sau: thụt lề 2 dấu cách cho mỗi cấp con. Tối đa 3 cấp con.
+- Khoảng 4 đến 7 nhánh chính; mỗi nhánh có 2 đến 4 ý con.
+- Mỗi dòng là một cụm từ ngắn, tối đa 8 từ, không dùng dấu ngoặc.
+
+Ví dụ:
+Mạng máy tính
+  Mô hình phân tầng
+    Mô hình OSI
+    Mô hình TCP/IP
+  Giao thức truyền tải
+    TCP đáng tin cậy
+    UDP tốc độ cao
+
+=== NỘI DUNG TÀI LIỆU ===
+{context}
+=== HẾT TÀI LIỆU ===
+
+Dàn ý:"""
 
 
 async def generate_summary(
@@ -39,14 +71,29 @@ async def generate_summary(
     docs = await get_ready_documents(db, user_id, conversation_id, [document_id] if document_id else None)
 
     ai = AIService()
+    is_mindmap = style == "mindmap"
     # Nhiều tài liệu: gắn tên tài liệu để bản tóm tắt phân biệt được nguồn
     chunks = await ai.retrieve_across_documents(
-        docs, "nội dung chính và kết luận của tài liệu", total_k=14, label=len(docs) > 1
+        docs,
+        "cấu trúc, các chủ đề chính và mối quan hệ giữa các khái niệm"
+        if is_mindmap
+        else "nội dung chính và kết luận của tài liệu",
+        total_k=16 if is_mindmap else 14,
+        label=len(docs) > 1,
     )
     if not chunks:
         raise HTTPException(status_code=404, detail="Không tìm thấy nội dung trong tài liệu.")
 
-    content = await ai.generate_with_context(SUMMARY_PROMPT, chunks, style_guide=STYLE_GUIDE[style])
+    if is_mindmap:
+        raw = await ai.generate_with_context(MINDMAP_PROMPT, chunks)
+        try:
+            content = to_mermaid_mindmap(raw)
+        except ValueError as e:
+            raise HTTPException(status_code=502, detail=f"AI không tạo được sơ đồ hợp lệ, hãy thử lại. ({e})")
+    else:
+        content = (await ai.generate_with_context(SUMMARY_PROMPT, chunks, style_guide=STYLE_GUIDE[style])).strip()
+        if not content:
+            raise HTTPException(status_code=502, detail="AI không viết được bản tóm tắt, hãy thử lại.")
 
     summary = Summary(
         user_id=user_id,

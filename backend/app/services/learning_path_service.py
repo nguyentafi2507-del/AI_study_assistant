@@ -6,14 +6,17 @@
 #   - Không gắn tài liệu                     -> AI dùng kiến thức của nó
 
 import uuid
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import List, Optional, Tuple
+from typing import AsyncIterator, Dict, List, Optional, Tuple
 
 from fastapi import HTTPException
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import selectinload
+from sqlalchemy.pool import NullPool
 
+from app.config import settings
 from app.models.document import Document
 from app.models.learning_path import LearningPath, LearningPathStep
 from app.schemas.learning_path import LearningPathUpdate
@@ -154,6 +157,12 @@ async def _path_docs(
         return []
 
 
+def _objectives_line(step: LearningPathStep) -> str:
+    if not step.objectives:
+        return ""
+    return "Mục tiêu của chặng:\n" + "\n".join(f"- {o}" for o in step.objectives) + "\n"
+
+
 async def generate_learning_path(
     db: AsyncSession,
     user_id: uuid.UUID,
@@ -222,6 +231,38 @@ async def generate_learning_path(
     return await _load(db, path.id)
 
 
+# ───────────────────────── Bài giảng ─────────────────────────
+async def _lesson_inputs(
+    ai: AIService,
+    db: AsyncSession,
+    step: LearningPathStep,
+    path: LearningPath,
+    user_id: uuid.UUID,
+    conversation_id: str,
+) -> Tuple[List[str], Dict[str, str]]:
+    """Context + tham số điền vào LESSON_PROMPT (dùng chung cho bản thường và bản stream)."""
+    docs = await _path_docs(db, user_id, conversation_id, path)
+    if docs:
+        query = f"{step.topic}. {step.description or ''} {path.goal}"
+        chunks = await ai.retrieve_across_documents(
+            docs, query, total_k=max(10, len(docs) * 3), label=len(docs) > 1
+        )
+        if not chunks:
+            raise HTTPException(status_code=404, detail="Không tìm thấy nội dung liên quan trong tài liệu.")
+    else:
+        chunks = [NO_DOC_CONTEXT]
+
+    kwargs = dict(
+        source_rule=_source_rule(bool(docs), path.allow_external),
+        path_title=path.title,
+        goal=path.goal,
+        topic=step.topic,
+        description=step.description or "",
+        objectives_line=_objectives_line(step),
+    )
+    return chunks, kwargs
+
+
 async def generate_step_lesson(
     db: AsyncSession,
     step_id: uuid.UUID,
@@ -235,34 +276,9 @@ async def generate_step_lesson(
     if step.lesson_content and not regenerate:
         return await _load(db, path.id)
 
-    docs = await _path_docs(db, user_id, conversation_id, path)
     ai = AIService()
-    if docs:
-        query = f"{step.topic}. {step.description or ''} {path.goal}"
-        chunks = await ai.retrieve_across_documents(
-            docs, query, total_k=max(10, len(docs) * 3), label=len(docs) > 1
-        )
-        if not chunks:
-            raise HTTPException(status_code=404, detail="Không tìm thấy nội dung liên quan trong tài liệu.")
-    else:
-        chunks = [NO_DOC_CONTEXT]
-
-    objectives_line = (
-        "Mục tiêu của chặng:\n" + "\n".join(f"- {o}" for o in step.objectives) + "\n"
-        if step.objectives
-        else ""
-    )
-    content = await ai.generate_with_context(
-        LESSON_PROMPT,
-        chunks,
-        source_rule=_source_rule(bool(docs), path.allow_external),
-        path_title=path.title,
-        goal=path.goal,
-        topic=step.topic,
-        description=step.description or "",
-        objectives_line=objectives_line,
-    )
-    content = content.strip()
+    chunks, kwargs = await _lesson_inputs(ai, db, step, path, user_id, conversation_id)
+    content = (await ai.generate_with_context(LESSON_PROMPT, chunks, **kwargs)).strip()
     if not content:
         raise HTTPException(status_code=502, detail="AI không viết được bài giảng, hãy thử lại.")
 
@@ -271,19 +287,64 @@ async def generate_step_lesson(
     return await _load(db, path.id)
 
 
-async def chat_about_step(
+@dataclass
+class StreamJob:
+    """Mọi thứ cần để stream một câu trả lời, đã chuẩn bị xong phần truy vấn DB."""
+
+    ai: AIService
+    prompt: str
+    chunks: List[str] = field(default_factory=list)
+    kwargs: Dict[str, str] = field(default_factory=dict)
+    cached: Optional[str] = None  # có giá trị = đã có sẵn nội dung, không cần gọi AI
+
+    def stream(self) -> AsyncIterator[str]:
+        return self.ai.stream_with_context(self.prompt, self.chunks, **self.kwargs)
+
+
+async def prepare_step_lesson(
     db: AsyncSession,
     step_id: uuid.UUID,
     user_id: uuid.UUID,
     conversation_id: str,
+    regenerate: bool,
+) -> StreamJob:
+    """Chuẩn bị stream bài giảng. Chạy trước khi bắt đầu stream nên mọi lỗi HTTP vẫn trả về bình thường."""
+    step, path = await _get_step(db, step_id, user_id, conversation_id)
+    ai = AIService()
+    if step.lesson_content and not regenerate:
+        return StreamJob(ai=ai, prompt=LESSON_PROMPT, cached=step.lesson_content)
+    chunks, kwargs = await _lesson_inputs(ai, db, step, path, user_id, conversation_id)
+    return StreamJob(ai=ai, prompt=LESSON_PROMPT, chunks=chunks, kwargs=kwargs)
+
+
+async def save_step_lesson(
+    step_id: uuid.UUID, user_id: uuid.UUID, conversation_id: str, content: str
+) -> None:
+    """Lưu bài giảng sau khi stream xong.
+    Dùng phiên DB riêng vì phiên của request có thể đã đóng khi đang stream (tùy phiên bản FastAPI)."""
+    engine = create_async_engine(settings.DATABASE_URL, poolclass=NullPool)
+    try:
+        SessionLocal = async_sessionmaker(engine, expire_on_commit=False)
+        async with SessionLocal() as s:
+            step, _ = await _get_step(s, step_id, user_id, conversation_id)
+            step.lesson_content = content
+            await s.commit()
+    finally:
+        await engine.dispose()
+
+
+# ───────────────────────── Hỏi đáp trong chặng ─────────────────────────
+async def _chat_inputs(
+    ai: AIService,
+    db: AsyncSession,
+    step: LearningPathStep,
+    path: LearningPath,
+    user_id: uuid.UUID,
+    conversation_id: str,
     message: str,
     history: List[dict],
-) -> str:
-    """Hỏi đáp trong một chặng: có ngữ cảnh lộ trình + bài giảng + tài liệu (nếu có)."""
-    step, path = await _get_step(db, step_id, user_id, conversation_id)
+) -> Tuple[List[str], Dict[str, str]]:
     docs = await _path_docs(db, user_id, conversation_id, path)
-
-    ai = AIService()
     if docs:
         chunks = await ai.retrieve_across_documents(
             docs, f"{step.topic}. {message}", total_k=6, label=len(docs) > 1
@@ -297,27 +358,51 @@ async def chat_about_step(
     for t in history[-8:]:
         role = "Người học" if t.get("role") == "user" else "Gia sư"
         turns.append(f"{role}: {str(t.get('content', ''))[:1500]}")
-    objectives_line = (
-        "Mục tiêu của chặng:\n" + "\n".join(f"- {o}" for o in step.objectives) + "\n"
-        if step.objectives
-        else ""
-    )
 
-    answer = await ai.generate_with_context(
-        STEP_CHAT_PROMPT,
-        chunks,
+    kwargs = dict(
         source_rule=_source_rule(bool(docs), path.allow_external),
         path_title=path.title,
         goal=path.goal,
         topic=step.topic,
-        objectives_line=objectives_line,
+        objectives_line=_objectives_line(step),
         lesson=(step.lesson_content or "(Chặng này chưa có bài giảng.)")[:6000],
         history="\n".join(turns) or "(chưa có)",
         question=message,
     )
+    return chunks, kwargs
+
+
+async def chat_about_step(
+    db: AsyncSession,
+    step_id: uuid.UUID,
+    user_id: uuid.UUID,
+    conversation_id: str,
+    message: str,
+    history: List[dict],
+) -> str:
+    """Hỏi đáp trong một chặng: có ngữ cảnh lộ trình + bài giảng + tài liệu (nếu có)."""
+    step, path = await _get_step(db, step_id, user_id, conversation_id)
+    ai = AIService()
+    chunks, kwargs = await _chat_inputs(ai, db, step, path, user_id, conversation_id, message, history)
+    answer = await ai.generate_with_context(STEP_CHAT_PROMPT, chunks, **kwargs)
     return answer.strip()
 
 
+async def prepare_step_chat(
+    db: AsyncSession,
+    step_id: uuid.UUID,
+    user_id: uuid.UUID,
+    conversation_id: str,
+    message: str,
+    history: List[dict],
+) -> StreamJob:
+    step, path = await _get_step(db, step_id, user_id, conversation_id)
+    ai = AIService()
+    chunks, kwargs = await _chat_inputs(ai, db, step, path, user_id, conversation_id, message, history)
+    return StreamJob(ai=ai, prompt=STEP_CHAT_PROMPT, chunks=chunks, kwargs=kwargs)
+
+
+# ───────────────────────── Quiz / Flashcard từ chặng ─────────────────────────
 async def make_step_quiz(
     db: AsyncSession,
     step_id: uuid.UUID,
@@ -349,6 +434,7 @@ async def make_step_flashcards(
     )
 
 
+# ───────────────────────── CRUD lộ trình ─────────────────────────
 async def list_learning_paths(db: AsyncSession, user_id: uuid.UUID, conversation_id: str) -> List[LearningPath]:
     result = await db.execute(
         select(LearningPath)
@@ -382,8 +468,8 @@ async def update_learning_path(
     db: AsyncSession, path_id: uuid.UUID, user_id: uuid.UUID, conversation_id: str, updates: LearningPathUpdate
 ) -> LearningPath:
     path = await get_learning_path(db, path_id, user_id, conversation_id)
-    for field, value in updates.model_dump(exclude_unset=True).items():
-        setattr(path, field, value)
+    for field_name, value in updates.model_dump(exclude_unset=True).items():
+        setattr(path, field_name, value)
     await db.commit()
     return await _load(db, path.id)
 

@@ -1,12 +1,13 @@
 import json
 import re
 import logging
-from typing import List, Dict, Any
+from typing import AsyncIterator, List, Dict, Any
 
 import ollama
 
 from app.config import settings
 from app.ai.base_provider import BaseLLMProvider
+from app.ai.stream_utils import ThinkStripper
 
 logger = logging.getLogger(__name__)
 
@@ -65,6 +66,28 @@ class OllamaProvider(BaseLLMProvider):
             options=kwargs or None,
         )
         return _clean(response["message"]["content"])
+
+    async def stream(self, prompt: str, system_prompt: str = None, **kwargs) -> AsyncIterator[str]:
+        messages = []
+        if system_prompt:
+            messages.append({"role": "system", "content": system_prompt})
+        messages.append({"role": "user", "content": prompt})
+
+        response = await self._chat(
+            model=self.llm_model,
+            messages=messages,
+            options=kwargs or None,
+            stream=True,
+        )
+
+        stripper = ThinkStripper()  # phòng khi model vẫn in khối <think>
+        async for part in response:
+            piece = stripper.feed(part["message"]["content"] or "")
+            if piece:
+                yield piece
+        tail = stripper.flush()
+        if tail:
+            yield tail
 
     async def embed(self, text: str) -> List[float]:
         response = await self.client.embeddings(

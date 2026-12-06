@@ -2,27 +2,27 @@
 @import "tailwindcss";
 
 :root {
-  /* Core colors */
-  --bg-primary: #0f0f13;
-  --bg-secondary: #16161d;
-  --bg-tertiary: #1e1e2a;
-  --bg-elevated: #232330;
-  --bg-hover: #2a2a3a;
+  /* Core colors — bầu trời đêm của Moon */
+  --bg-primary: #080818;
+  --bg-secondary: #0d0d26;
+  --bg-tertiary: #14143a;
+  --bg-elevated: #1c1b4a;
+  --bg-hover: #25235a;
 
-  /* Borders */
-  --border-subtle: rgba(255, 255, 255, 0.06);
-  --border-default: rgba(255, 255, 255, 0.10);
-  --border-strong: rgba(255, 255, 255, 0.16);
+  /* Borders (viền tím mờ) */
+  --border-subtle: rgba(150, 130, 255, 0.10);
+  --border-default: rgba(150, 130, 255, 0.16);
+  --border-strong: rgba(150, 130, 255, 0.28);
 
   /* Text */
-  --text-primary: #f0f0f5;
-  --text-secondary: #9999b3;
-  --text-muted: #5a5a7a;
+  --text-primary: #eeeaff;
+  --text-secondary: #a29ec9;
+  --text-muted: #6663a3;
 
   /* Accent gradient */
-  --accent-from: #6366f1;
-  --accent-to: #8b5cf6;
-  --accent-mid: #7c3aed;
+  --accent-from: #6d5efc;
+  --accent-to: #a06bff;
+  --accent-mid: #8b5cf6;
 
   /* Status */
   --success: #22c55e;
@@ -101,6 +101,55 @@ body {
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--border-subtle);
 }
+
+/* ───────── Moon night-sky theme ───────── */
+/* Nền bầu trời đêm: quầng sáng tím + vài ngôi sao li ti */
+.night-sky {
+  background-color: var(--bg-primary);
+  background-image:
+    radial-gradient(1.5px 1.5px at 12% 18%, rgba(255, 255, 255, 0.55), transparent 60%),
+    radial-gradient(1px 1px at 28% 62%, rgba(255, 255, 255, 0.4), transparent 60%),
+    radial-gradient(1.5px 1.5px at 47% 12%, rgba(255, 255, 255, 0.5), transparent 60%),
+    radial-gradient(1px 1px at 63% 74%, rgba(255, 255, 255, 0.35), transparent 60%),
+    radial-gradient(1.5px 1.5px at 78% 28%, rgba(255, 255, 255, 0.55), transparent 60%),
+    radial-gradient(1px 1px at 91% 55%, rgba(255, 255, 255, 0.4), transparent 60%),
+    radial-gradient(1px 1px at 38% 88%, rgba(255, 255, 255, 0.35), transparent 60%),
+    radial-gradient(900px 500px at 78% -8%, rgba(109, 94, 252, 0.22), transparent 70%),
+    radial-gradient(700px 500px at -5% 105%, rgba(160, 107, 255, 0.14), transparent 70%);
+}
+
+/* Thẻ nội dung kiểu kính tối viền tím */
+.card-night {
+  background: linear-gradient(180deg, rgba(28, 27, 74, 0.55), rgba(15, 15, 42, 0.78));
+  border: 1px solid var(--border-default);
+  border-radius: 20px;
+  box-shadow: 0 10px 30px rgba(4, 3, 24, 0.45);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.card-night-hover {
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.card-night-hover:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-strong);
+  box-shadow: 0 14px 36px rgba(109, 94, 252, 0.22);
+}
+
+/* Logo Moon: mặt nạ bo tròn che viền mờ của ảnh + quầng sáng */
+.moon-logo {
+  position: relative;
+  overflow: hidden;
+  border-radius: 28%;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 1px rgba(160, 140, 255, 0.35), 0 6px 22px rgba(109, 94, 252, 0.45);
+}
+
+@keyframes floaty {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-8px); }
+}
+.animate-floaty { animation: floaty 5s ease-in-out infinite; }
 
 /* Animations */
 @keyframes fadeIn {

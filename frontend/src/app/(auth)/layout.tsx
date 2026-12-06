@@ -7,17 +7,17 @@ type Mode = "dark" | "light";
 
 const THEMES: Record<Mode, Record<string, string>> = {
   dark: {
-    "--bg-primary": "#0f0f13",
-    "--bg-secondary": "#16161d",
-    "--bg-tertiary": "#1e1e2a",
-    "--bg-elevated": "#232330",
-    "--bg-hover": "#2a2a3a",
-    "--border-default": "rgba(255,255,255,0.10)",
-    "--text-primary": "#f0f0f5",
-    "--text-secondary": "#9999b3",
-    "--text-muted": "#5a5a7a",
-    "--accent-from": "#6366f1",
-    "--accent-to": "#8b5cf6",
+    "--bg-primary": "#080818",
+    "--bg-secondary": "#0d0d26",
+    "--bg-tertiary": "#14143a",
+    "--bg-elevated": "#1c1b4a",
+    "--bg-hover": "#25235a",
+    "--border-default": "rgba(150,130,255,0.16)",
+    "--text-primary": "#eeeaff",
+    "--text-secondary": "#a29ec9",
+    "--text-muted": "#6663a3",
+    "--accent-from": "#6d5efc",
+    "--accent-to": "#a06bff",
   },
   light: {
     "--bg-primary": "#f5f0ff",
@@ -35,7 +35,7 @@ const THEMES: Record<Mode, Record<string, string>> = {
 };
 
 const BACKGROUNDS: Record<Mode, string> = {
-  dark: "linear-gradient(135deg, #0f0f13 0%, #181428 50%, #1e1434 100%)",
+  dark: "radial-gradient(800px 480px at 80% -5%, rgba(109,94,252,0.28), transparent 70%), radial-gradient(640px 460px at 0% 105%, rgba(160,107,255,0.18), transparent 70%), linear-gradient(135deg, #070716 0%, #0d0b2b 55%, #140f3a 100%)",
   light: "linear-gradient(135deg, #ede9fe 0%, #f5f3ff 50%, #fae8ff 100%)",
 };
 

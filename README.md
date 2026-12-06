@@ -135,6 +135,7 @@ Token hết hạn → Axios Interceptor tự động gọi POST /api/v1/auth/ref
 | File | Mô tả |
 |---|---|
 | 📄 [STRUCTURE.md](./STRUCTURE.md) | Cấu trúc cây thư mục chi tiết toàn bộ project |
+| 🔄 [WORKFLOW.md](./WORKFLOW.md) | Luồng hoạt động chi tiết End-to-End của toàn hệ thống |
 | 🗺️ [ROADMAP.md](./ROADMAP.md) | Kế hoạch phát triển & MVP milestones |
 | 🚀 [docs/SETUP.md](./docs/SETUP.md) | Hướng dẫn cài đặt & chạy ứng dụng |
 | 🔌 [docs/API.md](./docs/API.md) | Tài liệu API endpoints |

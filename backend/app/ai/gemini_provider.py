@@ -1,7 +1,7 @@
 import json
 import re
 import logging
-from typing import List, Dict, Any
+from typing import AsyncIterator, List, Dict, Any
 
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -10,6 +10,13 @@ from app.config import settings
 from app.ai.base_provider import BaseLLMProvider
 
 logger = logging.getLogger(__name__)
+
+
+def _text_of(content: Any) -> str:
+    """Nội dung message của LangChain có thể là str hoặc list các phần."""
+    if isinstance(content, list):
+        return "".join(p.get("text", "") if isinstance(p, dict) else str(p) for p in content)
+    return content or ""
 
 
 class GeminiProvider(BaseLLMProvider):
@@ -37,6 +44,17 @@ class GeminiProvider(BaseLLMProvider):
         response = await self.client.ainvoke(messages)
         return response.content
 
+    async def stream(self, prompt: str, system_prompt: str = None, **kwargs) -> AsyncIterator[str]:
+        messages = []
+        if system_prompt:
+            messages.append(SystemMessage(content=system_prompt))
+        messages.append(HumanMessage(content=prompt))
+
+        async for chunk in self.client.astream(messages):
+            text = _text_of(chunk.content)
+            if text:
+                yield text
+
     async def embed(self, text: str) -> List[float]:
         """Gemini embedding — dùng text-embedding-004."""
         from langchain_google_genai import GoogleGenerativeAIEmbeddings
@@ -62,9 +80,7 @@ class GeminiProvider(BaseLLMProvider):
         messages.append(HumanMessage(content=full_prompt))
 
         response = await self.client.ainvoke(messages)
-        content = response.content
-        if isinstance(content, list):
-            content = "".join(p.get("text", "") if isinstance(p, dict) else str(p) for p in content)
+        content = _text_of(response.content)
         content = re.sub(r"^```(?:json)?\s*|\s*```$", "", content.strip())
 
         try:

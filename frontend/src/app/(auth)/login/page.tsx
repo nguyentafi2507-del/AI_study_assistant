@@ -4,8 +4,9 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import Link from "next/link";
-import { Eye, EyeOff, Loader2, BookOpen, Mail, Lock } from "lucide-react";
+import { Eye, EyeOff, Loader2, Mail, Lock } from "lucide-react";
 import { useState } from "react";
+import { MoonLogo } from "@/components/brand/MoonLogo";
 import { useAuth } from "@/hooks/useAuth";
 import { LoginRequest } from "@/types/auth";
 
@@ -34,19 +35,14 @@ export default function LoginPage() {
     <div className="animate-fade-in">
       {/* Logo */}
       <div className="text-center mb-10">
-        <div
-          className="inline-flex items-center justify-center w-24 h-24 rounded-3xl mb-6"
-          style={{
-            background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))",
-            boxShadow: "0 10px 30px rgba(124,58,237,0.35)",
-          }}
-        >
-          <BookOpen size={48} color="white" />
-        </div>
-        <h1 className="text-[36px] leading-tight font-bold" style={{ color: "var(--text-primary)" }}>
-          AI Study Assistant
+        <MoonLogo size={104} className="mb-6" priority />
+        <h1 className="text-[36px] leading-tight font-bold gradient-text">
+          Moon
         </h1>
-        <p className="mt-2 text-[21px]" style={{ color: "var(--text-secondary)" }}>
+        <p className="text-sm tracking-widest uppercase mt-1" style={{ color: "var(--text-muted)" }}>
+          AI Study Assistant
+        </p>
+        <p className="mt-3 text-[21px]" style={{ color: "var(--text-secondary)" }}>
           Đăng nhập để tiếp tục học tập
         </p>
       </div>

@@ -18,10 +18,11 @@ import {
 } from "lucide-react";
 import { RightPanel } from "@/components/layout/RightPanel";
 import { CompletionCard, gradeFor, type Suggestion } from "@/components/study/CompletionCard";
-import { useGenerateQuiz, useQuizzes, useReadyDocs } from "@/hooks/useStudy";
-import type { Quiz } from "@/types/study";
 import { CollapsibleCard } from "@/components/study/CollapsibleCard";
-import { useDeleteQuiz } from "@/hooks/useStudy";
+import { ExportMenu } from "@/components/study/ExportMenu";
+import { useDeleteQuiz, useGenerateQuiz, useQuizzes, useReadyDocs } from "@/hooks/useStudy";
+import { useStudyTimer, useSubmitQuizAttempt } from "@/hooks/useProgress";
+import type { Quiz } from "@/types/study";
 
 const DIFFICULTY_LABEL: Record<string, string> = { easy: "Dễ", medium: "Vừa", hard: "Khó" };
 const HARDER: Record<string, string> = { easy: "medium", medium: "hard", hard: "hard" };
@@ -37,7 +38,9 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
   const { data: quizzes = [], isLoading } = useQuizzes(chatId);
   const readyDocs = useReadyDocs(chatId);
   const generate = useGenerateQuiz(chatId);
-   const del = useDeleteQuiz(chatId);
+  const del = useDeleteQuiz(chatId);
+  const submitAttempt = useSubmitQuizAttempt();
+
   const handleDelete = (q: Quiz) => {
     if (window.confirm(`Xóa quiz "${q.title}" và toàn bộ câu hỏi của nó?`)) del.mutate(q.id);
   };
@@ -52,6 +55,10 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
   const resultRef = useRef<HTMLDivElement>(null);
+  const startedAt = useRef<number>(Date.now());
+
+  // Đo thời gian học: chỉ tính khi đang làm bài và chưa nộp
+  useStudyTimer("quiz", chatId, !!active && !submitted);
 
   // "" = tất cả tài liệu của đoạn chat
   const selectedDoc = documentId;
@@ -68,9 +75,25 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
     setActive(quiz);
     setAnswers({});
     setSubmitted(false);
+    startedAt.current = Date.now();
   };
 
   const handleSubmit = () => {
+    if (!active || submitted) return;
+
+    const total = active.questions.length;
+    const score = active.questions.filter((q) => answers[q.id] === q.correct_answer).length;
+    const elapsed = Math.round((Date.now() - startedAt.current) / 1000);
+
+    // Lưu lượt làm bài (lỗi chỉ log, không ảnh hưởng kết quả hiển thị)
+    submitAttempt.mutate({
+      quiz_id: active.id,
+      score,
+      total_questions: total,
+      answers,
+      duration_seconds: Math.min(Math.max(elapsed, 0), 86400),
+    });
+
     setSubmitted(true);
     // Cuộn lên đầu để thấy kết quả
     setTimeout(() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
@@ -264,29 +287,36 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
   return (
     <div className="flex h-full">
       <div className="flex-1 overflow-y-auto px-8 py-8 animate-fade-in">
-        <div className="flex items-center justify-between mb-8">
-          <div>
-            <div className="flex items-center gap-3 mb-1">
-              <div
-                className="flex items-center justify-center w-10 h-10 rounded-xl"
-                style={{ background: "rgba(245,158,11,0.15)", border: "1px solid rgba(245,158,11,0.3)" }}
-              >
-                <FileQuestion size={20} color="#fbbf24" />
-              </div>
-              <h1 className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>
-                Quiz
-              </h1>
+        <div
+          className="rounded-3xl px-6 py-5 mb-6 flex items-center justify-between gap-4 flex-wrap"
+          style={{
+            background:
+              "radial-gradient(360px 200px at 90% 30%, rgba(251,191,36,0.18), transparent 70%), linear-gradient(135deg, rgba(28,27,74,0.75), rgba(13,13,38,0.88))",
+            border: "1px solid var(--border-default)",
+          }}
+        >
+          <div className="flex items-center gap-3.5">
+            <div
+              className="flex items-center justify-center w-12 h-12 rounded-2xl flex-shrink-0"
+              style={{ background: "rgba(245,158,11,0.16)", border: "1px solid rgba(251,191,36,0.35)" }}
+            >
+              <FileQuestion size={22} color="#fbbf24" />
             </div>
-            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-              Câu hỏi trắc nghiệm tạo từ tài liệu chung của cuộc trò chuyện này
-            </p>
+            <div>
+              <h1 className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>
+                Quiz trắc nghiệm
+              </h1>
+              <p className="text-sm mt-0.5" style={{ color: "var(--text-secondary)" }}>
+                Kiểm tra kiến thức, nhận phản hồi và lời giải chi tiết từ tài liệu của bạn
+              </p>
+            </div>
           </div>
           <button
             onClick={() => setShowForm((v) => !v)}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white transition-all"
+            className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white hover:brightness-110 transition-all"
             style={{
               background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))",
-              boxShadow: "0 4px 16px rgba(99,102,241,0.3)",
+              boxShadow: "0 6px 20px rgba(109,94,252,0.35)",
             }}
           >
             <Plus size={15} />
@@ -295,10 +325,7 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
         </div>
 
         {showForm && (
-          <div
-            className="p-5 rounded-2xl mb-6 space-y-4"
-            style={{ background: "var(--bg-secondary)", border: "1px solid var(--border-default)" }}
-          >
+          <div className="card-night p-5 mb-6 space-y-4">
             {readyDocs.length === 0 ? (
               <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
                 Cuộc trò chuyện này chưa có tài liệu sẵn sàng. Hãy upload PDF ở khung bên phải và chờ đến khi
@@ -371,8 +398,8 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
           <Loader2 size={18} className="animate-spin" style={{ color: "var(--text-secondary)" }} />
         ) : quizzes.length === 0 ? (
           <div
-            className="p-6 rounded-2xl text-center"
-            style={{ background: "var(--bg-secondary)", border: "1px dashed var(--border-strong)" }}
+            className="card-night p-8 text-center"
+            style={{ borderStyle: "dashed", borderColor: "var(--border-strong)" }}
           >
             <BookOpen size={24} className="mx-auto mb-2" style={{ color: "var(--text-secondary)" }} />
             <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
@@ -383,8 +410,7 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
             </p>
           </div>
         ) : (
-
-           <div className="space-y-3">
+          <div className="space-y-3">
             {quizzes.map((quiz) => (
               <CollapsibleCard
                 key={quiz.id}
@@ -397,7 +423,10 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
                 onDelete={() => handleDelete(quiz)}
                 deleting={del.isPending && del.variables === quiz.id}
               >
-                <p className="text-xs font-semibold uppercase tracking-widest mb-3" style={{ color: "var(--text-secondary)" }}>
+                <p
+                  className="text-xs font-semibold uppercase tracking-widest mb-3"
+                  style={{ color: "var(--text-secondary)" }}
+                >
                   Các câu hỏi trong bài
                 </p>
                 <ol className="space-y-2 mb-4">
@@ -413,13 +442,21 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
                     </li>
                   ))}
                 </ol>
-                <button
-                  onClick={() => startQuiz(quiz)}
-                  className="px-5 py-2 rounded-xl text-sm font-semibold text-white"
-                  style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
-                >
-                  Bắt đầu làm bài
-                </button>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    onClick={() => startQuiz(quiz)}
+                    className="px-5 py-2 rounded-xl text-sm font-semibold text-white"
+                    style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
+                  >
+                    Bắt đầu làm bài
+                  </button>
+                  <ExportMenu
+                    endpointBase={`/export/quiz/${quiz.id}`}
+                    conversationId={chatId}
+                    title={quiz.title}
+                    formats={["pdf", "docx", "xlsx", "csv"]}
+                  />
+                </div>
               </CollapsibleCard>
             ))}
           </div>

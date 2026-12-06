@@ -33,7 +33,7 @@ export default function DashboardLayout({
   }
 
   return (
-    <div className="h-screen overflow-hidden" style={{ background: "var(--bg-primary)" }}>
+    <div className="h-screen overflow-hidden night-sky">
       {children}
     </div>
   );

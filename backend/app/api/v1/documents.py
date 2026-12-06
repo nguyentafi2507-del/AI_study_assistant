@@ -17,15 +17,15 @@ router = APIRouter()
     "/upload",
     response_model=DocumentUploadResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Upload tài liệu PDF vào một đoạn chat",
+    summary="Upload tài liệu vào một đoạn chat (PDF, DOCX, TXT, MD, EPUB, ảnh scan)",
 )
 async def upload_document(
-    file: UploadFile = File(..., description="File PDF (tối đa 50MB)"),
+    file: UploadFile = File(..., description="PDF, DOCX, TXT, MD, EPUB hoặc ảnh PNG/JPG (tối đa 50MB)"),
     conversation_id: str = Form(..., min_length=1, max_length=64),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    return await DocumentService.save_uploaded_pdf(db, file, current_user.id, conversation_id)
+    return await DocumentService.save_uploaded_document(db, file, current_user.id, conversation_id)
 
 
 @router.get("/", response_model=List[DocumentListItem], summary="Lấy danh sách tài liệu")
@@ -61,7 +61,7 @@ async def get_document(
     return await DocumentService.get_document_by_id(db, id, current_user.id)
 
 
-@router.get("/{id}/status", response_model=DocumentStatusResponse, summary="Kiểm tra trạng thái xử lý PDF")
+@router.get("/{id}/status", response_model=DocumentStatusResponse, summary="Kiểm tra trạng thái xử lý tài liệu")
 async def get_document_status(
     id: uuid.UUID,
     db: AsyncSession = Depends(get_db),

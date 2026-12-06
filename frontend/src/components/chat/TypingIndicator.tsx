@@ -1,20 +1,12 @@
 "use client";
 
-import { BookOpen } from "lucide-react";
+import { MoonLogo } from "@/components/brand/MoonLogo";
 
 export function TypingIndicator() {
   return (
     <div className="flex gap-3 animate-fade-in">
       {/* Avatar */}
-      <div
-        className="flex items-center justify-center w-8 h-8 rounded-full flex-shrink-0 mt-1"
-        style={{
-          background: "linear-gradient(135deg, #1e293b, #334155)",
-          border: "1px solid var(--border-default)",
-        }}
-      >
-        <BookOpen size={14} color="#818cf8" />
-      </div>
+      <MoonLogo size={34} className="mt-0.5" />
 
       {/* Bubble */}
       <div

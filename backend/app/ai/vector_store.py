@@ -1,6 +1,6 @@
 import uuid
 import logging
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, VectorParams, PointStruct, Filter, FieldCondition, MatchValue
 from app.config import settings
@@ -29,8 +29,15 @@ class VectorStore:
         except Exception as e:
             logger.error(f"Lỗi kiểm tra/tạo Collection trong Qdrant: {e}")
 
-    def add_chunks(self, document_id: uuid.UUID, chunks: List[str], embeddings: List[List[float]]) -> None:
-        """Thêm các vector chunks của tài liệu vào Qdrant."""
+    def add_chunks(
+        self,
+        document_id: uuid.UUID,
+        chunks: List[str],
+        embeddings: List[List[float]],
+        pages: Optional[List[int]] = None,
+    ) -> None:
+        """Thêm các vector chunks của tài liệu vào Qdrant.
+        `pages[i]` là số trang (bắt đầu từ 1) của chunk thứ i, dùng để trích dẫn nguồn."""
         points = [
             PointStruct(
                 id=str(uuid.uuid4()),
@@ -39,6 +46,7 @@ class VectorStore:
                     "document_id": str(document_id),
                     "chunk_index": idx,
                     "content": chunk_content,
+                    "page": pages[idx] if pages else None,
                 },
             )
             for idx, (chunk_content, vector) in enumerate(zip(chunks, embeddings))
@@ -60,6 +68,7 @@ class VectorStore:
             {
                 "content": hit.payload["content"],
                 "chunk_index": hit.payload["chunk_index"],
+                "page": hit.payload.get("page"),  # None với tài liệu được xử lý trước khi có tính năng trích dẫn
                 "score": hit.score,
             }
             for hit in response.points

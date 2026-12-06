@@ -10,10 +10,11 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "AI Study Assistant — Trợ lý học tập thông minh",
+  title: "Moon — Trợ lý học tập AI",
   description:
-    "Phân tích PDF, tạo quiz, flashcard, tóm tắt và lộ trình học cá nhân hoá bằng AI",
-  keywords: ["AI", "study", "quiz", "flashcard", "PDF", "learning"],
+    "Moon: phân tích tài liệu, trò chuyện với AI Agent, tạo quiz, flashcard và lộ trình học cá nhân hoá",
+  keywords: ["Moon", "AI", "study", "quiz", "flashcard", "PDF", "learning"],
+  icons: { icon: "/icon.png" },
 };
 
 export default function RootLayout({

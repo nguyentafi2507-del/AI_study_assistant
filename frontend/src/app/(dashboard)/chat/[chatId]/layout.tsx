@@ -4,6 +4,7 @@ import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useChatStore } from "@/store/chatStore";
 import { Sidebar } from "@/components/layout/Sidebar";
+import { WorkspaceTopbar } from "@/components/layout/WorkspaceTopbar";
 
 export default function ChatSessionLayout({
   children,
@@ -35,7 +36,10 @@ export default function ChatSessionLayout({
   return (
     <div className="h-full flex">
       <Sidebar />
-      <main className="flex-1 overflow-hidden">{children}</main>
+      <div className="flex-1 flex flex-col overflow-hidden min-w-0">
+        <WorkspaceTopbar chatId={chatId} />
+        <main className="flex-1 overflow-hidden">{children}</main>
+      </div>
     </div>
   );
 }

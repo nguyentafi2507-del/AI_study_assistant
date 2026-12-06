@@ -20,6 +20,7 @@ import {
 import { RightPanel } from "@/components/layout/RightPanel";
 import { CollapsibleCard } from "@/components/study/CollapsibleCard";
 import { CompletionCard, gradeFor, type Suggestion } from "@/components/study/CompletionCard";
+import { ExportMenu } from "@/components/study/ExportMenu";
 import {
   useDeleteFlashcardSet,
   useFlashcardSets,
@@ -27,6 +28,7 @@ import {
   useReadyDocs,
   useReviewFlashcard,
 } from "@/hooks/useStudy";
+import { useStudyTimer } from "@/hooks/useProgress";
 import type { FlashcardSet } from "@/types/study";
 
 const inputStyle = {
@@ -70,6 +72,9 @@ export default function FlashcardPage({ params }: { params: Promise<{ chatId: st
   const progress = cards.length ? Math.round((known.length / cards.length) * 100) : 0;
   const finished = cards.length > 0 && cards.every((c) => reviewed.includes(c.id));
   const unknownIds = cards.filter((c) => !known.includes(c.id)).map((c) => c.id);
+
+  // Đo thời gian ôn tập: chỉ tính khi đang ôn và chưa xong bộ thẻ
+  useStudyTimer("flashcards", chatId, studying && !finished);
 
   const goTo = (index: number) => {
     if (cards.length === 0) return;
@@ -411,29 +416,36 @@ export default function FlashcardPage({ params }: { params: Promise<{ chatId: st
         {/* ═════════ DANH SÁCH BỘ THẺ ═════════ */}
         {!studying && (
           <>
-            <div className="flex items-center justify-between mb-6">
-              <div className="flex items-center gap-3">
+            <div
+              className="rounded-3xl px-6 py-5 mb-6 flex items-center justify-between gap-4 flex-wrap"
+              style={{
+                background:
+                  "radial-gradient(360px 200px at 90% 30%, rgba(192,132,252,0.22), transparent 70%), linear-gradient(135deg, rgba(28,27,74,0.75), rgba(13,13,38,0.88))",
+                border: "1px solid var(--border-default)",
+              }}
+            >
+              <div className="flex items-center gap-3.5">
                 <div
-                  className="flex items-center justify-center w-10 h-10 rounded-xl"
-                  style={{ background: "rgba(34,197,94,0.15)", border: "1px solid rgba(34,197,94,0.3)" }}
+                  className="flex items-center justify-center w-12 h-12 rounded-2xl flex-shrink-0"
+                  style={{ background: "rgba(192,132,252,0.16)", border: "1px solid rgba(192,132,252,0.35)" }}
                 >
-                  <Brain size={20} color="#4ade80" />
+                  <Brain size={22} color="#c084fc" />
                 </div>
                 <div>
                   <h1 className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>
-                    Flashcard
+                    Flashcards
                   </h1>
-                  <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-                    Thẻ ghi nhớ tạo từ tài liệu chung của cuộc trò chuyện này
+                  <p className="text-sm mt-0.5" style={{ color: "var(--text-secondary)" }}>
+                    Thẻ ghi nhớ 3D kèm mẹo mnemonic và lặp lại ngắt quãng Leitner 5 hộp
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setShowForm((v) => !v)}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white"
+                className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white hover:brightness-110 transition"
                 style={{
                   background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))",
-                  boxShadow: "0 4px 16px rgba(99,102,241,0.3)",
+                  boxShadow: "0 6px 20px rgba(109,94,252,0.35)",
                 }}
               >
                 {showForm ? <X size={15} /> : <Plus size={15} />}
@@ -442,10 +454,7 @@ export default function FlashcardPage({ params }: { params: Promise<{ chatId: st
             </div>
 
             {showForm && (
-              <div
-                className="p-5 rounded-2xl mb-6 space-y-4"
-                style={{ background: "var(--bg-secondary)", border: "1px solid var(--border-default)" }}
-              >
+              <div className="card-night p-5 mb-6 space-y-4">
                 {readyDocs.length === 0 ? (
                   <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
                     Cuộc trò chuyện này chưa có tài liệu sẵn sàng. Hãy upload PDF ở khung bên phải và chờ đến khi
@@ -499,8 +508,8 @@ export default function FlashcardPage({ params }: { params: Promise<{ chatId: st
               <Loader2 size={18} className="animate-spin" style={{ color: "var(--text-secondary)" }} />
             ) : sets.length === 0 ? (
               <div
-                className="p-6 rounded-2xl text-center"
-                style={{ background: "var(--bg-secondary)", border: "1px dashed var(--border-strong)" }}
+                className="card-night p-8 text-center"
+                style={{ borderStyle: "dashed", borderColor: "var(--border-strong)" }}
               >
                 <BookOpen size={24} className="mx-auto mb-2" style={{ color: "var(--text-secondary)" }} />
                 <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
@@ -549,13 +558,21 @@ export default function FlashcardPage({ params }: { params: Promise<{ chatId: st
                           </li>
                         ))}
                       </ul>
-                      <button
-                        onClick={() => startStudy(s.id)}
-                        className="px-5 py-2 rounded-xl text-sm font-semibold text-white"
-                        style={{ background: "linear-gradient(135deg, #22c55e, #16a34a)" }}
-                      >
-                        Ôn tập bộ thẻ này
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <button
+                          onClick={() => startStudy(s.id)}
+                          className="px-5 py-2 rounded-xl text-sm font-semibold text-white"
+                          style={{ background: "linear-gradient(135deg, #22c55e, #16a34a)" }}
+                        >
+                          Ôn tập bộ thẻ này
+                        </button>
+                        <ExportMenu
+                          endpointBase={`/export/flashcards/${s.id}`}
+                          conversationId={chatId}
+                          title={s.title}
+                          formats={["pdf", "docx", "xlsx", "csv", "apkg"]}
+                        />
+                      </div>
                     </CollapsibleCard>
                   );
                 })}

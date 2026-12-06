@@ -1,7 +1,7 @@
 import json
 import re
 import logging
-from typing import List, Dict, Any
+from typing import AsyncIterator, List, Dict, Any
 
 from openai import AsyncOpenAI
 
@@ -36,6 +36,25 @@ class OpenAIProvider(BaseLLMProvider):
             temperature=kwargs.get("temperature", 0.7),
         )
         return response.choices[0].message.content
+
+    async def stream(self, prompt: str, system_prompt: str = None, **kwargs) -> AsyncIterator[str]:
+        messages = []
+        if system_prompt:
+            messages.append({"role": "system", "content": system_prompt})
+        messages.append({"role": "user", "content": prompt})
+
+        response = await self.client.chat.completions.create(
+            model=self.llm_model,
+            messages=messages,
+            temperature=kwargs.get("temperature", 0.7),
+            stream=True,
+        )
+        async for chunk in response:
+            if not chunk.choices:
+                continue
+            text = chunk.choices[0].delta.content
+            if text:
+                yield text
 
     async def embed(self, text: str) -> List[float]:
         response = await self.client.embeddings.create(

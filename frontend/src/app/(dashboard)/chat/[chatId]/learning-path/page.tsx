@@ -11,9 +11,7 @@ import {
   X,
   Loader2,
   BookOpen,
-  ArrowLeft,
   ArrowRight,
-  RefreshCw,
   Target,
   FileQuestion,
   Brain,
@@ -23,18 +21,18 @@ import {
   FileText,
 } from "lucide-react";
 import { RightPanel } from "@/components/layout/RightPanel";
-import { Markdown } from "@/components/study/Markdown";
 import { CollapsibleCard } from "@/components/study/CollapsibleCard";
 import { CompletionCard, type Suggestion } from "@/components/study/CompletionCard";
+import { ExportMenu } from "@/components/study/ExportMenu";
 import { StepChatPanel } from "@/components/study/StepChatPanel";
 import {
-  useCompleteStep,
   useDeleteLearningPath,
   useGenerateLearningPath,
   useGenerateLesson,
   useLearningPaths,
   useReadyDocs,
 } from "@/hooks/useStudy";
+import { useStudyTimer } from "@/hooks/useProgress";
 import type { LearningPath } from "@/types/study";
 
 const inputStyle = {
@@ -74,7 +72,6 @@ export default function LearningPathPage({ params }: { params: Promise<{ chatId:
   const { data: paths = [], isLoading } = useLearningPaths(chatId);
   const readyDocs = useReadyDocs(chatId);
   const generate = useGenerateLearningPath(chatId);
-  const completeStep = useCompleteStep(chatId);
   const lesson = useGenerateLesson(chatId);
   const del = useDeleteLearningPath(chatId);
 
@@ -94,6 +91,9 @@ export default function LearningPathPage({ params }: { params: Promise<{ chatId:
   const openSteps = openPath?.steps ?? [];
   const openIndex = openStep ? openSteps.findIndex((s) => s.id === openStep.id) : -1;
   const nextStep = openIndex >= 0 ? openSteps[openIndex + 1] : undefined;
+
+  // Đo thời gian học: tính khi đang mở một chặng (bài giảng + hỏi đáp), dừng khi quay về bản đồ
+  useStudyTimer("learning_path", chatId, !!openStep);
 
   // Mở chặng chưa có bài giảng thì tự sinh (mỗi chặng chỉ gửi một lần, lỗi thì bấm "Thử lại")
   useEffect(() => {
@@ -209,7 +209,7 @@ export default function LearningPathPage({ params }: { params: Promise<{ chatId:
     },
   ];
 
-    // ───────────────── MÀN HÌNH BÀI HỌC (bài giảng + chat liền một khung) ─────────────────
+  // ───────────────── MÀN HÌNH BÀI HỌC (bài giảng + chat liền một khung) ─────────────────
   if (openPath && openStep) {
     const loadingLesson = lesson.isPending && lesson.variables?.stepId === openStep.id;
     const failed = !openStep.lesson_content && !loadingLesson && requested.current.has(openStep.id);
@@ -240,6 +240,7 @@ export default function LearningPathPage({ params }: { params: Promise<{ chatId:
       />
     );
   }
+
   // ───────────────── DANH SÁCH LỘ TRÌNH ─────────────────
   const renderPathBody = (path: LearningPath) => {
     const steps = path.steps;
@@ -425,29 +426,36 @@ export default function LearningPathPage({ params }: { params: Promise<{ chatId:
       <div className="flex-1 overflow-y-auto px-8 py-8 animate-fade-in">
         <div ref={topRef} />
 
-        <div className="flex items-center justify-between mb-8">
-          <div className="flex items-center gap-3">
+        <div
+          className="rounded-3xl px-6 py-5 mb-6 flex items-center justify-between gap-4 flex-wrap"
+          style={{
+            background:
+              "radial-gradient(360px 200px at 90% 30%, rgba(96,165,250,0.22), transparent 70%), linear-gradient(135deg, rgba(28,27,74,0.75), rgba(13,13,38,0.88))",
+            border: "1px solid var(--border-default)",
+          }}
+        >
+          <div className="flex items-center gap-3.5">
             <div
-              className="flex items-center justify-center w-10 h-10 rounded-xl"
-              style={{ background: "rgba(59,130,246,0.15)", border: "1px solid rgba(59,130,246,0.3)" }}
+              className="flex items-center justify-center w-12 h-12 rounded-2xl flex-shrink-0"
+              style={{ background: "rgba(59,130,246,0.16)", border: "1px solid rgba(96,165,250,0.35)" }}
             >
-              <Map size={20} color="#60a5fa" />
+              <Map size={22} color="#60a5fa" />
             </div>
             <div>
               <h1 className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>
-                Roadmap học tập
+                Lộ trình học tập
               </h1>
-              <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-                Lộ trình và bài giảng do AI soạn, có thể dựa trên tài liệu bạn chọn
+              <p className="text-sm mt-0.5" style={{ color: "var(--text-secondary)" }}>
+                Lộ trình và bài giảng từng chặng do Moon AI soạn theo mục tiêu của bạn
               </p>
             </div>
           </div>
           <button
             onClick={() => setShowForm((v) => !v)}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white"
+            className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white hover:brightness-110 transition"
             style={{
               background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))",
-              boxShadow: "0 4px 16px rgba(99,102,241,0.3)",
+              boxShadow: "0 6px 20px rgba(109,94,252,0.35)",
             }}
           >
             {showForm ? <X size={15} /> : <Plus size={15} />}
@@ -456,10 +464,7 @@ export default function LearningPathPage({ params }: { params: Promise<{ chatId:
         </div>
 
         {showForm && (
-          <div
-            className="p-5 rounded-2xl mb-6 space-y-4"
-            style={{ background: "var(--bg-secondary)", border: "1px solid var(--border-default)" }}
-          >
+          <div className="card-night p-5 mb-6 space-y-4">
             <label className="block text-sm" style={{ color: "var(--text-secondary)" }}>
               Mục tiêu học tập / chủ đề
               <textarea
@@ -573,8 +578,8 @@ export default function LearningPathPage({ params }: { params: Promise<{ chatId:
           <Loader2 size={18} className="animate-spin" style={{ color: "var(--text-secondary)" }} />
         ) : paths.length === 0 ? (
           <div
-            className="p-6 rounded-2xl text-center"
-            style={{ background: "var(--bg-secondary)", border: "1px dashed var(--border-strong)" }}
+            className="card-night p-8 text-center"
+            style={{ borderStyle: "dashed", borderColor: "var(--border-strong)" }}
           >
             <BookOpen size={24} className="mx-auto mb-2" style={{ color: "var(--text-secondary)" }} />
             <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
@@ -601,6 +606,15 @@ export default function LearningPathPage({ params }: { params: Promise<{ chatId:
                   onDelete={() => handleDelete(p)}
                   deleting={del.isPending && del.variables === p.id}
                 >
+                  <div className="flex justify-end mb-3">
+                    <ExportMenu
+                      endpointBase={`/export/learning-path/${p.id}`}
+                      conversationId={chatId}
+                      title={p.title}
+                      formats={["pdf", "docx", "xlsx", "csv"]}
+                      compact
+                    />
+                  </div>
                   {renderPathBody(p)}
                 </CollapsibleCard>
               );

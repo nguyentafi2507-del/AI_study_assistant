@@ -13,6 +13,10 @@ import { useChatStore } from "@/store/chatStore";
 
 const MAX_SIZE = 50 * 1024 * 1024; // 50MB
 
+// Phải khớp với ALLOWED_EXTENSIONS của backend (core/document_extractor.py)
+const ALLOWED_EXTS = [".pdf", ".docx", ".txt", ".md", ".markdown", ".epub", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp"];
+const isAllowed = (name: string) => ALLOWED_EXTS.some((e) => name.toLowerCase().endsWith(e));
+
 function ProgressTrack({ children }: { children: React.ReactNode }) {
   return (
     <div className="h-2 rounded-full overflow-hidden" style={{ background: "var(--bg-tertiary)" }}>
@@ -51,7 +55,7 @@ function StatusLine({ doc }: { doc: DocumentItem }) {
   return (
     <div className="mt-1.5">
       <div className="text-xs mb-1" style={{ color: "var(--text-muted)" }}>
-        {doc.status === "PENDING" ? "Đang chờ xử lý..." : "Đang xử lý..."}
+        {doc.status === "PENDING" ? "Đang chờ xử lý..." : "Đang xử lý (ảnh scan có thể lâu hơn)..."}
       </div>
       <ProgressTrack>
         <div
@@ -88,8 +92,8 @@ export function RightPanel() {
       return;
     }
     for (const file of Array.from(files)) {
-      if (!file.name.toLowerCase().endsWith(".pdf")) {
-        toast.error(`"${file.name}" không phải file PDF`);
+      if (!isAllowed(file.name)) {
+        toast.error(`"${file.name}" không thuộc định dạng được hỗ trợ (PDF, Word, TXT/MD, EPUB, ảnh)`);
         continue;
       }
       if (file.size > MAX_SIZE) {
@@ -111,8 +115,10 @@ export function RightPanel() {
       className="flex flex-col h-full flex-shrink-0 overflow-hidden"
       style={{
         width: "var(--right-panel-width)",
-        background: "var(--bg-secondary)",
+        background:
+          "radial-gradient(240px 200px at 50% 108%, rgba(109,94,252,0.16), transparent 70%), linear-gradient(180deg, rgba(13,13,38,0.88) 0%, rgba(10,10,32,0.92) 100%)",
         borderLeft: "1px solid var(--border-default)",
+        backdropFilter: "blur(10px)",
       }}
     >
       <div className="px-4 py-4" style={{ borderBottom: "1px solid var(--border-subtle)" }}>
@@ -149,7 +155,7 @@ export function RightPanel() {
           <input
             ref={inputRef}
             type="file"
-            accept="application/pdf,.pdf"
+            accept={ALLOWED_EXTS.join(",")}
             multiple
             className="hidden"
             onChange={(e) => {
@@ -186,10 +192,12 @@ export function RightPanel() {
             <>
               <Upload size={24} className="mx-auto mb-2" style={{ color: "var(--accent-from)" }} />
               <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
-                {conversationId ? "Kéo thả hoặc bấm để chọn PDF" : "Hãy tạo đoạn chat trước"}
+                {conversationId ? "Kéo thả hoặc bấm để chọn tài liệu" : "Hãy tạo đoạn chat trước"}
               </p>
               <p className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>
-                {conversationId ? "Tối đa 50MB mỗi file" : "Tài liệu sẽ thuộc về đoạn chat đó"}
+                {conversationId
+                  ? "PDF, Word, TXT/MD, EPUB, ảnh scan · tối đa 50MB"
+                  : "Tài liệu sẽ thuộc về đoạn chat đó"}
               </p>
             </>
           )}

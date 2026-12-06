@@ -1,6 +1,5 @@
 import os
 import uuid
-import shutil
 import logging
 from typing import List, Optional
 from fastapi import UploadFile
@@ -8,38 +7,62 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.document import Document, DocumentStatus
 from app.core.exceptions import NotFoundException, ForbiddenException, BadRequestException
+from app.core.document_extractor import ALLOWED_EXTENSIONS
 from app.ai.vector_store import VectorStore
 from app.config import settings
 
 logger = logging.getLogger("app.document_service")
 
+MAX_UPLOAD_BYTES = int(getattr(settings, "MAX_UPLOAD_SIZE_MB", 50)) * 1024 * 1024
+_READ_CHUNK = 1024 * 1024
+
+
+class _TooLarge(Exception):
+    pass
+
 
 class DocumentService:
-    """Quản lý upload, xóa và truy vấn tài liệu PDF, mỗi tài liệu thuộc về một phiên chat."""
+    """Quản lý upload, xóa và truy vấn tài liệu (PDF, ảnh, DOCX, TXT/MD, EPUB), mỗi tài liệu thuộc về một phiên chat."""
 
     @staticmethod
-    async def save_uploaded_pdf(
+    async def save_uploaded_document(
         db: AsyncSession, file: UploadFile, user_id: uuid.UUID, conversation_id: str
     ) -> Document:
-        if not file.filename.lower().endswith(".pdf"):
-            raise BadRequestException("Chỉ chấp nhận định dạng file PDF.")
+        filename = file.filename or ""
+        file_ext = os.path.splitext(filename)[1].lower()
+        if file_ext not in ALLOWED_EXTENSIONS:
+            raise BadRequestException(
+                "Định dạng chưa được hỗ trợ. Chấp nhận: " + ", ".join(sorted(ALLOWED_EXTENSIONS)) + "."
+            )
 
         os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
 
-        file_ext = os.path.splitext(file.filename)[1]
         unique_filename = f"{uuid.uuid4()}{file_ext}"
         dest_path = os.path.join(settings.UPLOAD_DIR, unique_filename)
 
+        # Ghi theo từng khối để chặn file quá lớn ngay từ đầu (không chỉ dựa vào kiểm tra ở trình duyệt)
+        written = 0
         try:
             with open(dest_path, "wb") as buffer:
-                shutil.copyfileobj(file.file, buffer)
+                while True:
+                    chunk = file.file.read(_READ_CHUNK)
+                    if not chunk:
+                        break
+                    written += len(chunk)
+                    if written > MAX_UPLOAD_BYTES:
+                        raise _TooLarge()
+                    buffer.write(chunk)
+        except _TooLarge:
+            DocumentService._remove_file(dest_path)
+            raise BadRequestException(f"File vượt quá {MAX_UPLOAD_BYTES // (1024 * 1024)}MB.")
         except Exception as e:
+            DocumentService._remove_file(dest_path)
             raise BadRequestException(f"Không thể lưu file lên máy chủ: {str(e)}")
 
         new_doc = Document(
             user_id=user_id,
             conversation_id=conversation_id,
-            title=file.filename,
+            title=filename,
             filename=unique_filename,
             file_path=dest_path,
             status=DocumentStatus.PENDING.value,
@@ -52,6 +75,17 @@ class DocumentService:
         process_pdf_task.delay(str(new_doc.id))
 
         return new_doc
+
+    # Tên cũ, giữ để không vỡ chỗ nào còn gọi
+    save_uploaded_pdf = save_uploaded_document
+
+    @staticmethod
+    def _remove_file(path: str) -> None:
+        try:
+            if os.path.exists(path):
+                os.remove(path)
+        except Exception as e:
+            logger.error(f"Lỗi khi xóa file: {str(e)}")
 
     @staticmethod
     async def get_user_documents(
@@ -78,11 +112,7 @@ class DocumentService:
     @staticmethod
     def _purge_files_and_vectors(doc: Document, vector_store: Optional[VectorStore]) -> None:
         """Xóa file vật lý và vectors Qdrant của một tài liệu (lỗi chỉ ghi log)."""
-        if os.path.exists(doc.file_path):
-            try:
-                os.remove(doc.file_path)
-            except Exception as e:
-                logger.error(f"Lỗi khi xóa file vật lý: {str(e)}")
+        DocumentService._remove_file(doc.file_path)
 
         if vector_store is not None:
             try:

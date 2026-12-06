@@ -31,10 +31,9 @@ export function CollapsibleCard({
 
   return (
     <div
-      className="rounded-2xl overflow-hidden"
+      className="card-night overflow-hidden transition-all duration-200"
       style={{
-        background: "var(--bg-secondary)",
-        border: `1px solid ${open ? "var(--border-strong)" : "var(--border-default)"}`,
+        borderColor: open ? "var(--border-strong)" : "var(--border-default)",
       }}
     >
       <div
