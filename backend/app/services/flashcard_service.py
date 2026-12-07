@@ -1,4 +1,4 @@
-﻿# app/services/flashcard_service.py
+# app/services/flashcard_service.py
 # Flashcard / mnemonic gắn theo đoạn chat. Ôn tập dùng hộp Leitner (5 hộp).
 # Tạo từ một tài liệu (document_id) hoặc từ tất cả tài liệu sẵn sàng của đoạn chat (document_id = None).
 
@@ -90,7 +90,11 @@ async def generate_flashcards(
 async def list_flashcard_sets(db: AsyncSession, user_id: uuid.UUID, conversation_id: str) -> List[FlashcardSet]:
     result = await db.execute(
         select(FlashcardSet)
-        .where(FlashcardSet.user_id == user_id, FlashcardSet.conversation_id == conversation_id)
+        .where(
+            FlashcardSet.user_id == user_id,
+            FlashcardSet.conversation_id == conversation_id,
+            FlashcardSet.deleted_at.is_(None),
+        )
         .options(selectinload(FlashcardSet.cards))
         .order_by(FlashcardSet.created_at.desc())
     )
@@ -107,6 +111,7 @@ async def get_flashcard_set(
                 FlashcardSet.id == set_id,
                 FlashcardSet.user_id == user_id,
                 FlashcardSet.conversation_id == conversation_id,
+                FlashcardSet.deleted_at.is_(None),
             )
             .options(selectinload(FlashcardSet.cards))
         )
@@ -144,7 +149,7 @@ async def delete_flashcard_set(
     db: AsyncSession, set_id: uuid.UUID, user_id: uuid.UUID, conversation_id: str
 ) -> None:
     card_set = await get_flashcard_set(db, set_id, user_id, conversation_id)
-    await db.delete(card_set)  # cascade xuống các thẻ
+    card_set.deleted_at = datetime.now(timezone.utc)  # chuyển vào Thùng rác
     await db.commit()
 
 async def generate_flashcards_from_context(

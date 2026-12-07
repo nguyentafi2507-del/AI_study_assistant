@@ -11,6 +11,9 @@ class LearningPath(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    workspace_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid, ForeignKey("study_workspaces.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     # id đoạn chat (không FK). Lộ trình không có FK tới document nên khi xóa đoạn chat
     # phải xóa tay theo conversation_id (xem document_service / endpoint xóa theo conversation).
     conversation_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
@@ -20,6 +23,7 @@ class LearningPath(Base):
     document_ids: Mapped[list] = mapped_column(JSON, nullable=True)  # Danh sách ID document liên quan
     status: Mapped[str] = mapped_column(String(50), default="active")  # active, completed, archived
     allow_external: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
+    deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     # Relationships

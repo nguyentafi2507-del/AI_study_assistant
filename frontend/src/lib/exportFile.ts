@@ -18,13 +18,23 @@ function extractFilename(disposition: string | undefined, fallback: string): str
   return fallback;
 }
 
+/** Tải blob file từ backend (kèm JWT) để xem trước PDF hoặc tải xuống. */
+export async function fetchExportBlobUrl(
+  endpoint: string,
+  fallbackName = "export.pdf"
+): Promise<{ blobUrl: string; filename: string }> {
+  const res = await api.get(endpoint, { responseType: "blob", timeout: 60000 });
+  const filename = extractFilename(res.headers["content-disposition"], fallbackName);
+  const contentType =
+    typeof res.headers["content-type"] === "string" ? res.headers["content-type"] : "application/pdf";
+  const blob = new Blob([res.data], { type: contentType });
+  return { blobUrl: window.URL.createObjectURL(blob), filename };
+}
+
 /** Tải file xuất từ backend (có kèm JWT qua axios interceptor). */
 export async function downloadExportFile(endpoint: string, fallbackName = "export"): Promise<void> {
   try {
-    const res = await api.get(endpoint, { responseType: "blob", timeout: 60000 });
-    const filename = extractFilename(res.headers["content-disposition"], fallbackName);
-
-    const blobUrl = window.URL.createObjectURL(res.data);
+    const { blobUrl, filename } = await fetchExportBlobUrl(endpoint, fallbackName);
     const link = document.createElement("a");
     link.href = blobUrl;
     link.download = filename;

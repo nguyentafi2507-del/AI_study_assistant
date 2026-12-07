@@ -1,11 +1,12 @@
 "use client";
 
 import { useMemo, useRef, useState, KeyboardEvent } from "react";
-import { Send, Paperclip, AtSign, X, FileText } from "lucide-react";
+import { Send, Paperclip, AtSign, X, FileText, Mic, MicOff, ShieldCheck } from "lucide-react";
+import toast from "react-hot-toast";
 import type { DocumentItem } from "@/hooks/useDocuments";
 
 interface ChatInputProps {
-  onSend: (message: string, mentions: DocumentItem[]) => void;
+  onSend: (message: string, mentions: DocumentItem[], options?: { requireApproval?: boolean }) => void;
   disabled?: boolean;
   documents?: DocumentItem[]; // tài liệu của đoạn chat đang mở
 }
@@ -15,7 +16,42 @@ export function ChatInput({ onSend, disabled, documents = [] }: ChatInputProps) 
   const [mentions, setMentions] = useState<DocumentItem[]>([]);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null); // null = menu đóng
   const [activeIndex, setActiveIndex] = useState(0);
+  const [requireApproval, setRequireApproval] = useState(false);
+  const [listening, setListening] = useState(false);
+  const recognitionRef = useRef<any>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const toggleVoice = () => {
+    if (listening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setListening(false);
+      return;
+    }
+    const SpeechRec =
+      typeof window !== "undefined"
+        ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+        : null;
+    if (!SpeechRec) {
+      toast.error("Trình duyệt không hỗ trợ nhận diện giọng nói (hãy dùng Chrome/Edge).");
+      return;
+    }
+    const rec = new SpeechRec();
+    rec.lang = "vi-VN";
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.onresult = (e: any) => {
+      const transcript = Array.from(e.results)
+        .map((r: any) => r[0]?.transcript || "")
+        .join("");
+      setValue(transcript);
+      requestAnimationFrame(handleInput);
+    };
+    rec.onerror = () => setListening(false);
+    rec.onend = () => setListening(false);
+    recognitionRef.current = rec;
+    setListening(true);
+    rec.start();
+  };
 
   // Chỉ gợi ý tài liệu sẵn sàng, chưa được gắn thẻ, khớp từ đang gõ sau @
   const candidates = useMemo(() => {
@@ -62,7 +98,7 @@ export function ChatInput({ onSend, disabled, documents = [] }: ChatInputProps) 
   const handleSend = () => {
     const trimmed = value.trim();
     if (!trimmed || disabled) return;
-    onSend(trimmed, mentions);
+    onSend(trimmed, mentions, { requireApproval });
     setValue("");
     setMentions([]);
     setMentionQuery(null);
@@ -243,6 +279,37 @@ export function ChatInput({ onSend, disabled, documents = [] }: ChatInputProps) 
               style={{ color: "var(--text-muted)" }}
             >
               <AtSign size={16} />
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleVoice}
+              disabled={disabled}
+              title={listening ? "Dừng ghi âm giọng nói" : "Nhập bằng giọng nói (Voice STT)"}
+              className="flex items-center justify-center w-9 h-9 rounded-xl flex-shrink-0 transition-colors hover:bg-white/5 disabled:opacity-40"
+              style={{
+                color: listening ? "#f87171" : "var(--text-muted)",
+                background: listening ? "rgba(248,113,113,0.16)" : "transparent",
+              }}
+            >
+              {listening ? <MicOff size={16} className="animate-pulse" /> : <Mic size={16} />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setRequireApproval((v) => !v)}
+              title={
+                requireApproval
+                  ? "Đang bật duyệt hành động (Human-in-the-loop)"
+                  : "Bật duyệt hành động quan trọng của Agent (HITL)"
+              }
+              className="flex items-center justify-center w-9 h-9 rounded-xl flex-shrink-0 transition-colors hover:bg-white/5"
+              style={{
+                color: requireApproval ? "#4ade80" : "var(--text-muted)",
+                background: requireApproval ? "rgba(74,222,128,0.14)" : "transparent",
+              }}
+            >
+              <ShieldCheck size={16} />
             </button>
 
             <textarea

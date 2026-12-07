@@ -1,12 +1,17 @@
 import uuid
 import logging
-from typing import Any, AsyncIterator, Dict, List
+from typing import Any, AsyncIterator, Dict, List, Optional
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.base_provider import BaseLLMProvider
 from app.ai.embeddings import EmbeddingService
+from app.ai.retrieval import bm25_rank, rerank_candidates, rrf_fuse
 from app.ai.vector_store import VectorStore
 from app.config import settings
 from app.ai.factory import build_provider
+from app.models.document import DocumentChunk
 
 logger = logging.getLogger(__name__)
 
@@ -30,19 +35,25 @@ class AIService:
         sorted_results = sorted(search_results, key=lambda x: x["chunk_index"])
         return [item["content"] for item in sorted_results]
 
-    async def retrieve_with_sources(self, docs: List[Any], query: str, total_k: int = 10) -> List[Dict[str, Any]]:
-        """Như retrieve_across_documents nhưng trả về cả thông tin nguồn của từng đoạn:
-        document_id, title, page (có thể None), chunk_index, content, score.
-        Câu hỏi chỉ được embed một lần cho tất cả tài liệu."""
+    async def retrieve_with_sources(
+        self,
+        docs: List[Any],
+        query: str,
+        total_k: int = 10,
+        db: Optional[AsyncSession] = None,
+    ) -> List[Dict[str, Any]]:
+        """Hybrid Search (Qdrant Vector + BM25 RRF) kết hợp Reranking.
+        Trả về danh sách chunk kèm nguồn: document_id, title, page, chunk_index, content, score."""
         if not docs:
             return []
-        per_doc_k = max(2, -(-total_k // len(docs)))
+        per_doc_k = max(4, -(-total_k * 2 // len(docs)))
         query_vector = await self.embedding_service.embed_text(query)
 
-        items: List[Dict[str, Any]] = []
+        vector_items: List[Dict[str, Any]] = []
+        title_by_id = {str(d.id): d.title for d in docs}
         for doc in docs:
             for r in self.vector_store.similarity_search(doc.id, query_vector, per_doc_k):
-                items.append(
+                vector_items.append(
                     {
                         "document_id": str(doc.id),
                         "title": doc.title,
@@ -52,7 +63,32 @@ class AIService:
                         "score": r["score"],
                     }
                 )
-        return items
+        vector_items.sort(key=lambda x: x["score"], reverse=True)
+
+        # Nếu có DB session: chạy thêm BM25 trên DocumentChunk để kết hợp Hybrid Search (RRF)
+        bm25_items: List[Dict[str, Any]] = []
+        if db is not None:
+            doc_ids = [d.id for d in docs]
+            rows = (
+                await db.execute(
+                    select(DocumentChunk).where(DocumentChunk.document_id.in_(doc_ids)).limit(600)
+                )
+            ).scalars().all()
+            raw_chunks = [
+                {
+                    "document_id": str(ch.document_id),
+                    "title": title_by_id.get(str(ch.document_id), "Tài liệu"),
+                    "page": ch.page_number,
+                    "chunk_index": ch.chunk_index,
+                    "content": ch.content,
+                    "score": 0.0,
+                }
+                for ch in rows
+            ]
+            bm25_items = bm25_rank(query, raw_chunks)[: total_k * 2]
+
+        fused = rrf_fuse(vector_items, bm25_items) if bm25_items else vector_items
+        return rerank_candidates(query, fused, top_k=total_k)
 
     async def retrieve_across_documents(
         self, docs: List[Any], query: str, total_k: int = 10, label: bool = False

@@ -26,6 +26,9 @@ class StudySession(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    workspace_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid, ForeignKey("study_workspaces.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     document_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("documents.id", ondelete="SET NULL"), nullable=True)
     conversation_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
     activity_type: Mapped[str] = mapped_column(String(50), nullable=False)

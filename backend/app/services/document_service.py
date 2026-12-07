@@ -1,11 +1,17 @@
+import hashlib
 import os
 import uuid
 import logging
+from datetime import datetime, timezone
 from typing import List, Optional
 from fastapi import UploadFile
-from sqlalchemy import select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.models.document import Document, DocumentStatus
+from app.models.adaptive import KnowledgeGraphSnapshot
+from app.models.document import Document, DocumentApprovalStatus, DocumentStatus
+from app.models.learning_path import LearningPath
+from app.models.study_content import FlashcardSet, Quiz, Summary
+from app.models.workspace import Conversation, WorkspaceDocument
 from app.core.exceptions import NotFoundException, ForbiddenException, BadRequestException
 from app.core.document_extractor import ALLOWED_EXTENSIONS
 from app.ai.vector_store import VectorStore
@@ -26,8 +32,18 @@ class DocumentService:
 
     @staticmethod
     async def save_uploaded_document(
-        db: AsyncSession, file: UploadFile, user_id: uuid.UUID, conversation_id: str
+        db: AsyncSession,
+        file: UploadFile,
+        user_id: uuid.UUID,
+        conversation_id: Optional[str] = None,
+        workspace_id: Optional[uuid.UUID] = None,
     ) -> Document:
+        from app.services import workspace_service
+
+        resolved_ws_id = await workspace_service.validate_conversation_workspace(
+            db, user_id, workspace_id, conversation_id
+        )
+
         filename = file.filename or ""
         file_ext = os.path.splitext(filename)[1].lower()
         if file_ext not in ALLOWED_EXTENSIONS:
@@ -40,8 +56,9 @@ class DocumentService:
         unique_filename = f"{uuid.uuid4()}{file_ext}"
         dest_path = os.path.join(settings.UPLOAD_DIR, unique_filename)
 
-        # Ghi theo từng khối để chặn file quá lớn ngay từ đầu (không chỉ dựa vào kiểm tra ở trình duyệt)
+        # Ghi theo từng khối để chặn file quá lớn và tính SHA-256 phát hiện tải trùng
         written = 0
+        hasher = hashlib.sha256()
         try:
             with open(dest_path, "wb") as buffer:
                 while True:
@@ -51,6 +68,7 @@ class DocumentService:
                     written += len(chunk)
                     if written > MAX_UPLOAD_BYTES:
                         raise _TooLarge()
+                    hasher.update(chunk)
                     buffer.write(chunk)
         except _TooLarge:
             DocumentService._remove_file(dest_path)
@@ -59,22 +77,139 @@ class DocumentService:
             DocumentService._remove_file(dest_path)
             raise BadRequestException(f"Không thể lưu file lên máy chủ: {str(e)}")
 
+        checksum = hasher.hexdigest()
+
+        # Phát hiện upload trùng nội dung trong cùng Workspace (tránh rác & xử lý lặp)
+        if resolved_ws_id is not None:
+            dup = (
+                await db.execute(
+                    select(Document.id)
+                    .join(WorkspaceDocument, WorkspaceDocument.document_id == Document.id)
+                    .where(
+                        WorkspaceDocument.workspace_id == resolved_ws_id,
+                        Document.user_id == user_id,
+                        Document.checksum == checksum,
+                        Document.deleted_at.is_(None),
+                        Document.status != DocumentStatus.REJECTED.value,
+                    )
+                    .limit(1)
+                )
+            ).scalar_one_or_none()
+            if dup is not None:
+                DocumentService._remove_file(dest_path)
+                raise BadRequestException("Tài liệu có nội dung giống hệt đã tồn tại trong không gian học tập này.")
+
+        # Tài liệu thuộc Workspace đi qua quy trình: Extract → Classification → User Approval → Chunk/Embed/Qdrant
+        needs_classification = resolved_ws_id is not None
         new_doc = Document(
             user_id=user_id,
             conversation_id=conversation_id,
             title=filename,
             filename=unique_filename,
             file_path=dest_path,
+            checksum=checksum,
+            approval_status=(
+                DocumentApprovalStatus.PENDING.value
+                if needs_classification
+                else DocumentApprovalStatus.APPROVED.value
+            ),
             status=DocumentStatus.PENDING.value,
         )
         db.add(new_doc)
+        await db.flush()
+
+        if resolved_ws_id is not None:
+            db.add(
+                WorkspaceDocument(
+                    workspace_id=resolved_ws_id,
+                    document_id=new_doc.id,
+                    added_by=user_id,
+                )
+            )
+
         await db.commit()
         await db.refresh(new_doc)
 
-        from app.tasks.document_tasks import process_pdf_task
-        process_pdf_task.delay(str(new_doc.id))
+        from app.tasks.document_tasks import classify_document_task, index_document_task
+
+        if needs_classification:
+            classify_document_task.delay(str(new_doc.id), str(resolved_ws_id))
+        else:
+            index_document_task.delay(str(new_doc.id))
 
         return new_doc
+
+    @staticmethod
+    async def approve_document(
+        db: AsyncSession, doc_id: uuid.UUID, user_id: uuid.UUID, dispatch_task: bool = True
+    ) -> Document:
+        """Người dùng duyệt tài liệu sau phân loại → kích hoạt Chunking + Embedding + Qdrant."""
+        doc = await DocumentService.get_document_by_id(db, doc_id, user_id)
+        if doc.deleted_at is not None:
+            raise NotFoundException("Tài liệu")
+        if doc.status == DocumentStatus.READY.value and doc.approval_status == DocumentApprovalStatus.APPROVED.value:
+            return doc
+
+        doc.approval_status = DocumentApprovalStatus.APPROVED.value
+        doc.status = DocumentStatus.PROCESSING.value
+        doc.error_message = None
+        await db.commit()
+        await db.refresh(doc)
+
+        if dispatch_task:
+            from app.tasks.document_tasks import index_document_task
+
+            index_document_task.delay(str(doc.id))
+        return doc
+
+    @staticmethod
+    async def reject_document(db: AsyncSession, doc_id: uuid.UUID, user_id: uuid.UUID) -> Document:
+        """Người dùng từ chối tài liệu → đánh dấu REJECTED (KHÔNG tự xóa file, KHÔNG cho Agent truy xuất)."""
+        doc = await DocumentService.get_document_by_id(db, doc_id, user_id)
+        if doc.deleted_at is not None:
+            raise NotFoundException("Tài liệu")
+
+        doc.approval_status = DocumentApprovalStatus.REJECTED.value
+        doc.status = DocumentStatus.REJECTED.value
+        await db.commit()
+        await db.refresh(doc)
+
+        # Dọn vector Qdrant nếu trước đó từng có
+        try:
+            VectorStore().delete_document(doc.id)
+        except Exception:
+            logger.warning("Không dọn được vectors khi reject tài liệu %s", doc.id)
+        return doc
+
+    @staticmethod
+    async def retry_classification(
+        db: AsyncSession, doc_id: uuid.UUID, user_id: uuid.UUID, dispatch_task: bool = True
+    ) -> Document:
+        """Thử phân loại lại tài liệu bị lỗi hoặc cần đánh giá lại."""
+        doc = await DocumentService.get_document_by_id(db, doc_id, user_id)
+        if doc.deleted_at is not None:
+            raise NotFoundException("Tài liệu")
+
+        link_ws_id = (
+            await db.execute(
+                select(WorkspaceDocument.workspace_id)
+                .where(WorkspaceDocument.document_id == doc.id)
+                .order_by(WorkspaceDocument.added_at.desc())
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+
+        doc.approval_status = DocumentApprovalStatus.PENDING.value
+        doc.status = DocumentStatus.PENDING.value
+        doc.error_message = None
+        await db.commit()
+        await db.refresh(doc)
+
+        if dispatch_task:
+            from app.tasks.document_tasks import classify_document_task
+
+            classify_document_task.delay(str(doc.id), str(link_ws_id) if link_ws_id else None)
+        return doc
 
     # Tên cũ, giữ để không vỡ chỗ nào còn gọi
     save_uploaded_pdf = save_uploaded_document
@@ -89,11 +224,35 @@ class DocumentService:
 
     @staticmethod
     async def get_user_documents(
-        db: AsyncSession, user_id: uuid.UUID, conversation_id: Optional[str] = None
+        db: AsyncSession,
+        user_id: uuid.UUID,
+        conversation_id: Optional[str] = None,
+        workspace_id: Optional[uuid.UUID] = None,
     ) -> List[Document]:
-        stmt = select(Document).where(Document.user_id == user_id)
+        if workspace_id is not None:
+            from app.services import workspace_service
+
+            return await workspace_service.list_workspace_documents(db, workspace_id, user_id)
+
+        stmt = select(Document).where(Document.user_id == user_id, Document.deleted_at.is_(None))
         if conversation_id:
-            stmt = stmt.where(Document.conversation_id == conversation_id)
+            # Nếu conversation thuộc 1 workspace, trả về cả tài liệu gắn vào workspace đó
+            conv = (
+                await db.execute(
+                    select(Conversation).where(
+                        Conversation.id == conversation_id, Conversation.user_id == user_id
+                    )
+                )
+            ).scalar_one_or_none()
+            if conv is not None:
+                ws_doc_ids = select(WorkspaceDocument.document_id).where(
+                    WorkspaceDocument.workspace_id == conv.workspace_id
+                )
+                stmt = stmt.where(
+                    (Document.conversation_id == conversation_id) | (Document.id.in_(ws_doc_ids))
+                )
+            else:
+                stmt = stmt.where(Document.conversation_id == conversation_id)
         stmt = stmt.order_by(Document.created_at.desc())
         result = await db.execute(stmt)
         return list(result.scalars().all())
@@ -123,20 +282,107 @@ class DocumentService:
     @staticmethod
     async def delete_document(db: AsyncSession, doc_id: uuid.UUID, user_id: uuid.UUID) -> None:
         doc = await DocumentService.get_document_by_id(db, doc_id, user_id)
+        now = datetime.now(timezone.utc)
+        doc.deleted_at = now  # chuyển vào Thùng rác (có thể khôi phục)
 
-        try:
-            vector_store = VectorStore()
-        except Exception:
-            vector_store = None
+        # Dọn mọi học liệu gắn trực tiếp với tài liệu này
+        await db.execute(
+            update(Quiz)
+            .where(Quiz.user_id == user_id, Quiz.document_id == doc.id, Quiz.deleted_at.is_(None))
+            .values(deleted_at=now)
+        )
+        await db.execute(
+            update(FlashcardSet)
+            .where(
+                FlashcardSet.user_id == user_id,
+                FlashcardSet.document_id == doc.id,
+                FlashcardSet.deleted_at.is_(None),
+            )
+            .values(deleted_at=now)
+        )
+        await db.execute(
+            delete(Summary).where(Summary.user_id == user_id, Summary.document_id == doc.id)
+        )
 
-        DocumentService._purge_files_and_vectors(doc, vector_store)
-        await db.delete(doc)
+        # Thu thập các conversation bị ảnh hưởng (trực tiếp hoặc thông qua Workspace chứa tài liệu)
+        affected_convs = set()
+        if doc.conversation_id:
+            affected_convs.add(doc.conversation_id)
+        ws_ids = list(
+            (
+                await db.execute(
+                    select(WorkspaceDocument.workspace_id).where(WorkspaceDocument.document_id == doc.id)
+                )
+            ).scalars().all()
+        )
+        if ws_ids:
+            ws_convs = (
+                await db.execute(
+                    select(Conversation.id).where(
+                        Conversation.user_id == user_id, Conversation.workspace_id.in_(ws_ids)
+                    )
+                )
+            ).scalars().all()
+            affected_convs.update(ws_convs)
+
+        await db.flush()
+
+        # Nếu đoạn chat không còn tài liệu nào khác → xóa sạch Đồ thị kiến thức & học liệu sinh từ tài liệu
+        for conv_id in affected_convs:
+            remaining = await DocumentService.get_user_documents(db, user_id, conversation_id=conv_id)
+            if not remaining:
+                await db.execute(
+                    delete(KnowledgeGraphSnapshot).where(
+                        KnowledgeGraphSnapshot.user_id == user_id,
+                        KnowledgeGraphSnapshot.conversation_id == conv_id,
+                    )
+                )
+                await db.execute(
+                    update(Quiz)
+                    .where(
+                        Quiz.user_id == user_id,
+                        Quiz.conversation_id == conv_id,
+                        Quiz.deleted_at.is_(None),
+                    )
+                    .values(deleted_at=now)
+                )
+                await db.execute(
+                    update(FlashcardSet)
+                    .where(
+                        FlashcardSet.user_id == user_id,
+                        FlashcardSet.conversation_id == conv_id,
+                        FlashcardSet.deleted_at.is_(None),
+                    )
+                    .values(deleted_at=now)
+                )
+                await db.execute(
+                    update(LearningPath)
+                    .where(
+                        LearningPath.user_id == user_id,
+                        LearningPath.conversation_id == conv_id,
+                        LearningPath.deleted_at.is_(None),
+                    )
+                    .values(deleted_at=now)
+                )
+                await db.execute(
+                    delete(Summary).where(
+                        Summary.user_id == user_id, Summary.conversation_id == conv_id
+                    )
+                )
+
+        await db.commit()
 
     @staticmethod
     async def delete_conversation_documents(
         db: AsyncSession, conversation_id: str, user_id: uuid.UUID
     ) -> int:
-        """Xóa toàn bộ tài liệu của một phiên. Trả về số tài liệu đã xóa."""
+        """Xóa toàn bộ tài liệu và đồ thị kiến thức của một phiên. Trả về số tài liệu đã xóa."""
+        await db.execute(
+            delete(KnowledgeGraphSnapshot).where(
+                KnowledgeGraphSnapshot.user_id == user_id,
+                KnowledgeGraphSnapshot.conversation_id == conversation_id,
+            )
+        )
         docs = await DocumentService.get_user_documents(db, user_id, conversation_id)
         if not docs:
             return 0

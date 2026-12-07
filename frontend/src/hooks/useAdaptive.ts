@@ -1,0 +1,245 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import toast from "react-hot-toast";
+import api from "@/lib/api";
+
+export interface AdaptiveRecommendations {
+  avg_quiz_score: number | null;
+  quiz_attempts: number;
+  mastery_level: string;
+  recommended_difficulty: "easy" | "medium" | "hard";
+  weak_concepts: { id: string; front: string; box: number }[];
+  next_steps: { path_title: string; step_index: number; topic: string }[];
+  actions: { type: string; title: string; reason: string; difficulty?: string; url: string }[];
+}
+
+export interface KGNode {
+  id: string;
+  label: string;
+  group: string;
+  summary: string;
+}
+
+export interface KGEdge {
+  source: string;
+  target: string;
+  relation: string;
+}
+
+export interface KnowledgeGraphData {
+  id: string;
+  title: string;
+  nodes: KGNode[];
+  edges: KGEdge[];
+  created_at: string;
+}
+
+export interface StudyPlanTask {
+  id: string;
+  scheduled_date: string;
+  time_slot: string;
+  topic: string;
+  activity_type: string;
+  duration_minutes: number;
+  is_completed: boolean;
+}
+
+export interface MockExamData {
+  quiz_id: string;
+  title: string;
+  difficulty: string;
+  duration_minutes: number;
+  questions: {
+    id: string;
+    question_text: string;
+    options: string[];
+    correct_answer: string;
+    explanation: string | null;
+  }[];
+}
+
+export interface InteractiveExercise {
+  id: string;
+  type: "fill_blank" | "short_answer";
+  prompt: string;
+  hints: string[];
+  model_answer: string;
+}
+
+export interface SmartNoteItem {
+  id: string;
+  title: string;
+  content: string;
+  tags: string[];
+  updated_at: string;
+}
+
+export function useAdaptiveRecommendations(chatId: string) {
+  return useQuery({
+    queryKey: ["adaptive", "recommendations", chatId],
+    queryFn: async () =>
+      (await api.get<AdaptiveRecommendations>("/adaptive/recommendations", { params: { conversation_id: chatId } }))
+        .data,
+  });
+}
+
+export function useKnowledgeGraph(chatId: string) {
+  return useQuery({
+    queryKey: ["adaptive", "kg", chatId],
+    queryFn: async () =>
+      (await api.get<KnowledgeGraphData | null>("/adaptive/knowledge-graph", { params: { conversation_id: chatId } }))
+        .data,
+  });
+}
+
+export function useGenerateKnowledgeGraph(chatId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (topic?: string) =>
+      (
+        await api.post<KnowledgeGraphData>(
+          "/adaptive/knowledge-graph/generate",
+          { conversation_id: chatId, topic: topic || undefined },
+          { timeout: 120000 }
+        )
+      ).data,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["adaptive", "kg", chatId] });
+      toast.success("Đã xây dựng Đồ thị Kiến thức");
+    },
+    onError: (e: any) => toast.error(e?.response?.data?.detail || "Tạo đồ thị thất bại"),
+  });
+}
+
+export function useStudyPlanner(chatId: string) {
+  return useQuery({
+    queryKey: ["adaptive", "planner", chatId],
+    queryFn: async () =>
+      (await api.get<StudyPlanTask[]>("/adaptive/planner", { params: { conversation_id: chatId } })).data,
+  });
+}
+
+export function useGeneratePlan(chatId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: { goal: string; days: number; minutes_per_day: number }) =>
+      (await api.post("/adaptive/planner/generate", { conversation_id: chatId, ...p }, { timeout: 120000 })).data,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["adaptive", "planner", chatId] });
+      toast.success("AI đã lập xong lịch học từng ngày");
+    },
+    onError: (e: any) => toast.error(e?.response?.data?.detail || "Lập lịch thất bại"),
+  });
+}
+
+export function useTogglePlanItem(chatId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => (await api.post(`/adaptive/planner/${id}/toggle`)).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["adaptive", "planner", chatId] }),
+  });
+}
+
+export function useDeletePlanItem(chatId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => (await api.delete(`/adaptive/planner/${id}`)).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["adaptive", "planner", chatId] }),
+  });
+}
+
+export function useGenerateMockExam(chatId: string) {
+  return useMutation({
+    mutationFn: async (p: { num_questions: number; difficulty: "easy" | "medium" | "hard"; duration_minutes: number }) =>
+      (
+        await api.post<MockExamData>(
+          "/adaptive/mock-exam/generate",
+          { conversation_id: chatId, ...p },
+          { timeout: 180000 }
+        )
+      ).data,
+    onError: (e: any) => toast.error(e?.response?.data?.detail || "Tạo đề thi thử thất bại"),
+  });
+}
+
+export function useGenerateExercises(chatId: string) {
+  return useMutation({
+    mutationFn: async (p: { topic?: string; count: number }) =>
+      (
+        await api.post<{ exercises: InteractiveExercise[] }>(
+          "/adaptive/exercises/generate",
+          { conversation_id: chatId, ...p },
+          { timeout: 120000 }
+        )
+      ).data,
+    onError: (e: any) => toast.error(e?.response?.data?.detail || "Tạo bài tập tương tác thất bại"),
+  });
+}
+
+export function useGradeExercise() {
+  return useMutation({
+    mutationFn: async (p: { prompt: string; model_answer: string; user_answer: string }) =>
+      (await api.post<{ score: number; is_correct: boolean; feedback: string }>("/adaptive/exercises/grade", p, { timeout: 90000 })).data,
+    onError: () => toast.error("Chấm bài thất bại"),
+  });
+}
+
+export function useSmartNotes(chatId: string) {
+  return useQuery({
+    queryKey: ["adaptive", "notes", chatId],
+    queryFn: async () =>
+      (await api.get<SmartNoteItem[]>("/adaptive/notes", { params: { conversation_id: chatId } })).data,
+  });
+}
+
+export function useCreateNote(chatId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: { title: string; content: string }) =>
+      (await api.post<SmartNoteItem>("/adaptive/notes", { conversation_id: chatId, ...p })).data,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["adaptive", "notes", chatId] });
+      toast.success("Đã tạo ghi chú mới");
+    },
+  });
+}
+
+export function useUpdateNote(chatId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: { id: string; title: string; content: string }) =>
+      (await api.put(`/adaptive/notes/${p.id}`, { title: p.title, content: p.content })).data,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["adaptive", "notes", chatId] });
+      toast.success("Đã lưu ghi chú");
+    },
+  });
+}
+
+export function useDeleteNote(chatId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => (await api.delete(`/adaptive/notes/${id}`)).data,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["adaptive", "notes", chatId] });
+      toast.success("Đã xóa ghi chú");
+    },
+  });
+}
+
+export function useNoteAIAssist(chatId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: { id: string; action: "expand" | "summarize" | "polish" | "flashcards" }) =>
+      (await api.post(`/adaptive/notes/${p.id}/ai-assist`, { action: p.action }, { timeout: 120000 })).data,
+    onSuccess: (res: any) => {
+      qc.invalidateQueries({ queryKey: ["adaptive", "notes", chatId] });
+      if (res.action === "flashcards") {
+        qc.invalidateQueries({ queryKey: ["flashcard-sets", chatId] });
+        toast.success(`Đã tạo ${res.cards_count} thẻ Flashcard từ ghi chú!`);
+      } else {
+        toast.success("AI đã cập nhật ghi chú!");
+      }
+    },
+    onError: (e: any) => toast.error(e?.response?.data?.detail || "AI xử lý ghi chú thất bại"),
+  });
+}

@@ -17,8 +17,11 @@ from langchain_core.tools import BaseTool, tool
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.document import Document, DocumentStatus
+from app.ai.agent.context import AgentContext
+from app.models.document import Document, DocumentApprovalStatus, DocumentStatus
+from app.models.workspace import UserMemory
 from app.services import (
+    export_service,
     flashcard_service,
     learning_path_service,
     progress_service,
@@ -32,26 +35,28 @@ logger = logging.getLogger("app.ai.agent.tools")
 # Nhãn tiếng Việt thân thiện để hiển thị trực tiếp trên UI khi Agent gọi tool
 TOOL_LABELS: Dict[str, str] = {
     "list_documents": "Kiểm tra danh sách tài liệu",
-    "search_documents": "Tìm kiếm trong tài liệu",
+    "search_documents": "Hybrid Search + Rerank tài liệu",
     "create_quiz": "Tạo bài trắc nghiệm (Quiz)",
     "create_flashcards": "Tạo bộ thẻ ghi nhớ (Flashcards)",
     "summarize_documents": "Tóm tắt tài liệu",
     "create_learning_path": "Xây dựng lộ trình học tập",
     "get_learning_progress": "Kiểm tra tiến độ học tập",
     "export_study_file": "Chuẩn bị file tải xuống",
+    "create_custom_document_file": "Tạo file theo yêu cầu",
+    "save_user_memory": "Cập nhật bộ nhớ học tập",
+    "agent_planner": "Planner Agent: Lập kế hoạch thực hiện",
+    "magicore_reviewer": "Reviewer Agent (MAGiCore): Phản biện lời giải",
+    "self_refine": "Refiner Agent (Self-Refine): Tinh chỉnh từng bước",
+    "agent_evaluator": "Evaluator Agent: Đánh giá chất lượng",
 }
 
-
-@dataclass
-class AgentContext:
-    """Ngữ cảnh thực thi của một lượt chạy Agent (gắn với request hiện tại)."""
-
-    db: AsyncSession
-    user_id: uuid.UUID
-    conversation_id: str
-    mentioned_document_ids: List[uuid.UUID] = field(default_factory=list)
-    collected_sources: List[Dict[str, Any]] = field(default_factory=list)
-    created_artifacts: List[Dict[str, Any]] = field(default_factory=list)
+# Các hành động quan trọng cần người dùng duyệt khi bật Human-in-the-loop
+SENSITIVE_TOOLS = {
+    "create_quiz",
+    "create_flashcards",
+    "create_learning_path",
+    "create_custom_document_file",
+}
 
 
 def _parse_optional_uuid(raw: Optional[str]) -> Optional[uuid.UUID]:
@@ -73,23 +78,40 @@ def _friendly_error(exc: Exception) -> str:
 def build_study_tools(ctx: AgentContext) -> List[BaseTool]:
     """Khởi tạo bộ tools gắn liền với phiên học hiện tại."""
 
+    async def _load_authorized_docs(only_ready: bool = False, specific_id: Optional[uuid.UUID] = None) -> List[Document]:
+        """Chỉ truy vấn các tài liệu nằm trong `ctx.authorized_document_ids` đã được PostgreSQL xác thực."""
+        allowed_ids = ctx.authorized_document_ids
+        if not allowed_ids:
+            return []
+        if specific_id is not None:
+            if specific_id not in set(allowed_ids):
+                return []
+            target_ids = [specific_id]
+        else:
+            target_ids = allowed_ids
+
+        stmt = select(Document).where(
+            Document.user_id == ctx.user_id,
+            Document.id.in_(target_ids),
+            Document.deleted_at.is_(None),
+            Document.approval_status == DocumentApprovalStatus.APPROVED.value,
+        )
+        if only_ready:
+            stmt = stmt.where(Document.status == DocumentStatus.READY.value)
+        stmt = stmt.order_by(Document.created_at.desc())
+        return list((await ctx.db.execute(stmt)).scalars().all())
+
     @tool
     async def list_documents() -> str:
-        """Liệt kê tất cả tài liệu đã tải lên trong cuộc trò chuyện hiện tại (tên, ID, số trang, trạng thái).
+        """Liệt kê tất cả tài liệu được phép truy cập trong phạm vi hiện tại (tên, ID, số trang, trạng thái).
         Dùng khi người học hỏi có tài liệu nào, hoặc cần biết document_id trước khi thao tác trên 1 tài liệu cụ thể."""
-        stmt = (
-            select(Document)
-            .where(
-                Document.user_id == ctx.user_id,
-                Document.conversation_id == ctx.conversation_id,
-            )
-            .order_by(Document.created_at.desc())
-        )
-        docs = list((await ctx.db.execute(stmt)).scalars().all())
+        docs = await _load_authorized_docs(only_ready=False)
         if not docs:
-            return "Cuộc trò chuyện này hiện chưa có tài liệu nào được tải lên."
+            if ctx.document_scope == "selected":
+                return "Chưa có tài liệu nào được chọn trong chế độ 'Tài liệu đã chọn'."
+            return "Không gian học tập / cuộc trò chuyện này hiện chưa có tài liệu nào được tải lên."
 
-        lines = [f"Hiện có {len(docs)} tài liệu trong cuộc trò chuyện:"]
+        lines = [f"Hiện có {len(docs)} tài liệu trong phạm vi truy cập ({ctx.document_scope}):"]
         for d in docs:
             pages = f"{d.page_count} trang" if d.page_count else "chưa rõ số trang"
             lines.append(f"- [{d.status}] {d.title} (id: {d.id}, {pages})")
@@ -97,32 +119,27 @@ def build_study_tools(ctx: AgentContext) -> List[BaseTool]:
 
     @tool
     async def search_documents(query: str, document_id: Optional[str] = None) -> str:
-        """Tìm kiếm thông tin liên quan trong các tài liệu (PDF/DOCX/TXT) đã tải lên của cuộc trò chuyện bằng RAG vector search.
+        """Tìm kiếm thông tin liên quan trong các tài liệu (PDF/DOCX/TXT) được phép truy cập bằng Hybrid Search + Reranking.
         Luôn gọi công cụ này khi người học hỏi về kiến thức, nội dung, định nghĩa, ví dụ hoặc bài tập trong tài liệu.
         Tham số:
         - query: câu truy vấn tìm kiếm rõ ràng theo nội dung cần tra cứu.
-        - document_id: (tùy chọn) UUID của một tài liệu cụ thể nếu chỉ muốn tìm trong tài liệu đó."""
-        stmt = select(Document).where(
-            Document.user_id == ctx.user_id,
-            Document.conversation_id == ctx.conversation_id,
-            Document.status == DocumentStatus.READY.value,
-        )
+        - document_id: (tùy chọn) UUID của một tài liệu cụ thể nằm trong phạm vi được phép."""
         target_id = _parse_optional_uuid(document_id)
-        if target_id:
-            stmt = stmt.where(Document.id == target_id)
-        elif ctx.mentioned_document_ids:
-            stmt = stmt.where(Document.id.in_(ctx.mentioned_document_ids))
-
-        docs = list((await ctx.db.execute(stmt)).scalars().all())
+        docs = await _load_authorized_docs(only_ready=True, specific_id=target_id)
         if not docs:
+            if ctx.allow_external:
+                return (
+                    "Không tìm thấy tài liệu sẵn sàng nào trong phạm vi hiện tại. "
+                    "Bạn có thể trả lời bằng kiến thức bên ngoài và ghi rõ đây là kiến thức bổ sung bên ngoài."
+                )
             return (
-                "Không tìm thấy tài liệu sẵn sàng nào trong cuộc trò chuyện. "
-                "Hãy báo người học upload tài liệu hoặc trả lời dựa trên kiến thức chung nếu phù hợp (và ghi rõ)."
+                "Không tìm thấy tài liệu sẵn sàng nào trong phạm vi được phép. "
+                "Chế độ kiến thức bên ngoài đang TẮT — hãy báo rõ cho người học biết chưa có tài liệu phù hợp để trả lời."
             )
 
         try:
             ai = AIService()
-            items = await ai.retrieve_with_sources(docs, query, total_k=8)
+            items = await ai.retrieve_with_sources(docs, query, total_k=8, db=ctx.db)
         except Exception as exc:
             return _friendly_error(exc)
 
@@ -166,6 +183,9 @@ def build_study_tools(ctx: AgentContext) -> List[BaseTool]:
                 safe_num,
                 safe_diff,
             )
+            if ctx.workspace_id and quiz.workspace_id is None:
+                quiz.workspace_id = ctx.workspace_id
+                await ctx.db.commit()
         except Exception as exc:
             return _friendly_error(exc)
 
@@ -208,6 +228,9 @@ def build_study_tools(ctx: AgentContext) -> List[BaseTool]:
                 doc_uuid,
                 safe_num,
             )
+            if ctx.workspace_id and card_set.workspace_id is None:
+                card_set.workspace_id = ctx.workspace_id
+                await ctx.db.commit()
         except Exception as exc:
             return _friendly_error(exc)
 
@@ -251,6 +274,9 @@ def build_study_tools(ctx: AgentContext) -> List[BaseTool]:
                 doc_uuid,
                 safe_style,
             )
+            if ctx.workspace_id and summary.workspace_id is None:
+                summary.workspace_id = ctx.workspace_id
+                await ctx.db.commit()
         except Exception as exc:
             return _friendly_error(exc)
 
@@ -270,7 +296,7 @@ def build_study_tools(ctx: AgentContext) -> List[BaseTool]:
         Tham số:
         - goal: mục tiêu học tập cụ thể của người học (vd: 'Ôn thi cuối kỳ Mạng máy tính trong 2 tuần').
         - allow_external: True nếu cho phép AI bổ sung kiến thức ngoài tài liệu (mặc định False)."""
-        doc_ids = ctx.mentioned_document_ids if ctx.mentioned_document_ids else None
+        doc_ids = ctx.authorized_document_ids if ctx.authorized_document_ids else None
         try:
             path = await learning_path_service.generate_learning_path(
                 ctx.db,
@@ -279,8 +305,11 @@ def build_study_tools(ctx: AgentContext) -> List[BaseTool]:
                 goal,
                 deadline=None,
                 document_ids=doc_ids,
-                allow_external=allow_external,
+                allow_external=allow_external or ctx.allow_external,
             )
+            if ctx.workspace_id and path.workspace_id is None:
+                path.workspace_id = ctx.workspace_id
+                await ctx.db.commit()
         except Exception as exc:
             return _friendly_error(exc)
 
@@ -429,6 +458,87 @@ def build_study_tools(ctx: AgentContext) -> List[BaseTool]:
         ctx.created_artifacts.append(artifact)
         return f"Đã sẵn sàng file {fmt_label} cho '{title}'. Người học có thể bấm nút tải xuống ngay bên dưới."
 
+    @tool
+    async def create_custom_document_file(
+        title: str,
+        content_markdown: str,
+        file_format: str = "pdf",
+        table_headers: Optional[List[str]] = None,
+        table_rows: Optional[List[List[str]]] = None,
+    ) -> str:
+        """Tạo một file PDF, Word (.docx), Excel (.xlsx) hoặc CSV (.csv) chứa ĐÚNG nội dung mà người học yêu cầu
+        (ví dụ: lời giải chi tiết bài tập, bài mẫu, đề cương ôn tập, ghi chú, bảng so sánh, công thức...).
+        LUÔN dùng công cụ này khi người học muốn xuất nội dung tùy chỉnh (KHÔNG được tự ý gọi create_quiz hay create_flashcards để thay thế!).
+        Tham số:
+        - title: tiêu đề ngắn gọn, rõ ràng của tài liệu (vd: 'Lời giải bài tập Chương 2').
+        - content_markdown: toàn bộ nội dung chi tiết bằng Markdown tiếng Việt (dùng #, ##, danh sách -, **in đậm** rõ ràng).
+        - file_format: 'pdf' | 'docx' | 'xlsx' | 'csv' (mặc định 'pdf').
+        - table_headers: (tùy chọn, nên dùng cho Excel/CSV hoặc bảng so sánh) danh sách tên cột.
+        - table_rows: (tùy chọn) danh sách các dòng dữ liệu tương ứng với table_headers."""
+        fmt = (file_format or "pdf").lower().strip()
+        if fmt == "word":
+            fmt = "docx"
+        elif fmt == "excel":
+            fmt = "xlsx"
+        if fmt not in ("pdf", "docx", "xlsx", "csv"):
+            return "Định dạng không hợp lệ. Chỉ hỗ trợ: pdf, docx, xlsx, csv."
+
+        try:
+            data, _, filename = export_service.export_custom_content(
+                title=title,
+                content_markdown=content_markdown,
+                fmt=fmt,
+                table_headers=table_headers,
+                table_rows=table_rows,
+            )
+            file_id = export_service.save_generated_file(ctx.user_id, data, filename, fmt)
+        except Exception as exc:
+            return _friendly_error(exc)
+
+        fmt_label = {"pdf": "PDF", "docx": "Word (.docx)", "xlsx": "Excel (.xlsx)", "csv": "CSV (.csv)"}[fmt]
+        artifact = {
+            "type": "file",
+            "id": file_id,
+            "title": filename,
+            "subtitle": f"File {fmt_label} · Nhấn để {'xem hoặc ' if fmt == 'pdf' else ''}tải xuống",
+            "url": f"/export/generated/{file_id}",
+        }
+        ctx.created_artifacts.append(artifact)
+        return (
+            f"Đã tạo thành công file {fmt_label} '{filename}'. "
+            f"Thẻ xem trước và nút tải xuống đã hiển thị ngay dưới câu trả lời."
+        )
+
+    @tool
+    async def save_user_memory(
+        learning_goal: Optional[str] = None,
+        level: Optional[str] = None,
+        learning_style: Optional[str] = None,
+        preferred_language: Optional[str] = None,
+        notes: Optional[str] = None,
+    ) -> str:
+        """Ghi nhớ thông tin cá nhân hóa lâu dài của người học (mục tiêu, trình độ, sở thích, phong cách học, ngôn ngữ ưu tiên).
+        Gọi công cụ này khi người học chia sẻ mục tiêu học tập, trình độ hiện tại (beginner/intermediate/advanced),
+        ngôn ngữ muốn học (vi/en/ja/ko/zh) hoặc sở thích cách giảng giải để các phiên sau AI tự động nhớ."""
+        mem = (
+            await ctx.db.execute(select(UserMemory).where(UserMemory.user_id == ctx.user_id))
+        ).scalar_one_or_none()
+        if mem is None:
+            mem = UserMemory(user_id=ctx.user_id)
+            ctx.db.add(mem)
+        if learning_goal:
+            mem.learning_goal = learning_goal[:1000]
+        if level in ("beginner", "intermediate", "advanced"):
+            mem.level = level
+        if learning_style:
+            mem.learning_style = learning_style[:100]
+        if preferred_language in ("vi", "en", "ja", "ko", "zh"):
+            mem.preferred_language = preferred_language
+        if notes:
+            mem.notes = ((mem.notes + "\n") if mem.notes else "") + notes[:500]
+        await ctx.db.commit()
+        return "Đã cập nhật vào bộ nhớ dài hạn của Moon AI Agent."
+
     return [
         list_documents,
         search_documents,
@@ -438,4 +548,6 @@ def build_study_tools(ctx: AgentContext) -> List[BaseTool]:
         create_learning_path,
         get_learning_progress,
         export_study_file,
+        create_custom_document_file,
+        save_user_memory,
     ]

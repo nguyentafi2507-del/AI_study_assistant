@@ -11,7 +11,7 @@ import json
 import uuid
 import asyncio
 import logging
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Literal, Optional, Tuple
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.ai.agent import AgentContext, run_study_agent, stream_study_agent
+from app.ai.agent import AgentContext, build_agent_context, run_study_agent, stream_study_agent
 from app.core.database import get_db
 from app.dependencies import get_current_active_user
 from app.models.user import User
@@ -66,12 +66,23 @@ class HistoryMessage(BaseModel):
 class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1)
     conversation_id: str = Field(..., min_length=1, max_length=64)
-    # Tài liệu được gắn thẻ bằng @. Rỗng = dùng mọi tài liệu của phiên
+    # Kiến trúc Workspace-centric: không gian học tập & phạm vi truy xuất tài liệu
+    workspace_id: Optional[uuid.UUID] = None
+    session_id: Optional[str] = Field(None, max_length=64)
+    document_scope: Literal["selected", "workspace", "all_allowed"] = "workspace"
+    allow_external: bool = False
+    # Tài liệu được gắn thẻ bằng @ hoặc chọn cụ thể. Rỗng = dùng theo document_scope
     mentioned_document_ids: List[uuid.UUID] = []
     # Lịch sử các lượt chat gần đây để LangGraph Agent giữ ngữ cảnh hội thoại
     history: List[HistoryMessage] = []
     # True = dùng LangGraph AI Agent (gọi tools tự động); False = RAG truyền thống 1 bước
     use_agent: bool = True
+    # Human-in-the-loop: True = dừng hỏi người dùng duyệt trước khi chạy tool tạo/ghi dữ liệu
+    require_approval: bool = False
+    # Đa ngôn ngữ: vi | en | ja | ko | zh (None = lấy theo UserMemory)
+    language: Optional[str] = None
+    # AI Tutor Mode: default | socratic | eli5 | exam_coach | strict_critic
+    tutor_mode: str = "default"
 
 
 class SourceOut(BaseModel):
@@ -142,18 +153,27 @@ def _build_sources(items: List[Dict[str, Any]]) -> List[SourceOut]:
 async def _prepare_chat(
     data: ChatRequest, db: AsyncSession, user: User
 ) -> Tuple[AIService, List[str], str, List[SourceOut]]:
-    """Chọn tài liệu, truy xuất đoạn liên quan. Mọi lỗi HTTP phát sinh ở đây (trước khi stream)."""
-    # Chỉ lấy tài liệu sẵn sàng, đúng phiên, đúng người dùng
-    stmt = select(Document).where(
-        Document.user_id == user.id,
-        Document.conversation_id == data.conversation_id,
-        Document.status == DocumentStatus.READY.value,
+    """Chọn tài liệu hợp lệ (đã APPROVED & READY theo AgentContext), truy xuất đoạn liên quan."""
+    ctx = await build_agent_context(
+        db=db,
+        user_id=user.id,
+        conversation_id=data.conversation_id,
+        workspace_id=data.workspace_id,
+        session_id=data.session_id,
+        selected_document_ids=data.mentioned_document_ids,
+        document_scope=data.document_scope,
+        allow_external=data.allow_external,
     )
     mentioned = bool(data.mentioned_document_ids)
-    if mentioned:
-        stmt = stmt.where(Document.id.in_(data.mentioned_document_ids))
-
-    docs = list((await db.execute(stmt)).scalars().all())
+    docs: List[Document] = []
+    if ctx.authorized_document_ids:
+        stmt = select(Document).where(
+            Document.user_id == user.id,
+            Document.id.in_(ctx.authorized_document_ids),
+            Document.status == DocumentStatus.READY.value,
+            Document.deleted_at.is_(None),
+        )
+        docs = list((await db.execute(stmt)).scalars().all())
     if not docs:
         raise HTTPException(
             status_code=400,
@@ -186,20 +206,29 @@ async def _prepare_chat(
     return ai, _context_chunks(items), focus, _build_sources(items)
 
 
-async def _build_agent_focus_note(db: AsyncSession, user: User, data: ChatRequest) -> str:
-    """Nếu người dùng @mention tài liệu, cung cấp tên + ID tài liệu để Agent ưu tiên."""
+async def _build_agent_focus_note(
+    db: AsyncSession, user: User, data: ChatRequest, authorized_ids: Optional[List[uuid.UUID]] = None
+) -> str:
+    """Nếu người dùng @mention tài liệu, cung cấp tên + ID tài liệu hợp lệ để Agent ưu tiên."""
     if not data.mentioned_document_ids:
+        return ""
+    allowed_ids = (
+        [doc_id for doc_id in data.mentioned_document_ids if doc_id in set(authorized_ids)]
+        if authorized_ids is not None
+        else data.mentioned_document_ids
+    )
+    if not allowed_ids:
         return ""
     stmt = select(Document).where(
         Document.user_id == user.id,
-        Document.conversation_id == data.conversation_id,
-        Document.id.in_(data.mentioned_document_ids),
+        Document.id.in_(allowed_ids),
+        Document.deleted_at.is_(None),
     )
     docs = list((await db.execute(stmt)).scalars().all())
     if not docs:
         return ""
     listed = ", ".join(f"{d.title} (id: {d.id})" for d in docs)
-    return f"[Người học đang @mention tập trung vào tài liệu: {listed}]"
+    return f"[Người học đang chọn tập trung vào tài liệu: {listed}]"
 
 
 @router.post("/chat", response_model=ChatResponse, summary="Chat với AI Study Agent (LangGraph) hoặc RAG")
@@ -209,16 +238,28 @@ async def chat(
     current_user: User = Depends(get_current_active_user),
 ):
     if data.use_agent:
-        ctx = AgentContext(
+        ctx = await build_agent_context(
             db=db,
             user_id=current_user.id,
             conversation_id=data.conversation_id,
-            mentioned_document_ids=data.mentioned_document_ids,
+            workspace_id=data.workspace_id,
+            session_id=data.session_id,
+            selected_document_ids=data.mentioned_document_ids,
+            document_scope=data.document_scope,
+            allow_external=data.allow_external,
         )
-        focus_note = await _build_agent_focus_note(db, current_user, data)
+        focus_note = await _build_agent_focus_note(db, current_user, data, ctx.authorized_document_ids)
         history = [m.model_dump() for m in data.history]
         try:
-            out = await run_study_agent(ctx, data.message, history=history, focus_note=focus_note)
+            out = await run_study_agent(
+                ctx,
+                data.message,
+                history=history,
+                focus_note=focus_note,
+                require_approval=data.require_approval,
+                language=data.language,
+                tutor_mode=data.tutor_mode,
+            )
             return ChatResponse(
                 response=out["response"],
                 sources=_build_sources(out["raw_sources"]),
@@ -243,17 +284,33 @@ def _sse(payload: Dict[str, Any]) -> str:
 
 
 async def _agent_event_stream(data: ChatRequest, db: AsyncSession, current_user: User):
-    ctx = AgentContext(
-        db=db,
-        user_id=current_user.id,
-        conversation_id=data.conversation_id,
-        mentioned_document_ids=data.mentioned_document_ids,
-    )
-    focus_note = await _build_agent_focus_note(db, current_user, data)
+    try:
+        ctx = await build_agent_context(
+            db=db,
+            user_id=current_user.id,
+            conversation_id=data.conversation_id,
+            workspace_id=data.workspace_id,
+            session_id=data.session_id,
+            selected_document_ids=data.mentioned_document_ids,
+            document_scope=data.document_scope,
+            allow_external=data.allow_external,
+        )
+    except HTTPException as exc:
+        yield _sse({"type": "error", "detail": str(exc.detail)})
+        return
+    focus_note = await _build_agent_focus_note(db, current_user, data, ctx.authorized_document_ids)
     history = [m.model_dump() for m in data.history]
 
     try:
-        async for evt in stream_study_agent(ctx, data.message, history=history, focus_note=focus_note):
+        async for evt in stream_study_agent(
+            ctx,
+            data.message,
+            history=history,
+            focus_note=focus_note,
+            require_approval=data.require_approval,
+            language=data.language,
+            tutor_mode=data.tutor_mode,
+        ):
             kind = evt.get("type")
             if kind == "sources_raw":
                 sources = _build_sources(evt["items"])

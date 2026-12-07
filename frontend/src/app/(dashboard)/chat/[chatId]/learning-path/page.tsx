@@ -126,7 +126,6 @@ export default function LearningPathPage({ params }: { params: Promise<{ chatId:
 
   const rewriteLesson = () => {
     if (!openStep) return;
-    if (!window.confirm("Viết lại bài giảng của chặng này? Bản hiện tại sẽ bị thay thế.")) return;
     requested.current.add(openStep.id);
     lesson.mutate({ stepId: openStep.id, regenerate: true });
   };
@@ -161,7 +160,6 @@ export default function LearningPathPage({ params }: { params: Promise<{ chatId:
   };
 
   const handleDelete = (p: LearningPath) => {
-    if (!window.confirm(`Xóa lộ trình "${p.title}" cùng toàn bộ bài giảng của nó?`)) return;
     del.mutate(p.id, {
       onSuccess: () => {
         if (p.id === activePathId) setActivePathId(null);

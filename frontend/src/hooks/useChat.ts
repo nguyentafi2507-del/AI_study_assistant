@@ -87,6 +87,11 @@ async function streamAnswer(p: {
   message: string;
   mentionedIds: string[];
   history: { role: string; content: string }[];
+  requireApproval?: boolean;
+  tutorMode?: string;
+  documentScope?: "selected" | "workspace" | "all_allowed";
+  allowExternal?: boolean;
+  workspaceId?: string;
   onArtifacts?: (artifacts: AgentArtifact[]) => void;
 }) {
   const chat = useChatStore.getState();
@@ -113,9 +118,15 @@ async function streamAnswer(p: {
       {
         message: p.message,
         conversation_id: p.conversationId,
+        session_id: p.sessionId,
+        workspace_id: p.workspaceId || undefined,
+        document_scope: p.documentScope || "workspace",
+        allow_external: !!p.allowExternal,
         mentioned_document_ids: p.mentionedIds,
         history: p.history,
         use_agent: true,
+        require_approval: !!p.requireApproval,
+        tutor_mode: p.tutorMode || "default",
       },
       controller.signal
     );
@@ -142,6 +153,12 @@ async function streamAnswer(p: {
           useStreamStore.getState().startTool(evt.tool ?? "", evt.label ?? evt.tool ?? "Đang xử lý...");
         } else if (evt.type === "tool_end") {
           useStreamStore.getState().finishTool(evt.tool ?? "");
+        } else if (evt.type === "plan") {
+          useStreamStore.getState().setPlan(evt.steps ?? []);
+        } else if (evt.type === "approval_required") {
+          useStreamStore.getState().setPendingActions(evt.actions ?? []);
+        } else if (evt.type === "evaluation") {
+          if (evt.evaluation) useStreamStore.getState().setEvaluation(evt.evaluation);
         } else if (evt.type === "sources") {
           useStreamStore.getState().setSources((evt.sources ?? []) as ChatSource[]);
         } else if (evt.type === "artifacts") {
@@ -182,13 +199,17 @@ async function streamAnswer(p: {
     clearInterval(tick);
     // Lưu phần đã hiện (cả khi người dùng dừng giữa chừng hoặc lỗi giữa chừng)
     const final = useStreamStore.getState().active;
-    if (final && (final.content.trim() || final.artifacts.length > 0)) {
+    if (final && (final.content.trim() || final.artifacts.length > 0 || final.pendingActions.length > 0)) {
       chat.addMessage(p.conversationId, p.sessionId, {
         role: "assistant",
         content: final.content,
         sources: final.sources,
         toolSteps: final.toolSteps.map((t) => ({ ...t, status: "done" })),
         artifacts: final.artifacts,
+        planSteps: final.planSteps,
+        pendingActions: final.pendingActions,
+        pendingPrompt: final.pendingActions.length > 0 ? p.message : undefined,
+        evaluation: final.evaluation ?? undefined,
       });
     }
     useStreamStore.getState().end();
@@ -219,8 +240,18 @@ export function useChat() {
     (s) => s.id === activeConversation.activeSessionId
   );
 
-  // Gửi tin nhắn vào phiên đang mở, kèm các tài liệu được gắn thẻ (nếu có)
-  const sendMessage = (content: string, mentions: { id: string; title: string }[] = []) => {
+  // Gửi tin nhắn vào phiên đang mở, kèm các tài liệu được gắn thẻ (nếu có) và tùy chọn Human-in-the-loop / Document Scope
+  const sendMessage = (
+    content: string,
+    mentions: { id: string; title: string }[] = [],
+    options?: {
+      requireApproval?: boolean;
+      tutorMode?: string;
+      documentScope?: "selected" | "workspace" | "all_allowed";
+      allowExternal?: boolean;
+      workspaceId?: string;
+    }
+  ) => {
     const text = content.trim();
     if (!text) return;
     if (useChatStore.getState().isTyping) return; // đang trả lời, chờ xong hoặc bấm Dừng
@@ -247,6 +278,11 @@ export function useChat() {
       message: text,
       mentionedIds: mentions.map((m) => m.id),
       history,
+      requireApproval: options?.requireApproval,
+      tutorMode: options?.tutorMode,
+      documentScope: options?.documentScope,
+      allowExternal: options?.allowExternal,
+      workspaceId: options?.workspaceId,
       onArtifacts: (arts) => {
         for (const a of arts) {
           if (a.type === "quiz") queryClient.invalidateQueries({ queryKey: quizzesKey(convId) });
@@ -268,7 +304,7 @@ export function useChat() {
       return false;
     }
     removeConversation(id);
-    queryClient.invalidateQueries({ queryKey: DOCS_KEY });
+    await queryClient.invalidateQueries({ refetchType: "all" });
     return true;
   };
 

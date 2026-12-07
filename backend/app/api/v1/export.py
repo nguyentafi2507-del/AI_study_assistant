@@ -31,16 +31,30 @@ router = APIRouter()
 ConversationQuery = Query(..., min_length=1, max_length=64, description="ID đoạn chat")
 
 
-def _file_response(data: bytes, media_type: str, filename: str) -> Response:
+def _file_response(data: bytes, media_type: str, filename: str, inline: bool = False) -> Response:
     encoded = quote(filename, safe="")
+    disposition = "inline" if inline else "attachment"
     return Response(
         content=data,
         media_type=media_type,
         headers={
-            "Content-Disposition": f"attachment; filename=\"export.{filename.rsplit('.', 1)[-1]}\"; filename*=UTF-8''{encoded}",
+            "Content-Disposition": f"{disposition}; filename=\"export.{filename.rsplit('.', 1)[-1]}\"; filename*=UTF-8''{encoded}",
             "Access-Control-Expose-Headers": "Content-Disposition",
         },
     )
+
+
+@router.get("/generated/{file_id}", summary="Xem hoặc tải file tùy chỉnh do AI Agent tạo ra")
+async def get_generated_file(
+    file_id: str,
+    inline: bool = Query(False, description="True = xem trực tiếp trên trình duyệt (PDF), False = tải xuống"),
+    current_user: User = Depends(get_current_active_user),
+):
+    try:
+        data, media_type, filename = export_service.load_generated_file(current_user.id, file_id)
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    return _file_response(data, media_type, filename, inline=inline)
 
 
 @router.get("/quiz/{quiz_id}", summary="Xuất Quiz sang PDF, Word, Excel hoặc CSV")

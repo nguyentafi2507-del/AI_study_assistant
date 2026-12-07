@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import { MoonLogo } from "@/components/brand/MoonLogo";
 import { Sidebar } from "@/components/layout/Sidebar";
+import { GlobalSearchButton, NotificationBell } from "@/components/layout/GlobalUtilities";
+import { UserAvatarButton } from "@/components/layout/UserAvatarButton";
 import { useAuth } from "@/hooks/useAuth";
 import { useChat } from "@/hooks/useChat";
 import { useDocuments } from "@/hooks/useDocuments";
@@ -131,12 +133,6 @@ export default function ChatListPage() {
   };
 
   const handleDelete = async (id: string) => {
-    const n = countDocs(id);
-    const msg =
-      n > 0
-        ? `Xóa cuộc trò chuyện này cùng ${n} tài liệu, quiz, flashcard và roadmap của nó?`
-        : "Xóa cuộc trò chuyện này?";
-    if (!window.confirm(msg)) return;
     await deleteConversation(id);
   };
 
@@ -165,21 +161,10 @@ export default function ChatListPage() {
               style={{ color: "var(--text-primary)" }}
             />
           </div>
-          <div className="ml-auto flex items-center gap-3">
-            <div className="text-right hidden sm:block">
-              <p className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-                {user?.full_name ?? "Người dùng"}
-              </p>
-              <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                {user?.email ?? ""}
-              </p>
-            </div>
-            <div
-              className="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold"
-              style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
-            >
-              {user?.full_name?.[0]?.toUpperCase() ?? "U"}
-            </div>
+          <div className="ml-auto flex items-center gap-2.5">
+            <GlobalSearchButton />
+            <NotificationBell />
+            <UserAvatarButton size={40} triggerVariant="header" />
           </div>
         </header>
 

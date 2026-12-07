@@ -21,20 +21,24 @@ router = APIRouter()
 )
 async def upload_document(
     file: UploadFile = File(..., description="PDF, DOCX, TXT, MD, EPUB hoặc ảnh PNG/JPG (tối đa 50MB)"),
-    conversation_id: str = Form(..., min_length=1, max_length=64),
+    conversation_id: Optional[str] = Form(None, max_length=64),
+    workspace_id: Optional[uuid.UUID] = Form(None),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    return await DocumentService.save_uploaded_document(db, file, current_user.id, conversation_id)
+    return await DocumentService.save_uploaded_document(
+        db, file, current_user.id, conversation_id=conversation_id, workspace_id=workspace_id
+    )
 
 
 @router.get("/", response_model=List[DocumentListItem], summary="Lấy danh sách tài liệu")
 async def list_documents(
     conversation_id: Optional[str] = Query(None, description="Chỉ lấy tài liệu của đoạn chat này"),
+    workspace_id: Optional[uuid.UUID] = Query(None, description="Chỉ lấy tài liệu của không gian học tập này"),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    return await DocumentService.get_user_documents(db, current_user.id, conversation_id)
+    return await DocumentService.get_user_documents(db, current_user.id, conversation_id, workspace_id)
 
 
 @router.delete("/conversation/{conversation_id}", summary="Xóa toàn bộ dữ liệu của một đoạn chat")
@@ -68,6 +72,45 @@ async def get_document_status(
     current_user: User = Depends(get_current_active_user),
 ):
     return await DocumentService.get_document_by_id(db, id, current_user.id)
+
+
+@router.post(
+    "/{id}/approve",
+    response_model=DocumentListItem,
+    summary="Duyệt tài liệu sau phân loại để bắt đầu chunking, embedding và nạp Qdrant",
+)
+async def approve_document(
+    id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    return await DocumentService.approve_document(db, id, current_user.id)
+
+
+@router.post(
+    "/{id}/reject",
+    response_model=DocumentListItem,
+    summary="Từ chối tài liệu (giữ nguyên file an toàn, không nạp vào RAG/Agent)",
+)
+async def reject_document(
+    id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    return await DocumentService.reject_document(db, id, current_user.id)
+
+
+@router.post(
+    "/{id}/retry-classification",
+    response_model=DocumentListItem,
+    summary="Chạy lại AI phân loại cho tài liệu bị lỗi hoặc cần kiểm tra lại",
+)
+async def retry_document_classification(
+    id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    return await DocumentService.retry_classification(db, id, current_user.id)
 
 
 @router.delete("/{id}", status_code=status.HTTP_200_OK, summary="Xóa tài liệu")

@@ -18,9 +18,13 @@ class Quiz(Base):
         Uuid, ForeignKey("documents.id", ondelete="CASCADE"), nullable=True
     )
     user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    workspace_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid, ForeignKey("study_workspaces.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     conversation_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     difficulty: Mapped[str] = mapped_column(String(50), default="medium")  # easy, medium, hard
+    deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     # Relationships
@@ -51,8 +55,12 @@ class FlashcardSet(Base):
         Uuid, ForeignKey("documents.id", ondelete="CASCADE"), nullable=True
     )
     user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    workspace_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid, ForeignKey("study_workspaces.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     conversation_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
     title: Mapped[str] = mapped_column(String(255), nullable=False)
+    deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     # Relationships
@@ -83,6 +91,9 @@ class Summary(Base):
         Uuid, ForeignKey("documents.id", ondelete="CASCADE"), nullable=True
     )
     user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    workspace_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid, ForeignKey("study_workspaces.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     conversation_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
     style: Mapped[str] = mapped_column(String(50), default="brief")  # brief, detailed, bullet_points
     content: Mapped[str] = mapped_column(Text, nullable=False)

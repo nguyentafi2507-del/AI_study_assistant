@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useChat } from "@/hooks/useChat";
 import { useConversationDocuments } from "@/hooks/useDocuments";
 import { useStudyTimer } from "@/hooks/useProgress";
@@ -8,7 +9,7 @@ import { MessageList } from "@/components/chat/MessageList";
 import { ChatInput } from "@/components/chat/ChatInput";
 import { RightPanel } from "@/components/layout/RightPanel";
 import { MoonLogo } from "@/components/brand/MoonLogo";
-import { FileText, Sparkles, Square } from "lucide-react";
+import { FileText, Globe, Sparkles, Square } from "lucide-react";
 
 interface ChatWindowProps {
   conversationId?: string;
@@ -21,8 +22,25 @@ const QUICK_PROMPTS = [
   "Xem tiến độ học của tôi và gợi ý ôn tập",
 ];
 
+const TUTOR_MODES = [
+  { id: "default", label: "Gia sư chuẩn" },
+  { id: "socratic", label: "Socratic gợi mở" },
+  { id: "eli5", label: "Đơn giản (ELI5)" },
+  { id: "exam_coach", label: "Luyện thi" },
+  { id: "strict_critic", label: "Phản biện" },
+];
+
+const DOC_SCOPES = [
+  { id: "workspace", label: "Toàn bộ Workspace" },
+  { id: "selected", label: "Tài liệu đã chọn (@)" },
+  { id: "all_allowed", label: "Toàn bộ thư viện" },
+] as const;
+
 export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps) {
   void _conversationId;
+  const [tutorMode, setTutorMode] = useState("default");
+  const [documentScope, setDocumentScope] = useState<"selected" | "workspace" | "all_allowed">("workspace");
+  const [allowExternal, setAllowExternal] = useState(false);
   const {
     activeConversation,
     activeConversationId,
@@ -49,8 +67,26 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
   // Đo thời gian chat với AI (chỉ tính khi tab đang hiển thị)
   useStudyTimer("chat", activeConversation?.id, !!activeConversation);
 
-  const handleSend = (content: string, mentions: { id: string; title: string }[]) => {
-    sendMessage(content, mentions);
+  const handleSend = (
+    content: string,
+    mentions: { id: string; title: string }[],
+    options?: { requireApproval?: boolean }
+  ) => {
+    sendMessage(content, mentions, {
+      ...options,
+      tutorMode,
+      documentScope,
+      allowExternal,
+    });
+  };
+
+  const handleApprovePrompt = (promptText: string) => {
+    sendMessage(promptText, [], {
+      requireApproval: false,
+      tutorMode,
+      documentScope,
+      allowExternal,
+    });
   };
 
   // Layout [chatId]/layout.tsx đã chặn cuộc trò chuyện không tồn tại
@@ -90,16 +126,76 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
             </span>
           </div>
 
-          <div
-            className="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg flex-shrink-0"
-            style={{
-              background: docCount > 0 ? "rgba(109, 94, 252, 0.14)" : "rgba(245, 158, 11, 0.12)",
-              color: docCount > 0 ? "#c4b5fd" : "#fbbf24",
-              border: `1px solid ${docCount > 0 ? "rgba(160, 140, 255, 0.28)" : "rgba(245, 158, 11, 0.3)"}`,
-            }}
-          >
-            <FileText size={12} />
-            {docCount > 0 ? `${docCount} tài liệu` : "Upload tài liệu bên phải"}
+          <div className="flex items-center gap-2 flex-wrap justify-end flex-shrink-0">
+            <select
+              value={documentScope}
+              onChange={(e) => setDocumentScope(e.target.value as "selected" | "workspace" | "all_allowed")}
+              title="Phạm vi tài liệu Agent được phép truy xuất"
+              className="px-2.5 py-1 rounded-lg text-xs font-medium focus:outline-none"
+              style={{
+                background: "rgba(13, 13, 38, 0.85)",
+                border: "1px solid var(--border-default)",
+                color: "var(--text-primary)",
+              }}
+            >
+              {DOC_SCOPES.map((s) => (
+                <option key={s.id} value={s.id} style={{ background: "#0d0d26", color: "#eeeaff" }}>
+                  Phạm vi: {s.label}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => setAllowExternal((v) => !v)}
+              title="Cho phép Agent kết hợp kiến thức bên ngoài tài liệu (tách biệt rõ nguồn)"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer"
+              style={
+                allowExternal
+                  ? {
+                      background: "rgba(16, 185, 129, 0.16)",
+                      border: "1px solid rgba(52, 211, 153, 0.45)",
+                      color: "#6ee7b7",
+                    }
+                  : {
+                      background: "rgba(13, 13, 38, 0.72)",
+                      border: "1px solid var(--border-subtle)",
+                      color: "var(--text-secondary)",
+                    }
+              }
+            >
+              <Globe size={12} />
+              <span className="hidden md:inline">
+                {allowExternal ? "Nguồn ngoài: Bật" : "Nguồn ngoài: Tắt"}
+              </span>
+            </button>
+            <select
+              value={tutorMode}
+              onChange={(e) => setTutorMode(e.target.value)}
+              title="Chế độ Gia sư AI (AI Tutor Mode)"
+              className="px-2.5 py-1 rounded-lg text-xs font-medium focus:outline-none"
+              style={{
+                background: "rgba(109, 94, 252, 0.16)",
+                border: "1px solid rgba(160, 140, 255, 0.35)",
+                color: "#c4b5fd",
+              }}
+            >
+              {TUTOR_MODES.map((m) => (
+                <option key={m.id} value={m.id} style={{ background: "#0d0d26", color: "#eeeaff" }}>
+                  Mode: {m.label}
+                </option>
+              ))}
+            </select>
+            <div
+              className="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg flex-shrink-0"
+              style={{
+                background: docCount > 0 ? "rgba(109, 94, 252, 0.14)" : "rgba(245, 158, 11, 0.12)",
+                color: docCount > 0 ? "#c4b5fd" : "#fbbf24",
+                border: `1px solid ${docCount > 0 ? "rgba(160, 140, 255, 0.28)" : "rgba(245, 158, 11, 0.3)"}`,
+              }}
+            >
+              <FileText size={12} />
+              {docCount > 0 ? `${docCount} tài liệu` : "Upload tài liệu bên phải"}
+            </div>
           </div>
         </div>
 
@@ -135,7 +231,13 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
             </div>
           </div>
         ) : (
-          <MessageList messages={activeSession.messages} isTyping={isTyping} streaming={streaming} />
+          <MessageList
+            messages={activeSession.messages}
+            isTyping={isTyping}
+            streaming={streaming}
+            conversationId={activeConversation.id}
+            onApprovePrompt={handleApprovePrompt}
+          />
         )}
 
         {/* Nút dừng: hiện khi AI đang trả lời */}

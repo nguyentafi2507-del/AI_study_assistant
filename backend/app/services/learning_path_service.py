@@ -1,4 +1,4 @@
-﻿# app/services/learning_path_service.py
+# app/services/learning_path_service.py
 # Lộ trình học AI, gắn theo đoạn chat (conversation_id).
 # Nguồn kiến thức:
 #   - Có gắn tài liệu, allow_external=False  -> chỉ dùng tài liệu
@@ -438,7 +438,11 @@ async def make_step_flashcards(
 async def list_learning_paths(db: AsyncSession, user_id: uuid.UUID, conversation_id: str) -> List[LearningPath]:
     result = await db.execute(
         select(LearningPath)
-        .where(LearningPath.user_id == user_id, LearningPath.conversation_id == conversation_id)
+        .where(
+            LearningPath.user_id == user_id,
+            LearningPath.conversation_id == conversation_id,
+            LearningPath.deleted_at.is_(None),
+        )
         .options(selectinload(LearningPath.steps))
         .order_by(LearningPath.created_at.desc())
     )
@@ -455,6 +459,7 @@ async def get_learning_path(
                 LearningPath.id == path_id,
                 LearningPath.user_id == user_id,
                 LearningPath.conversation_id == conversation_id,
+                LearningPath.deleted_at.is_(None),
             )
             .options(selectinload(LearningPath.steps))
         )
@@ -478,7 +483,7 @@ async def delete_learning_path(
     db: AsyncSession, path_id: uuid.UUID, user_id: uuid.UUID, conversation_id: str
 ) -> None:
     path = await get_learning_path(db, path_id, user_id, conversation_id)
-    await db.delete(path)  # cascade xuống các chặng
+    path.deleted_at = datetime.now(timezone.utc)  # chuyển vào Thùng rác
     await db.commit()
 
 
@@ -508,3 +513,8 @@ async def delete_paths_for_conversation(db: AsyncSession, user_id: uuid.UUID, co
     for p in paths:
         await db.delete(p)  # ORM delete để cascade xuống steps
     await db.flush()
+
+
+# Alias tiện dụng cho export & agent tools
+list_paths = list_learning_paths
+get_path = get_learning_path

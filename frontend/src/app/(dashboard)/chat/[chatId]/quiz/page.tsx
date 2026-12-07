@@ -42,7 +42,7 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
   const submitAttempt = useSubmitQuizAttempt();
 
   const handleDelete = (q: Quiz) => {
-    if (window.confirm(`Xóa quiz "${q.title}" và toàn bộ câu hỏi của nó?`)) del.mutate(q.id);
+    del.mutate(q.id);
   };
 
   const [showForm, setShowForm] = useState(false);

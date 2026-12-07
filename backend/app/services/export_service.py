@@ -14,11 +14,14 @@ import csv
 import hashlib
 import html
 import io
+import json
 import os
 import re
 import tempfile
-from typing import Iterable, List, Sequence, Tuple
+import uuid
+from typing import Iterable, List, Optional, Sequence, Tuple
 
+from app.config import settings
 from app.models.learning_path import LearningPath
 from app.models.study_content import FlashcardSet, Quiz, Summary
 
@@ -564,3 +567,120 @@ def export_summary(summary: Summary, fmt: str) -> Tuple[bytes, str, str]:
         raise ValueError(f"Định dạng không hỗ trợ cho Bản tóm tắt: {fmt}")
 
     return data, CONTENT_TYPES[fmt], safe_filename(title, fmt)
+
+
+# ═════════════════════════ 5. CUSTOM CONTENT EXPORT (AI AGENT) ═════════════════════════
+def export_custom_content(
+    title: str,
+    content_markdown: str,
+    fmt: str = "pdf",
+    table_headers: Optional[List[str]] = None,
+    table_rows: Optional[List[List[str]]] = None,
+) -> Tuple[bytes, str, str]:
+    """Xuất nội dung tùy chỉnh theo đúng yêu cầu người học (lời giải, bài tập, đề cương, bảng so sánh...)
+    sang PDF, Word (.docx), Excel (.xlsx) hoặc CSV (.csv)."""
+    fmt = fmt.lower().strip()
+    clean_title = (title or "Tài liệu Moon").strip()[:120]
+
+    if fmt == "pdf":
+        parts = [f"<h1>{html.escape(clean_title)}</h1>"]
+        if content_markdown and content_markdown.strip():
+            parts.append(_md_to_html(content_markdown))
+        if table_headers and table_rows:
+            parts.append("<table><tr>" + "".join(f"<th>{html.escape(str(h))}</th>" for h in table_headers) + "</tr>")
+            for row in table_rows:
+                parts.append("<tr>" + "".join(f"<td>{html.escape(str(c))}</td>" for c in row) + "</tr>")
+            parts.append("</table>")
+        data = _html_to_pdf("\n".join(parts))
+
+    elif fmt == "docx":
+        import docx
+
+        doc = docx.Document()
+        doc.add_heading(clean_title, level=0)
+        if content_markdown and content_markdown.strip():
+            _add_md_paragraphs(doc, content_markdown)
+        if table_headers and table_rows:
+            table = doc.add_table(rows=1, cols=len(table_headers))
+            table.style = "Table Grid"
+            for i, h in enumerate(table_headers):
+                table.rows[0].cells[i].text = str(h)
+            for row in table_rows:
+                cells = table.add_row().cells
+                for i in range(len(table_headers)):
+                    cells[i].text = str(row[i]) if i < len(row) else ""
+        data = _docx_to_bytes(doc)
+
+    elif fmt in ("xlsx", "csv"):
+        if table_headers and table_rows:
+            headers = [str(h) for h in table_headers]
+            rows = [[str(c) for c in r] for r in table_rows]
+        else:
+            headers = ["Mục", "Nội dung"]
+            lines = [ln.strip() for ln in (content_markdown or "").splitlines() if ln.strip()]
+            rows = [[i + 1, ln.lstrip("#-*• ").replace("**", "")] for i, ln in enumerate(lines)]
+            if not rows:
+                rows = [[1, clean_title]]
+        if fmt == "xlsx":
+            widths = [max(16, min(48, len(h) + 18)) for h in headers]
+            data = _build_excel(clean_title, headers, rows, col_widths=widths)
+        else:
+            data = _build_csv(headers, rows)
+    else:
+        raise ValueError(f"Định dạng không hỗ trợ cho nội dung tùy chỉnh: {fmt}")
+
+    return data, CONTENT_TYPES[fmt], safe_filename(clean_title, fmt)
+
+
+# ───────────────────────── Lưu / đọc file sinh bởi AI Agent ─────────────────────────
+def _generated_dir(user_id: uuid.UUID) -> str:
+    base = os.path.join(settings.UPLOAD_DIR, "generated", str(user_id))
+    os.makedirs(base, exist_ok=True)
+    return base
+
+
+def save_generated_file(user_id: uuid.UUID, data: bytes, filename: str, fmt: str) -> str:
+    """Lưu file do Agent tạo ra vào thư mục riêng theo user_id, trả về file_id (UUID)."""
+    file_id = str(uuid.uuid4())
+    folder = _generated_dir(user_id)
+    bin_path = os.path.join(folder, f"{file_id}.{fmt}")
+    meta_path = os.path.join(folder, f"{file_id}.json")
+
+    with open(bin_path, "wb") as f:
+        f.write(data)
+    with open(meta_path, "w", encoding="utf-8") as f:
+        json.dump(
+            {
+                "filename": filename,
+                "format": fmt,
+                "media_type": CONTENT_TYPES.get(fmt, "application/octet-stream"),
+            },
+            f,
+            ensure_ascii=False,
+        )
+    return file_id
+
+
+def load_generated_file(user_id: uuid.UUID, file_id: str) -> Tuple[bytes, str, str]:
+    """Đọc lại file do Agent tạo ra (chỉ đúng chủ sở hữu user_id mới đọc được)."""
+    try:
+        safe_id = str(uuid.UUID(file_id))
+    except ValueError as exc:
+        raise FileNotFoundError("ID file không hợp lệ.") from exc
+
+    folder = _generated_dir(user_id)
+    meta_path = os.path.join(folder, f"{safe_id}.json")
+    if not os.path.isfile(meta_path):
+        raise FileNotFoundError("Không tìm thấy file đã tạo.")
+
+    with open(meta_path, "r", encoding="utf-8") as f:
+        meta = json.load(f)
+
+    fmt = meta["format"]
+    bin_path = os.path.join(folder, f"{safe_id}.{fmt}")
+    if not os.path.isfile(bin_path):
+        raise FileNotFoundError("File dữ liệu không còn tồn tại.")
+
+    with open(bin_path, "rb") as f:
+        data = f.read()
+    return data, meta["media_type"], meta["filename"]

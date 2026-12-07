@@ -1,9 +1,10 @@
-# 🎓 AI Study Assistant
+# 🌙 Moon — AI Study Assistant
 
-> Trợ lý học tập thông minh sử dụng AI — phân tích PDF, chat RAG trực tiếp với tài liệu, tạo câu hỏi ôn tập, flashcard ghi nhớ, tổng hợp nội dung và lập lộ trình học cá nhân hóa.
+> Hệ thống trợ lý học tập thích ứng đa tác tử (**LangGraph Multi-Agent**) — phân tích tài liệu đa định dạng + OCR, tìm kiếm lai **Hybrid Search (Qdrant Vector + BM25 RRF) & Reranking**, giải bài tập chi tiết từng bước theo kiến trúc **MAGiCore + Self-Refine**, hiển thị công thức toán chuẩn **LaTeX/KaTeX**, xuất file **PDF / Word / Excel / CSV / Anki**, và hệ sinh thái học tập thích ứng toàn diện.
 
 ![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=flat-square&logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.111+-009688?style=flat-square&logo=fastapi&logoColor=white)
+![LangGraph](https://img.shields.io/badge/LangGraph-Multi--Agent-6D5EFC?style=flat-square)
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=nextdotjs&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
@@ -12,121 +13,70 @@
 
 ## 📌 Tính năng chính
 
+### 🤖 AI Agent & Kiến trúc RAG nâng cao
 | Tính năng | Mô tả | Trạng thái |
 |---|---|:---:|
-| 📄 **Upload & Quản lý PDF** | Upload file PDF, trích xuất text (PyMuPDF), chunking và vectorize lưu vào Qdrant | ✅ |
-| 💬 **RAG Chat với AI** | Hỏi đáp trực tiếp về nội dung tài liệu qua LLM (Ollama / Gemini / OpenAI) | ✅ |
-| ❓ **Quiz Generator** | Tự động tạo câu hỏi trắc nghiệm & tự luận từ tài liệu đã chọn | ✅ |
-| 🧠 **Flashcard / Mnemonic** | Tạo thẻ ghi nhớ với hiệu ứng lật 3D và kỹ thuật mnemonic | ✅ |
-| 🗺️ **Learning Path** | Gợi ý lộ trình học cá nhân hóa dựa trên tài liệu và mục tiêu | ✅ |
-| 👤 **Auth** | Đăng ký / Đăng nhập JWT Access & Refresh Token, bảo mật dữ liệu cá nhân | ✅ |
-| 📊 **Dashboard 3 cột** | Sidebar (trái) — Chat Workspace (giữa) — Document Manager (phải) | ✅ |
-| ⚡ **Async Processing** | Xử lý PDF ngầm bằng Celery Worker, không block UI | ✅ |
+| 🧠 **LangGraph Multi-Agent** | Phối hợp 5 tác tử: **Planner → Solver (10 tools) → MAGiCore Reviewer → Self-Refine → Evaluator** | ✅ |
+| 🎭 **5 AI Tutor Modes** | Chọn nhanh chế độ gia sư ngay trong chat: *Gia sư chuẩn, Socratic gợi mở, ELI5, Luyện thi, Phản biện* | ✅ |
+| 💾 **Agent Memory & Multi-language** | Ghi nhớ mục tiêu, trình độ, sở thích, phong cách học và ngôn ngữ (**VI / EN / JA / KO / ZH**) | ✅ |
+| 🔍 **Hybrid Search + Reranking & Document Scope** | Kết hợp **Qdrant Vector Search + BM25 (RRF)** và Reranker đa tín hiệu, xác thực quyền qua **AgentContext** (`Toàn bộ Workspace` / `Tài liệu đã chọn` / `Toàn bộ thư viện`) + tùy chọn bật/tắt nguồn ngoài | ✅ |
+| 🛡️ **Human-in-the-loop (HITL)** | Bật chế độ duyệt để xác nhận trước các hành động quan trọng của Agent ngay trong chat | ✅ |
+| ⭐ **Agent Evaluation** | Tự động chấm điểm câu trả lời & tool calling (`groundedness`, `clarity`, `completeness`, `tool_accuracy`) | ✅ |
+| 📐 **LaTeX / KaTeX & Streaming SSE** | Hiển thị công thức toán chuẩn sách giáo khoa, streaming gõ chữ mượt + lọc `<think>` + nút Dừng | ✅ |
+| 🎙️ **Voice Interaction (STT / TTS)** | Hỏi AI bằng giọng nói (Micro) và nghe AI đọc to câu trả lời | ✅ |
+
+### 🎓 Hệ thống học tập thích ứng & Học liệu
+| Tính năng | Mô tả | Trạng thái |
+|---|---|:---:|
+| 📄 **Đa định dạng + OCR** | Nạp **PDF, DOCX, TXT/MD, EPUB, ảnh scan** (Tesseract OCR `vie+eng`) xử lý nền bằng Celery | ✅ |
+| ❓ **Quiz & Phòng Thi thử (Mock Exam)** | Tạo đề trắc nghiệm, thi thử bấm giờ đếm ngược tự nộp, chấm điểm & phân tích câu sai | ✅ |
+| 🧠 **Flashcards 3D & Leitner SRS** | Lật thẻ 3D, mẹo mnemonic, thuật toán lặp lại ngắt quãng 5 hộp Leitner | ✅ |
+| 🗺️ **Interactive Roadmap** | Lộ trình 4–8 chặng, bài giảng Markdown streaming, hỏi đáp chặng (`StepChatPanel`), mở rộng kiến thức ngoài | ✅ |
+| 🕸️ **Knowledge Graph** | Đồ thị khái niệm SVG tương tác trích xuất từ tài liệu, bấm từng nút để xem giải thích | ✅ |
+| 🎯 **Adaptive Learning & AI Study Planner** | Phân tích điểm yếu tự đề xuất độ khó + AI tự xếp lịch học chi tiết từng ngày | ✅ |
+| ✍️ **Interactive Exercises & Smart Notes** | Bài tập điền khuyết/tự luận có gợi ý từng bước + AI chấm điểm; Ghi chú LaTeX + 4 lệnh AI | ✅ |
+| 📤 **Xuất file & Xem PDF trực tiếp** | Xuất **PDF, Word, Excel, CSV, Anki (`.apkg`)** và tạo file lời giải tùy chỉnh có **Modal xem PDF** ngay trong chat | ✅ |
+
+### 🗂️ Quản lý & Trải nghiệm người dùng
+| Tính năng | Mô tả | Trạng thái |
+|---|---|:---:|
+| 🗂️ **Study Workspaces & Document Library** | Kiến trúc **Workspace-centric**: gom tài liệu, nhiều cuộc trò chuyện, Quiz, Flashcards & tiến độ theo từng môn học; thẻ **Không gian đang học** trên Sidebar + breadcrumb trên Topbar luôn hiển thị rõ đang ở workspace nào; chia sẻ 1 tài liệu cho nhiều workspace & gỡ liên kết an toàn | ✅ |
+| 👤 **Account Profile Modal** | Nhấn vào avatar ở mọi trang để xem/đổi tên hiển thị, tổng quan thống kê học tập toàn tài khoản & hồ sơ Agent Memory | ✅ |
+| 🔎 **Global Search (`Ctrl + K`)** | Tìm kiếm toàn cục: Cuộc trò chuyện, Tài liệu, Quiz, Flashcards, Lộ trình, Bookmarks | ✅ |
+| 🔔 **Notification Center & Calendar** | Chuông thông báo thẻ đến hạn, mục tiêu, hạn chót + Lịch học & ôn tập theo tháng | ✅ |
+| 🏆 **Progress & Analytics Dashboard (6 mục P0/P1)** | **Overview**, **Quiz Performance** (xu hướng điểm, tỷ lệ đạt), **Learning Activity** (biểu đồ ngày + phân bổ hoạt động), **Learning Path Progress**, **Knowledge Mastery** (Leitner 5 hộp + từng chủ đề) & **Weakness Analysis** kèm nút hành động 1-click | ✅ |
+| 🔖 **Bookmarks, Trash & Backup/Restore** | Lưu câu trả lời AI, Thùng rác khôi phục nội dung đã xóa, sao lưu & khôi phục dữ liệu JSON | ✅ |
+| 📱 **Giao diện Moon Night-Sky & PWA** | Giao diện bầu trời đêm tím thống nhất, Mobile Drawer responsive, hỗ trợ cài đặt PWA | ✅ |
 
 ---
 
 ## 🏗️ Kiến trúc tổng quan
 
 ```
-Người dùng (Browser)
+Người dùng (Web / Mobile PWA)
         │
         ▼
-Frontend (Next.js 16 · React 19 · TypeScript · TailwindCSS v4)
-        │  REST API — Axios + Bearer JWT
+Frontend (Next.js 16 · React 19 · TypeScript · TailwindCSS v4 · KaTeX)
+        │  REST API + SSE Streaming (Axios + Bearer JWT)
         ▼
 Backend API (FastAPI · Python 3.11+ · Uvicorn)
-        ├── Auth           → JWT Access/Refresh Token, bcrypt password
-        ├── Documents      → Upload PDF, kích hoạt Celery Task
-        ├── Study          → Chat RAG, Quiz, Flashcard, Summary
-        └── Learning Path  → Lộ trình học AI-generated
+        ├── /api/v1/auth          → JWT Access/Refresh Token, Profile & Account Summary
+        ├── /api/v1/workspaces    → StudyWorkspace CRUD, Workspace Document Library (upload/attach/unlink), Conversations, Progress
+        ├── /api/v1/documents     → Upload đa định dạng (theo workspace/chat), kích hoạt Celery Task
+        ├── /api/v1/study         → LangGraph Multi-Agent (Authenticated AgentContext + SSE), Quiz, Flashcards, Summary
+        ├── /api/v1/learning-path → Lộ trình học, bài giảng chặng, hỏi đáp chặng
+        ├── /api/v1/progress      → Streak, StudySession, QuizAttempt, Analytics Dashboard
+        ├── /api/v1/export        → PDF, Word, Excel, CSV, Anki & Custom PDF preview
+        ├── /api/v1/workspace     → Memory, Global Search, Trash, Notifications, Calendar, Goals, Bookmarks, Eval, Backup
+        └── /api/v1/adaptive      → Adaptive Engine, Knowledge Graph, Study Planner, Mock Exam, Exercises, Smart Notes
                │
-               ├── Celery Worker ← Async: extract → chunk → embed → Qdrant
-               │
-               └── Database Layer
-                       ├── PostgreSQL 16  — User, Document metadata, Refresh Tokens
-                       ├── Qdrant         — Vector embeddings & similarity search
-                       └── Redis          — Celery broker & cache
+               ├── Celery Worker ← Async: extract/OCR → chunk (page_number) → embed → Qdrant + PostgreSQL
+               └── Storage & AI Layer
+                       ├── PostgreSQL 16 (9 Alembic migrations · 21 ORM Models)
+                       ├── Qdrant        (Vector search + BM25 Hybrid RRF)
+                       ├── Redis         (Celery broker & result backend)
+                       └── LLM Providers (Ollama Local / Google Gemini / OpenAI GPT)
 ```
-
----
-
-## 🔄 Luồng hoạt động chính
-
-### 1. Upload & Xử lý PDF (Async)
-```
-User upload PDF (RightPanel drag-drop)
-    → POST /api/v1/documents/upload
-    → document_service.py lưu file vào uploads/
-    → Kích hoạt Celery Task: process_pdf_task
-        → pdf_extractor.py  (PyMuPDF — trích xuất text)
-        → embeddings.py     (SentenceTransformers / nomic-embed-text / OpenAI)
-        → vector_store.py   (lưu chunks + vectors vào Qdrant)
-    → Cập nhật trạng thái Document → "completed" (PostgreSQL)
-```
-
-### 2. RAG Chat & AI Generation
-```
-User gửi câu hỏi / yêu cầu Quiz / Flashcard / Summary
-    → POST /api/v1/study/{chat|quiz|flashcards|summary}
-    → ai_service.py nhận request + danh sách Document IDs
-    → vector_store.py tìm vector chunks tương đồng (Qdrant similarity search)
-    → Gửi Context + Prompt → LLM Provider (Ollama / Gemini / OpenAI)
-        (Qua base_provider.py abstraction)
-    → Trả về kết quả (hỗ trợ Streaming) → Frontend render
-```
-
-### 3. Auth & Bảo mật
-```
-Đăng ký  → bcrypt hash password → lưu PostgreSQL
-Đăng nhập → verify password → JWT Access Token (ngắn hạn) + Refresh Token (dài hạn)
-Mỗi API request → Middleware → get_current_user() xác thực JWT
-Token hết hạn → Axios Interceptor tự động gọi POST /api/v1/auth/refresh
-```
-
----
-
-## 🛠️ Tech Stack
-
-### Backend
-| Thư viện | Phiên bản | Mục đích |
-|---|---|---|
-| **FastAPI** | ≥0.111 | API server async native |
-| **SQLAlchemy (Async) + Alembic** | ≥2.0 / ≥1.13 | ORM & database migration |
-| **Pydantic v2** | ≥2.7 | Data validation & settings |
-| **PyMuPDF (`fitz`)** | ≥1.24 | Trích xuất text từ PDF |
-| **LangChain** | ≥0.2 | LLM pipeline & RAG |
-| **Qdrant Client** | ≥1.9.0 | Vector DB client |
-| **Ollama** | ≥0.2.1 | Local LLM (llama3, mistral, nomic-embed-text) |
-| **Celery + Redis** | ≥5.4 / ≥5.0 | Async task queue & message broker |
-| **python-jose + passlib** | — | JWT & bcrypt |
-
-### Frontend
-| Thư viện | Phiên bản | Mục đích |
-|---|---|---|
-| **Next.js** | 16.2.12 | React framework, App Router, SSR |
-| **React** | 19.2.4 | UI library |
-| **TypeScript** | ^5 | Type safety |
-| **TailwindCSS** | ^4 | Utility-first CSS |
-| **Zustand** | ^5.0.14 | Global state (Auth, Chat, Document) |
-| **@tanstack/react-query** | ^5.101.4 | Data fetching, caching, mutation |
-| **Axios** | ^1.18.1 | HTTP client + auto-refresh interceptor |
-| **React Hook Form + Zod** | — | Form validation |
-| **Lucide React** | ^1.27.0 | Icon library |
-| **React Markdown** | ^10.1.0 | Markdown rendering |
-| **React Hot Toast** | ^2.6.0 | Toast notifications |
-
-### AI / LLM
-- **Ollama** — Local LLM (llama3, mistral, nomic-embed-text)
-- **Google Gemini** (`langchain-google-genai`)
-- **OpenAI GPT** (`langchain-openai`)
-- **BaseLLMProvider** abstraction — đổi provider mà không sửa business logic
-
-### Infrastructure
-- **Docker + Docker Compose** — Containerize toàn bộ services
-- **PostgreSQL 16** — Relational database
-- **Qdrant** — Vector database
-- **Redis** — Cache & Celery broker
-- **Nginx** — Reverse proxy (infra/nginx)
 
 ---
 
@@ -134,44 +84,33 @@ Token hết hạn → Axios Interceptor tự động gọi POST /api/v1/auth/ref
 
 | File | Mô tả |
 |---|---|
-| 📄 [STRUCTURE.md](./STRUCTURE.md) | Cấu trúc cây thư mục chi tiết toàn bộ project |
+| 📄 [AI_Study_Assistant_Architecture.md](./AI_Study_Assistant_Architecture.md) | Tài liệu kiến trúc Workspace-centric & Authenticated AgentContext |
+| 📄 [STRUCTURE.md](./STRUCTURE.md) | Cấu trúc cây thư mục chi tiết toàn bộ dự án |
 | 🔄 [WORKFLOW.md](./WORKFLOW.md) | Luồng hoạt động chi tiết End-to-End của toàn hệ thống |
-| 🗺️ [ROADMAP.md](./ROADMAP.md) | Kế hoạch phát triển & MVP milestones |
-| 🚀 [docs/SETUP.md](./docs/SETUP.md) | Hướng dẫn cài đặt & chạy ứng dụng |
-| 🔌 [docs/API.md](./docs/API.md) | Tài liệu API endpoints |
-| 🤝 [docs/CONTRIBUTING.md](./docs/CONTRIBUTING.md) | Hướng dẫn đóng góp code |
+| 🗺️ [ROADMAP.md](./ROADMAP.md) | Lộ trình phát triển & các mốc đã hoàn thành / kế tiếp |
+| 🚀 [docs/SETUP.md](./docs/SETUP.md) | Hướng dẫn cài đặt & chạy ứng dụng (Docker & Local) |
+| 🔌 [docs/API.md](./docs/API.md) | Đặc tả đầy đủ các REST API & SSE endpoints |
+| 🤝 [docs/CONTRIBUTING.md](./docs/CONTRIBUTING.md) | Hướng dẫn đóng góp mã nguồn |
 
 ---
 
 ## 🚀 Khởi động nhanh
 
 ```bash
-# 1. Copy file cấu hình
+# 1. Tạo file biến môi trường
 cp .env.example .env
-# Chỉnh sửa .env với thông tin DB, Redis, LLM keys của bạn
+# Điền LLM_PROVIDER (ollama | gemini | openai) và API key tương ứng trong .env
 
-# 2. Khởi động toàn bộ services
+# 2. Khởi chạy toàn bộ dịch vụ (Backend tự động chạy Alembic migrations)
 docker compose up --build
 
 # 3. Truy cập
-#   Frontend: http://localhost:3000
-#   Backend API: http://localhost:8000
-#   API Docs: http://localhost:8000/docs
+#   Web App (Moon): http://localhost:3000
+#   Backend API   : http://localhost:8000
+#   Swagger Docs  : http://localhost:8000/docs
 ```
 
-Xem hướng dẫn chi tiết tại [docs/SETUP.md](./docs/SETUP.md)
-
----
-
-## 🗺️ Roadmap tóm tắt
-
-- [x] **MVP 1.0**: Kiến trúc nền tảng, Auth JWT, Xử lý PDF Async (Celery + Qdrant), RAG Chat 3 LLM Providers.
-- [x] **MVP 1.1**: Mô hình 2 tầng (Conversation & Session), Quiz Generator & Chấm điểm tức thì, Flashcard 3D flip + Leitner SRS (5 hộp), Interactive Learning Path (Bài giảng AI theo chặng, hỏi đáp riêng chặng, tạo quiz/thẻ từ chặng), Màn hình tổng kết `CompletionCard`.
-- [ ] **MVP 2.0 (Đang phát triển)**: Bảng điều khiển phân tích tiến trình học (Analytics Dashboard), Real-time Streaming (SSE), Đa định dạng tài liệu (DOCX, TXT, OCR ảnh scan), Export Anki (`.apkg`) & PDF.
-- [ ] **MVP 3.0 (Kế hoạch)**: Gia sư giọng nói (Voice Tutor - STT/TTS), Học nhóm & Thi đấu Quiz đối kháng, Gamification (Huy hiệu, Streaks), Email nhắc học tự động.
-- [ ] **MVP 4.0 (Tương lai)**: Ứng dụng di động (PWA/Mobile), Semantic Cache, Browser Extension.
-
-Chi tiết xem tại [ROADMAP.md](./ROADMAP.md).
+Xem hướng dẫn chi tiết tại [docs/SETUP.md](./docs/SETUP.md).
 
 ---
 

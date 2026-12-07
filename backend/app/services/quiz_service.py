@@ -1,8 +1,9 @@
-﻿# app/services/quiz_service.py
+# app/services/quiz_service.py
 # Quiz gắn theo đoạn chat (conversation_id). Mọi truy vấn đều lọc cả user_id lẫn conversation_id.
 # Tạo từ một tài liệu (document_id) hoặc từ tất cả tài liệu sẵn sàng của đoạn chat (document_id = None).
 
 import uuid
+from datetime import datetime, timezone
 from typing import List, Optional
 
 from fastapi import HTTPException
@@ -135,7 +136,7 @@ async def generate_quiz(
 async def list_quizzes(db: AsyncSession, user_id: uuid.UUID, conversation_id: str) -> List[Quiz]:
     result = await db.execute(
         select(Quiz)
-        .where(Quiz.user_id == user_id, Quiz.conversation_id == conversation_id)
+        .where(Quiz.user_id == user_id, Quiz.conversation_id == conversation_id, Quiz.deleted_at.is_(None))
         .options(selectinload(Quiz.questions))
         .order_by(Quiz.created_at.desc())
     )
@@ -146,7 +147,12 @@ async def get_quiz(db: AsyncSession, quiz_id: uuid.UUID, user_id: uuid.UUID, con
     quiz = (
         await db.execute(
             select(Quiz)
-            .where(Quiz.id == quiz_id, Quiz.user_id == user_id, Quiz.conversation_id == conversation_id)
+            .where(
+                Quiz.id == quiz_id,
+                Quiz.user_id == user_id,
+                Quiz.conversation_id == conversation_id,
+                Quiz.deleted_at.is_(None),
+            )
             .options(selectinload(Quiz.questions))
         )
     ).scalar_one_or_none()
@@ -156,7 +162,7 @@ async def get_quiz(db: AsyncSession, quiz_id: uuid.UUID, user_id: uuid.UUID, con
 
 async def delete_quiz(db: AsyncSession, quiz_id: uuid.UUID, user_id: uuid.UUID, conversation_id: str) -> None:
     quiz = await get_quiz(db, quiz_id, user_id, conversation_id)
-    await db.delete(quiz)  # cascade xuống câu hỏi và lượt làm bài
+    quiz.deleted_at = datetime.now(timezone.utc)  # chuyển vào Thùng rác (có thể khôi phục)
     await db.commit()
 
 async def generate_quiz_from_context(

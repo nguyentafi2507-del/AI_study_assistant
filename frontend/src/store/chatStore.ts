@@ -24,6 +24,20 @@ export interface AgentArtifact {
   url: string;
 }
 
+export interface AgentPendingAction {
+  tool: string;
+  label: string;
+  args: Record<string, any>;
+}
+
+export interface AgentEvalSummary {
+  overall_score: number;
+  groundedness: number;
+  clarity: number;
+  completeness: number;
+  feedback?: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
@@ -32,6 +46,10 @@ export interface ChatMessage {
   sources?: ChatSource[];
   toolSteps?: AgentToolStep[];
   artifacts?: AgentArtifact[];
+  planSteps?: string[];
+  pendingActions?: AgentPendingAction[];
+  pendingPrompt?: string;
+  evaluation?: AgentEvalSummary;
 }
 
 // Một phiên trò chuyện: lịch sử tin nhắn riêng
@@ -84,6 +102,7 @@ interface ChatState {
 
   setActiveConversation: (id: string | null) => void;
   createConversation: () => Conversation;
+  ensureConversation: (id: string, title?: string) => Conversation;
   updateConversationTitle: (id: string, title: string) => void;
   deleteConversation: (id: string) => void;
 
@@ -99,6 +118,10 @@ interface ChatState {
       sources?: ChatSource[];
       toolSteps?: AgentToolStep[];
       artifacts?: AgentArtifact[];
+      planSteps?: string[];
+      pendingActions?: AgentPendingAction[];
+      pendingPrompt?: string;
+      evaluation?: AgentEvalSummary;
     }
   ) => void;
 
@@ -120,6 +143,27 @@ export const useChatStore = create<ChatState>()(
         const conv: Conversation = {
           id: uid(),
           title: DEFAULT_TITLE,
+          sessions: [session],
+          activeSessionId: session.id,
+          createdAt: new Date().toISOString(),
+        };
+        set((s) => ({
+          conversations: [conv, ...s.conversations],
+          activeConversationId: conv.id,
+        }));
+        return conv;
+      },
+
+      ensureConversation: (id, title) => {
+        const existing = get().conversations.find((c) => c.id === id);
+        if (existing) {
+          set({ activeConversationId: existing.id });
+          return existing;
+        }
+        const session = newSession();
+        const conv: Conversation = {
+          id,
+          title: title?.trim() || DEFAULT_TITLE,
           sessions: [session],
           activeSessionId: session.id,
           createdAt: new Date().toISOString(),
@@ -191,6 +235,10 @@ export const useChatStore = create<ChatState>()(
               ...(msg.sources && msg.sources.length > 0 ? { sources: msg.sources } : {}),
               ...(msg.toolSteps && msg.toolSteps.length > 0 ? { toolSteps: msg.toolSteps } : {}),
               ...(msg.artifacts && msg.artifacts.length > 0 ? { artifacts: msg.artifacts } : {}),
+              ...(msg.planSteps && msg.planSteps.length > 0 ? { planSteps: msg.planSteps } : {}),
+              ...(msg.pendingActions && msg.pendingActions.length > 0 ? { pendingActions: msg.pendingActions } : {}),
+              ...(msg.pendingPrompt ? { pendingPrompt: msg.pendingPrompt } : {}),
+              ...(msg.evaluation ? { evaluation: msg.evaluation } : {}),
             };
             const isFirstUserMsg = msg.role === "user";
             return {

@@ -1,8 +1,12 @@
 import { create } from "zustand";
-import type { AgentArtifact, AgentToolStep, ChatSource } from "@/store/chatStore";
+import type {
+  AgentArtifact,
+  AgentEvalSummary,
+  AgentPendingAction,
+  AgentToolStep,
+  ChatSource,
+} from "@/store/chatStore";
 
-// Câu trả lời đang được stream. Cố ý TÁCH khỏi chatStore (có persist):
-// nếu để chung, mỗi lần chữ tăng thêm sẽ ghi lại toàn bộ lịch sử chat vào localStorage.
 export interface StreamingState {
   conversationId: string;
   sessionId: string;
@@ -10,6 +14,9 @@ export interface StreamingState {
   sources: ChatSource[];
   toolSteps: AgentToolStep[];
   artifacts: AgentArtifact[];
+  planSteps: string[];
+  pendingActions: AgentPendingAction[];
+  evaluation: AgentEvalSummary | null;
   startedAt: string;
 }
 
@@ -21,6 +28,9 @@ interface StreamState {
   startTool: (tool: string, label: string) => void;
   finishTool: (tool: string) => void;
   setArtifacts: (artifacts: AgentArtifact[]) => void;
+  setPlan: (steps: string[]) => void;
+  setPendingActions: (actions: AgentPendingAction[]) => void;
+  setEvaluation: (ev: AgentEvalSummary) => void;
   end: () => void;
 }
 
@@ -36,6 +46,9 @@ export const useStreamStore = create<StreamState>()((set) => ({
         sources: [],
         toolSteps: [],
         artifacts: [],
+        planSteps: [],
+        pendingActions: [],
+        evaluation: null,
         startedAt: new Date().toISOString(),
       },
     }),
@@ -46,20 +59,15 @@ export const useStreamStore = create<StreamState>()((set) => ({
   setSources: (sources) => set((s) => (s.active ? { active: { ...s.active, sources } } : s)),
 
   startTool: (tool, label) =>
-    set((s) => {
-      if (!s.active) return s;
-      return {
-        active: {
-          ...s.active,
-          toolSteps: [...s.active.toolSteps, { tool, label, status: "running" }],
-        },
-      };
-    }),
+    set((s) =>
+      s.active
+        ? { active: { ...s.active, toolSteps: [...s.active.toolSteps, { tool, label, status: "running" }] } }
+        : s
+    ),
 
   finishTool: (tool) =>
     set((s) => {
       if (!s.active) return s;
-      // Đánh dấu hoàn thành cho bước running gần nhất khớp tên tool
       const steps = [...s.active.toolSteps];
       for (let i = steps.length - 1; i >= 0; i--) {
         if (steps[i].tool === tool && steps[i].status === "running") {
@@ -71,6 +79,10 @@ export const useStreamStore = create<StreamState>()((set) => ({
     }),
 
   setArtifacts: (artifacts) => set((s) => (s.active ? { active: { ...s.active, artifacts } } : s)),
+  setPlan: (planSteps) => set((s) => (s.active ? { active: { ...s.active, planSteps } } : s)),
+  setPendingActions: (pendingActions) =>
+    set((s) => (s.active ? { active: { ...s.active, pendingActions } } : s)),
+  setEvaluation: (evaluation) => set((s) => (s.active ? { active: { ...s.active, evaluation } } : s)),
 
   end: () => set({ active: null }),
 }));

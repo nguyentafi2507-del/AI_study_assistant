@@ -4,6 +4,16 @@ from app.models.document import Document, DocumentChunk
 from app.models.study_content import Quiz, QuizQuestion, FlashcardSet, Flashcard, Summary
 from app.models.learning_path import LearningPath, LearningPathStep
 from app.models.progress import QuizAttempt, StudySession
+from app.models.workspace import (
+    UserMemory,
+    StudyGoal,
+    Bookmark,
+    AgentEvaluation,
+    StudyWorkspace,
+    WorkspaceDocument,
+    Conversation,
+)
+from app.models.adaptive import SmartNote, StudyPlanItem, KnowledgeGraphSnapshot
 
 __all__ = [
     "Base",
@@ -19,5 +29,15 @@ __all__ = [
     "LearningPath",
     "LearningPathStep",
     "QuizAttempt",
-    "StudySession"
+    "StudySession",
+    "UserMemory",
+    "StudyGoal",
+    "Bookmark",
+    "AgentEvaluation",
+    "StudyWorkspace",
+    "WorkspaceDocument",
+    "Conversation",
+    "SmartNote",
+    "StudyPlanItem",
+    "KnowledgeGraphSnapshot",
 ]

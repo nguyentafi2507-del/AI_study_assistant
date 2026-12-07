@@ -1,0 +1,18 @@
+{
+  "name": "Moon — AI Study Assistant",
+  "short_name": "Moon AI",
+  "description": "Trợ lý học tập AI đa tác tử — RAG, Quiz, Flashcards, Lộ trình học, Lịch ôn tập & Xuất file",
+  "start_url": "/chat",
+  "display": "standalone",
+  "background_color": "#080818",
+  "theme_color": "#6d5efc",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/brand/moon-logo.png",
+      "sizes": "384x384",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

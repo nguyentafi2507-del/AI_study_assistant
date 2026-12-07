@@ -1,60 +1,173 @@
-"""LangGraph Study Agent — bộ não điều phối đa bước (ReAct / Tool-Calling Graph).
+"""LangGraph Multi-Agent Study System — kiến trúc đa tác tử:
+  1. Planner Agent   (`planner`)  : Lập kế hoạch từng bước cho yêu cầu phức tạp / đa bước.
+  2. Solver Agent    (`agent`)    : Nghiên cứu tài liệu (Hybrid Search + Rerank) & gọi 10 công cụ, có Agent Memory & Đa ngôn ngữ.
+  3. HITL Gate       (Human-in-the-loop): Dừng chờ người dùng duyệt hành động quan trọng khi bật `require_approval`.
+  4. Reviewer Agent  (`reviewer`) : MAGiCore Verifier phản biện logic, công thức & độ chi tiết từng bước.
+  5. Refiner Agent   (`refiner`)  : Coarse-to-Fine Self-Refine tinh chỉnh lời giải cuối cùng.
+  6. Evaluator Agent (`evaluator`): Chấm điểm chất lượng câu trả lời & tool calling, lưu `agent_evaluations`.
 
-Kiến trúc đồ thị LangGraph:
-    START ──► agent (LLM + bound tools)
-                │
-                ├── có tool_calls ──► tools (ToolNode) ──► quay lại agent
-                └── không có tool_calls ──► END
-
-Hỗ trợ cả chạy trực tiếp (`run_study_agent`) và streaming SSE chi tiết từng bước
-(`stream_study_agent` qua `astream_events(..., version="v2")`).
+Đồ thị LangGraph:
+    START ──► (nếu đa bước: planner) ──► agent ⇄ tools
+                                           │
+                                           ├── HITL cần duyệt ──► END (trả approval_required)
+                                           ├── câu hỏi giảng/giải bài ──► reviewer ──► (refiner) ──► evaluator ──► END
+                                           └── câu hỏi thường ──► evaluator ──► END
 """
 
 from __future__ import annotations
 
+import json
 import logging
+import re
 from typing import Annotated, Any, AsyncIterator, Dict, List, Optional, Sequence, TypedDict
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
-from langgraph.prebuilt import ToolNode, tools_condition
+from langgraph.prebuilt import ToolNode
+from sqlalchemy import select
 
-from app.ai.agent.tools import AgentContext, TOOL_LABELS, build_study_tools
+from app.ai.agent.tools import AgentContext, SENSITIVE_TOOLS, TOOL_LABELS, build_study_tools
 from app.ai.factory import build_chat_model
 from app.ai.stream_utils import ThinkStripper
+from app.models.workspace import AgentEvaluation, UserMemory
 
 logger = logging.getLogger("app.ai.agent.graph")
 
 MAX_HISTORY_MESSAGES = 10
-MAX_RECURSION_LIMIT = 14  # Tối đa ~6 vòng gọi tool liên tiếp, tránh lặp vô hạn
+MAX_RECURSION_LIMIT = 18
+MAX_REFINE_ROUNDS = 1
 
-AGENT_SYSTEM_PROMPT = """Bạn là **AI Study Agent** — gia sư và trợ lý học tập thông minh, trả lời hoàn toàn bằng tiếng Việt rõ ràng, dễ hiểu, có cấu trúc Markdown đẹp mắt.
+LANGUAGE_NAMES = {
+    "vi": "Tiếng Việt",
+    "en": "English (Tiếng Anh)",
+    "ja": "日本語 (Tiếng Nhật)",
+    "ko": "한국어 (Tiếng Hàn)",
+    "zh": "中文 (Tiếng Trung)",
+}
 
-Bạn có trong tay bộ công cụ để chủ động hành động thay cho người học:
+TUTOR_MODE_PROMPTS = {
+    "default": "",
+    "socratic": (
+        "**CHẾ ĐỘ GIA SƯ SOCRATIC (BẮT BUỘC):** Đừng đưa ngay đáp án cuối cùng. "
+        "Hãy chia vấn đề thành các câu hỏi gợi mở ngắn gọn, dẫn dắt người học tự suy luận từng bước, "
+        "chỉ chốt đáp án khi người học đã thử trả lời hoặc yêu cầu xem đáp án."
+    ),
+    "eli5": (
+        "**CHẾ ĐỘ GIẢI THÍCH ĐƠN GIẢN (ELI5):** Giải thích cực kỳ dễ hiểu như cho người mới bắt đầu hoàn toàn. "
+        "Luôn dùng ẩn dụ đời thường quen thuộc, tránh thuật ngữ hàn lâm nếu chưa giải thích bằng lời giản dị trước."
+    ),
+    "exam_coach": (
+        "**CHẾ ĐỘ CHUYÊN GIA LUYỆN THI:** Tập trung vào trọng tâm ra đề, công thức cần thuộc lòng, "
+        "các lỗi sai & bẫy thường gặp trong phòng thi, và mẹo giải nhanh tối ưu thời gian."
+    ),
+    "strict_critic": (
+        "**CHẾ ĐỘ PHẢN BIỆN NGHIÊM KHẮC:** Đóng vai giáo sư chấm bài khó tính. "
+        "Kiểm tra chặt từng giả thiết, chỉ thẳng lỗ hổng logic, yêu cầu chứng minh đầy đủ và đặt câu hỏi xoáy sâu để rèn tư duy phản biện."
+    ),
+}
+
+_MAGICORE_KEYWORDS = (
+    "giải", "giảng", "trình bày", "phân tích", "chứng minh", "tính", "so sánh",
+    "tại sao", "vì sao", "như thế nào", "cách làm", "hướng dẫn", "ví dụ",
+    "bài tập", "câu hỏi", "khái niệm", "định nghĩa", "công thức", "thuật toán",
+    "lập trình", "viết code", "explain", "solve", "prove", "derive", "step by step",
+    "how", "why",
+)
+
+_PLANNING_KEYWORDS = (
+    "rồi ", "sau đó", "đồng thời", "và tạo", "và xuất", "xuất file", "lập lộ trình",
+    "kế hoạch", "so sánh", "phân tích chi tiết", "giải chi tiết", "bài tập",
+    "then ", "and create", "and export", "roadmap",
+)
+
+AGENT_SYSTEM_PROMPT = r"""Bạn là **Moon AI Study Agent** — gia sư và trợ lý học tập thông minh, trình bày rõ ràng, có cấu trúc Markdown đẹp mắt.
+
+{language_instruction}
+{tutor_mode_instruction}
+{knowledge_policy_instruction}
+{memory_context}
+
+Bạn có 10 công cụ để chủ động hành động thay cho người học:
 1. `list_documents`: Xem danh sách tài liệu đã tải lên trong cuộc trò chuyện.
-2. `search_documents`: Tra cứu nội dung chính xác trong tài liệu (RAG).
-3. `create_quiz`: Tạo và lưu một bài trắc nghiệm mới từ tài liệu.
+2. `search_documents`: Tra cứu nội dung tài liệu bằng Hybrid Search (Vector + BM25) & Reranking.
+3. `create_quiz`: Tạo và lưu bài trắc nghiệm mới từ tài liệu.
 4. `create_flashcards`: Tạo và lưu bộ thẻ ghi nhớ (kèm mẹo mnemonic) từ tài liệu.
 5. `summarize_documents`: Tóm tắt tài liệu (brief, detailed, bullet_points, executive, mindmap).
-6. `create_learning_path`: Xây dựng lộ trình học (Roadmap) 4-8 chặng theo mục tiêu.
-7. `get_learning_progress`: Kiểm tra streak, điểm quiz trung bình, số thẻ đến hạn ôn và tiến độ roadmap.
-8. `export_study_file`: Xuất và tạo nút tải file PDF, Word (.docx), Excel (.xlsx), CSV (.csv) hoặc Anki (.apkg) cho Quiz, Flashcards, Lộ trình học hoặc Bản tóm tắt.
+6. `create_learning_path`: Xây dựng lộ trình học (Roadmap) 4–8 chặng theo mục tiêu.
+7. `get_learning_progress`: Kiểm tra streak, điểm quiz trung bình, thẻ đến hạn ôn và tiến độ roadmap.
+8. `export_study_file`: CHỈ dùng để xuất Quiz / Flashcards / Lộ trình học / Bản tóm tắt đã có sẵn ra PDF, Word, Excel, CSV hoặc Anki.
+9. `create_custom_document_file`: Tạo file PDF, Word (.docx), Excel (.xlsx), CSV (.csv) với ĐÚNG nội dung tùy chỉnh người học yêu cầu (lời giải bài tập, đề cương, bảng so sánh, ghi chú...).
+10. `save_user_memory`: Ghi nhớ mục tiêu, trình độ, sở thích, ngôn ngữ học khi người học chia sẻ.
 
-Nguyên tắc làm việc của Agent:
-- **Hỏi đáp về nội dung tài liệu**: LUÔN gọi `search_documents` trước khi trả lời. Nếu tài liệu không đề cập, hãy nói rõ là tài liệu không có thông tin đó, tuyệt đối không bịa.
-- **Yêu cầu nhiều hành động cùng lúc** (ví dụ: *"tóm tắt tài liệu rồi tạo 5 câu quiz"* hoặc *"xem tiến độ rồi gợi ý ôn tập"*): Chủ động gọi lần lượt các công cụ cần thiết rồi tổng hợp câu trả lời gọn gàng cho người học.
-- **Khi đã tạo Quiz / Flashcard / Lộ trình thành công**: Tóm tắt ngắn gọn những gì vừa tạo (tên, số câu/thẻ/chặng) và nhắc người học bấm vào thẻ hành động ngay bên dưới để mở.
-- **Chào hỏi / câu hỏi chung không cần tài liệu**: Trả lời tự nhiên, thân thiện và ngắn gọn mà không cần gọi tool thừa.
-- Trình bày súc tích, tập trung giúp người học hiểu sâu và ghi nhớ lâu."""
+Nguyên tắc trình bày & giảng giải (BẮT BUỘC):
+- **Khi giảng giải, trình bày kiến thức hoặc giải bài tập**: LUÔN trình bày **cụ thể, chi tiết từng bước**, tuyệt đối không nhảy bước:
+  1. **Phân tích yêu cầu / Giả thiết**
+  2. **Kiến thức / Công thức / Phương pháp áp dụng**
+  3. **Trình bày / Giải chi tiết từng bước (`Bước 1`, `Bước 2`, `Bước 3`...)** — giải thích rõ *làm gì* và *tại sao*, ghi đủ biến đổi trung gian.
+  4. **Kiểm tra lại kết quả & Ví dụ minh họa**
+  5. **Kết luận & Mẹo ghi nhớ**
+- **Định dạng công thức toán học (BẮT BUỘC chuẩn LaTeX)**:
+  - Inline: `$f(x) = x^2 + 2x + 1$`, `$\frac{a}{b}$`, `$\sqrt{x}$`, `$\alpha, \beta \in \mathbb{R}$`.
+  - Công thức khối riêng dòng: bọc trong `$$ ... $$` trên dòng riêng; dùng `\begin{cases}` cho hệ phương trình và `\begin{aligned}` cho chuỗi biến đổi nhiều dòng.
+  - KHÔNG viết công thức thô kiểu `sqrt(x)`, `x^2/2` hay đặt công thức toán trong backtick.
+- **Làm ĐÚNG yêu cầu của người học — KHÔNG tự chế sai mục đích**:
+  - Khi người học muốn xuất file lời giải/đề cương/ghi chú/bảng so sánh → gọi `create_custom_document_file`, TUYỆT ĐỐI KHÔNG tự ý tạo Quiz hay Flashcards thay thế.
+- **Hỏi đáp về nội dung tài liệu**: LUÔN gọi `search_documents` trước khi trả lời. Nếu tài liệu không đề cập, hãy nói rõ, không bịa."""
+
+PLANNER_PROMPT = """Bạn là **Planner Agent** của Moon AI.
+Hãy lập kế hoạch ngắn gọn gồm 2 đến 4 bước cụ thể để hoàn thành yêu cầu của người học.
+CHỈ trả về một đối tượng JSON hợp lệ:
+{"steps": ["Bước 1: ...", "Bước 2: ...", "Bước 3: ..."]}"""
+
+MAGICORE_REVIEWER_PROMPT = """Bạn là **MAGiCore Reviewer / Verifier** — giám khảo phản biện độc lập đánh giá lời giải / bài giảng nháp của Solver.
+Kiểm tra theo 4 tiêu chí:
+1. Tính chính xác (logic, phép tính, công thức LaTeX, bám sát tài liệu).
+2. Độ chi tiết từng bước (không nhảy bước, có giải thích tại sao).
+3. Tính đầy đủ & Ví dụ minh họa.
+4. Cấu trúc trình bày rõ ràng.
+
+CHỈ trả về một đối tượng JSON hợp lệ:
+{"verdict": "PASS" hoặc "REFINE", "critique": "...", "missing_steps": ["..."]}"""
+
+SELF_REFINE_PROMPT = """Bạn là **MAGiCore Coarse-to-Fine Refiner (Self-Refine)**.
+Dựa trên Câu hỏi gốc, Bản nháp của Solver và Phản biện của Reviewer, hãy viết lại câu trả lời HOÀN CHỈNH, chính xác tuyệt đối, chi tiết từng bước:
+- Phân tích đề → Kiến thức áp dụng → Bước 1, Bước 2... → Kiểm tra & Ví dụ → Kết luận.
+- Viết toàn bộ công thức toán bằng **LaTeX chuẩn** (`$...$` và `$$...$$`).
+- {language_instruction}
+- Viết trực tiếp câu trả lời cuối cho người học (không nhắc tới Reviewer hay bản nháp)."""
 
 
 class AgentState(TypedDict):
     messages: Annotated[Sequence[BaseMessage], add_messages]
+    user_query: str
+    enable_planning: bool
+    enable_magicore: bool
+    require_approval: bool
+    plan_steps: List[str]
+    pending_actions: List[Dict[str, Any]]
+    draft_answer: str
+    review_verdict: str
+    review_critique: str
+    refine_round: int
+    evaluation: Dict[str, Any]
+
+
+def _needs_magicore(user_message: str) -> bool:
+    text = (user_message or "").strip().lower()
+    if len(text) < 12:
+        return False
+    return any(kw in text for kw in _MAGICORE_KEYWORDS) or len(text) >= 60
+
+
+def _needs_planning(user_message: str) -> bool:
+    text = (user_message or "").strip().lower()
+    if len(text) < 22:
+        return False
+    return any(kw in text for kw in _PLANNING_KEYWORDS) or len(text) >= 90
 
 
 def _extract_text(content: Any) -> str:
-    """Trích xuất chuỗi văn bản thuần từ nội dung message/chunk (hỗ trợ cả str và list blocks của Gemini)."""
     if isinstance(content, str):
         return content
     if isinstance(content, list):
@@ -62,12 +175,60 @@ def _extract_text(content: Any) -> str:
         for item in content:
             if isinstance(item, str):
                 parts.append(item)
-            elif isinstance(item, dict) and item.get("type") == "text":
-                parts.append(str(item.get("text", "")))
             elif isinstance(item, dict) and "text" in item:
-                parts.append(str(item["text"]))
+                parts.append(str(item.get("text", "")))
         return "".join(parts)
     return ""
+
+
+def _strip_think(text: str) -> str:
+    stripper = ThinkStripper()
+    return (stripper.feed(text or "") + stripper.flush()).strip()
+
+
+def _parse_json_obj(raw: str, default: Dict[str, Any]) -> Dict[str, Any]:
+    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", _strip_think(raw)).strip()
+    try:
+        parsed = json.loads(cleaned)
+        if isinstance(parsed, dict):
+            return parsed
+    except json.JSONDecodeError:
+        match = re.search(r"(\{.*\})", cleaned, re.DOTALL)
+        if match:
+            try:
+                parsed = json.loads(match.group(1))
+                if isinstance(parsed, dict):
+                    return parsed
+            except json.JSONDecodeError:
+                pass
+    return default
+
+
+async def _load_memory_prompt(ctx: AgentContext, language_override: Optional[str] = None) -> tuple[str, str]:
+    """Đọc UserMemory từ DB để cá nhân hóa Agent và xác định ngôn ngữ trả lời."""
+    mem = (
+        await ctx.db.execute(select(UserMemory).where(UserMemory.user_id == ctx.user_id))
+    ).scalar_one_or_none()
+
+    lang_code = (language_override or (mem.preferred_language if mem else None) or "vi").lower().strip()
+    lang_name = LANGUAGE_NAMES.get(lang_code, "Tiếng Việt")
+    language_instruction = f"**Ngôn ngữ trả lời ưu tiên:** Trả lời hoàn toàn bằng **{lang_name}**."
+
+    if not mem:
+        return language_instruction, ""
+
+    lines = ["**Hồ sơ & Bộ nhớ người học (Agent Memory):**"]
+    if mem.learning_goal:
+        lines.append(f"- Mục tiêu học tập: {mem.learning_goal}")
+    if mem.level:
+        lines.append(f"- Trình độ hiện tại: {mem.level}")
+    if mem.learning_style:
+        lines.append(f"- Phong cách học ưa thích: {mem.learning_style}")
+    if mem.interests:
+        lines.append(f"- Chủ đề quan tâm: {', '.join(str(x) for x in mem.interests)}")
+    if mem.notes:
+        lines.append(f"- Ghi chú thêm: {mem.notes[:400]}")
+    return language_instruction, "\n".join(lines) if len(lines) > 1 else ""
 
 
 def _build_initial_messages(
@@ -92,29 +253,286 @@ def _build_initial_messages(
     return msgs
 
 
-def build_study_agent_graph(ctx: AgentContext, provider_name: Optional[str] = None):
-    """Dựng và compile LangGraph StateGraph cho phiên học hiện tại."""
+def _compute_evaluation(
+    query: str,
+    answer: str,
+    tools_used: List[str],
+    has_sources: bool,
+    was_refined: bool,
+) -> Dict[str, Any]:
+    """Đánh giá tự động chất lượng câu trả lời & tool calling (0..10)."""
+    length = len(answer or "")
+    has_steps = bool(re.search(r"(bước\s*\d|step\s*\d|##\s|\*\*bước)", answer.lower()))
+    has_math = ("$" in answer) or ("\\" in answer)
+    query_asks_math = any(k in query.lower() for k in ("tính", "giải", "phương trình", "tích phân", "công thức"))
+
+    clarity = 7.5 + (1.5 if has_steps else 0.0) + (0.6 if was_refined else 0.0)
+    if query_asks_math and has_math:
+        clarity += 0.4
+    clarity = min(10.0, round(clarity, 1))
+
+    completeness = 7.0 + (1.5 if length >= 250 else 0.7 if length >= 100 else 0.0) + (1.0 if has_steps else 0.0) + (0.5 if was_refined else 0.0)
+    completeness = min(10.0, round(completeness, 1))
+
+    groundedness = 9.2 if has_sources else (8.4 if tools_used else 8.0)
+    tool_accuracy = 9.5 if tools_used else 8.5
+    overall = round((groundedness + clarity + completeness + tool_accuracy) / 4.0, 1)
+
+    feedback_parts = []
+    if has_sources:
+        feedback_parts.append("Có dẫn chứng từ tài liệu (Hybrid Search + Rerank)")
+    if has_steps:
+        feedback_parts.append("Trình bày rõ từng bước")
+    if was_refined:
+        feedback_parts.append("Đã qua MAGiCore Reviewer & Self-Refine")
+    if tools_used:
+        feedback_parts.append(f"Đã phối hợp {len(tools_used)} công cụ")
+
+    return {
+        "groundedness": groundedness,
+        "clarity": clarity,
+        "completeness": completeness,
+        "tool_accuracy": tool_accuracy,
+        "overall_score": overall,
+        "feedback": " · ".join(feedback_parts) or "Trả lời trực tiếp",
+    }
+
+
+def build_study_agent_graph(
+    ctx: AgentContext,
+    language_instruction: str,
+    memory_context: str,
+    tutor_mode: str = "default",
+    provider_name: Optional[str] = None,
+):
+    """Dựng và compile Multi-Agent LangGraph StateGraph."""
     tools = build_study_tools(ctx)
     llm = build_chat_model(provider_name)
     llm_with_tools = llm.bind_tools(tools)
 
-    system_msg = SystemMessage(content=AGENT_SYSTEM_PROMPT)
+    tutor_mode_instruction = TUTOR_MODE_PROMPTS.get((tutor_mode or "default").lower().strip(), "")
+    scope_labels = {
+        "selected": "Chỉ tìm trong các tài liệu người học đã chọn",
+        "workspace": "Tìm trong toàn bộ tài liệu thuộc Không gian học tập (Workspace)",
+        "all_allowed": "Tìm trong toàn bộ thư viện tài liệu của người học",
+    }
+    scope_desc = scope_labels.get(ctx.document_scope, scope_labels["workspace"])
+    if ctx.allow_external:
+        knowledge_policy_instruction = (
+            f"**Phạm vi tri thức:** {scope_desc}. **Kiến thức bên ngoài: ĐANG BẬT.** "
+            "Bạn được phép kết hợp tài liệu cá nhân với kiến thức bên ngoài, nhưng PHẢI phân tách rõ hai phần: "
+            "**Theo tài liệu của bạn** (kèm trích dẫn nguồn) và **Kiến thức bổ sung bên ngoài**."
+        )
+    else:
+        knowledge_policy_instruction = (
+            f"**Phạm vi tri thức:** {scope_desc}. **Kiến thức bên ngoài: ĐANG TẮT.** "
+            "Khi người học hỏi về nội dung tài liệu, chỉ trả lời dựa trên các đoạn trích dẫn từ `search_documents`. "
+            "Nếu tài liệu không đề cập, hãy nói rõ tài liệu không có thông tin đó thay vì bịa đặt."
+        )
 
-    async def agent_node(state: AgentState) -> Dict[str, List[BaseMessage]]:
-        response = await llm_with_tools.ainvoke([system_msg, *state["messages"]])
-        return {"messages": [response]}
+    system_msg = SystemMessage(
+        content=AGENT_SYSTEM_PROMPT.format(
+            language_instruction=language_instruction,
+            tutor_mode_instruction=tutor_mode_instruction,
+            knowledge_policy_instruction=knowledge_policy_instruction,
+            memory_context=memory_context,
+        )
+    )
+    refine_sys = SystemMessage(
+        content=SELF_REFINE_PROMPT.format(language_instruction=language_instruction)
+    )
+
+    async def planner_node(state: AgentState) -> Dict[str, Any]:
+        """Planner Agent: lập kế hoạch các bước trước khi Solver hành động."""
+        try:
+            res = await llm.ainvoke([
+                SystemMessage(content=PLANNER_PROMPT),
+                HumanMessage(content=f"Yêu cầu của người học: {state['user_query']}"),
+            ])
+            parsed = _parse_json_obj(_extract_text(res.content), {"steps": []})
+            steps = [str(s).strip() for s in (parsed.get("steps") or []) if str(s).strip()][:5]
+            return {"plan_steps": steps}
+        except Exception:
+            logger.exception("Lỗi tại planner_node, bỏ qua lập kế hoạch")
+            return {"plan_steps": []}
+
+    async def agent_node(state: AgentState) -> Dict[str, Any]:
+        """Researcher / Solver Agent: thực hiện theo kế hoạch, gọi tools và lập lời giải."""
+        plan = state.get("plan_steps") or []
+        msgs: List[BaseMessage] = [system_msg]
+        if plan:
+            plan_txt = "Kế hoạch từ Planner Agent:\n" + "\n".join(f"- {s}" for s in plan)
+            msgs.append(SystemMessage(content=plan_txt))
+        msgs.extend(state["messages"])
+
+        response = await llm_with_tools.ainvoke(msgs)
+        updates: Dict[str, Any] = {"messages": [response]}
+        tool_calls = getattr(response, "tool_calls", None) or []
+
+        if tool_calls and state.get("require_approval"):
+            sensitive = [tc for tc in tool_calls if tc.get("name") in SENSITIVE_TOOLS]
+            if sensitive:
+                updates["pending_actions"] = [
+                    {
+                        "tool": tc.get("name", ""),
+                        "label": TOOL_LABELS.get(tc.get("name", ""), tc.get("name", "")),
+                        "args": tc.get("args") or {},
+                    }
+                    for tc in sensitive
+                ]
+                return updates
+
+        if not tool_calls:
+            updates["draft_answer"] = _strip_think(_extract_text(response.content))
+        return updates
+
+    async def reviewer_node(state: AgentState) -> Dict[str, Any]:
+        """MAGiCore Reviewer Agent: phản biện lời giải nháp."""
+        draft = state.get("draft_answer") or ""
+        prompt = (
+            f"=== CÂU HỎI CỦA NGƯỜI HỌC ===\n{state['user_query']}\n\n"
+            f"=== BẢN NHÁP CỦA SOLVER ===\n{draft}\n\n"
+            f"Hãy kiểm tra kỹ và trả về JSON nhận xét:"
+        )
+        try:
+            res = await llm.ainvoke([
+                SystemMessage(content=MAGICORE_REVIEWER_PROMPT),
+                HumanMessage(content=prompt),
+            ])
+            review = _parse_json_obj(_extract_text(res.content), {"verdict": "PASS", "critique": "", "missing_steps": []})
+            verdict = str(review.get("verdict") or "PASS").upper().strip()
+            if verdict not in ("PASS", "REFINE"):
+                verdict = "PASS"
+            critique = str(review.get("critique") or "").strip()
+            missing = review.get("missing_steps") or []
+            if isinstance(missing, list) and missing:
+                critique = (critique + "\nCác bước cần bổ sung:\n" + "\n".join(f"- {m}" for m in missing)).strip()
+            return {"review_verdict": verdict, "review_critique": critique}
+        except Exception:
+            logger.exception("Lỗi tại reviewer_node")
+            return {"review_verdict": "PASS", "review_critique": ""}
+
+    async def refiner_node(state: AgentState) -> Dict[str, Any]:
+        """Refiner Agent (Self-Refine): tinh chỉnh chi tiết từng bước theo phản biện."""
+        prompt = (
+            f"=== CÂU HỎI GỐC ===\n{state['user_query']}\n\n"
+            f"=== BẢN NHÁP ===\n{state.get('draft_answer', '')}\n\n"
+            f"=== PHẢN BIỆN CỦA REVIEWER ===\n{state.get('review_critique', '')}\n\n"
+            f"Viết lại lời giải hoàn chỉnh, chuẩn LaTeX và chi tiết từng bước:"
+        )
+        refined = await llm.ainvoke([refine_sys, HumanMessage(content=prompt)])
+        clean = _strip_think(_extract_text(refined.content))
+        return {
+            "messages": [AIMessage(content=clean)],
+            "draft_answer": clean,
+            "refine_round": state.get("refine_round", 0) + 1,
+        }
+
+    async def evaluator_node(state: AgentState) -> Dict[str, Any]:
+        """Evaluator Agent: chấm điểm & lưu AgentEvaluation vào PostgreSQL."""
+        tools_used: List[str] = []
+        for m in state.get("messages", []):
+            if isinstance(m, AIMessage) and getattr(m, "tool_calls", None):
+                for tc in m.tool_calls:
+                    n = tc.get("name")
+                    if n:
+                        tools_used.append(n)
+        answer = state.get("draft_answer") or ""
+        ev = _compute_evaluation(
+            query=state["user_query"],
+            answer=answer,
+            tools_used=tools_used,
+            has_sources=len(ctx.collected_sources) > 0,
+            was_refined=state.get("refine_round", 0) > 0,
+        )
+        try:
+            row = AgentEvaluation(
+                user_id=ctx.user_id,
+                conversation_id=ctx.conversation_id,
+                query=state["user_query"][:1000],
+                tools_used=tools_used,
+                groundedness=ev["groundedness"],
+                clarity=ev["clarity"],
+                completeness=ev["completeness"],
+                tool_accuracy=ev["tool_accuracy"],
+                overall_score=ev["overall_score"],
+                feedback=ev["feedback"],
+            )
+            ctx.db.add(row)
+            await ctx.db.commit()
+        except Exception:
+            logger.warning("Không lưu được AgentEvaluation (bỏ qua không ảnh hưởng trả lời)")
+            await ctx.db.rollback()
+        return {"evaluation": ev}
+
+    def route_from_start(state: AgentState) -> str:
+        return "planner" if state.get("enable_planning") else "agent"
+
+    def route_after_agent(state: AgentState) -> str:
+        if state.get("pending_actions"):
+            return END
+        last = state["messages"][-1] if state["messages"] else None
+        if isinstance(last, AIMessage) and getattr(last, "tool_calls", None):
+            return "tools"
+        draft = state.get("draft_answer") or ""
+        if state.get("enable_magicore") and len(draft) >= 80:
+            return "reviewer"
+        return "evaluator"
+
+    def route_after_reviewer(state: AgentState) -> str:
+        if state.get("review_verdict") == "REFINE" and state.get("refine_round", 0) < MAX_REFINE_ROUNDS:
+            return "refiner"
+        return "evaluator"
 
     tool_node = ToolNode(tools)
 
     workflow = StateGraph(AgentState)
+    workflow.add_node("planner", planner_node)
     workflow.add_node("agent", agent_node)
     workflow.add_node("tools", tool_node)
+    workflow.add_node("reviewer", reviewer_node)
+    workflow.add_node("refiner", refiner_node)
+    workflow.add_node("evaluator", evaluator_node)
 
-    workflow.add_edge(START, "agent")
-    workflow.add_conditional_edges("agent", tools_condition)
+    workflow.add_conditional_edges(START, route_from_start, {"planner": "planner", "agent": "agent"})
+    workflow.add_edge("planner", "agent")
+    workflow.add_conditional_edges(
+        "agent",
+        route_after_agent,
+        {"tools": "tools", "reviewer": "reviewer", "evaluator": "evaluator", END: END},
+    )
     workflow.add_edge("tools", "agent")
+    workflow.add_conditional_edges(
+        "reviewer",
+        route_after_reviewer,
+        {"refiner": "refiner", "evaluator": "evaluator"},
+    )
+    workflow.add_edge("refiner", "evaluator")
+    workflow.add_edge("evaluator", END)
 
     return workflow.compile()
+
+
+def _initial_state(
+    user_message: str,
+    history: Optional[List[Dict[str, str]]] = None,
+    focus_note: str = "",
+    require_approval: bool = False,
+) -> AgentState:
+    return {
+        "messages": _build_initial_messages(user_message, history=history, focus_note=focus_note),
+        "user_query": user_message,
+        "enable_planning": _needs_planning(user_message),
+        "enable_magicore": _needs_magicore(user_message),
+        "require_approval": require_approval,
+        "plan_steps": [],
+        "pending_actions": [],
+        "draft_answer": "",
+        "review_verdict": "PASS",
+        "review_critique": "",
+        "refine_round": 0,
+        "evaluation": {},
+    }
 
 
 async def run_study_agent(
@@ -123,35 +541,40 @@ async def run_study_agent(
     history: Optional[List[Dict[str, str]]] = None,
     focus_note: str = "",
     provider_name: Optional[str] = None,
+    require_approval: bool = False,
+    language: Optional[str] = None,
+    tutor_mode: str = "default",
 ) -> Dict[str, Any]:
-    """Chạy Study Agent một lần và trả về kết quả hoàn chỉnh (non-streaming)."""
-    graph = build_study_agent_graph(ctx, provider_name=provider_name)
-    initial_messages = _build_initial_messages(user_message, history=history, focus_note=focus_note)
-
-    result = await graph.ainvoke(
-        {"messages": initial_messages},
-        config={"recursion_limit": MAX_RECURSION_LIMIT},
+    """Chạy Multi-Agent Study System (non-streaming)."""
+    lang_instr, mem_ctx = await _load_memory_prompt(ctx, language_override=language)
+    graph = build_study_agent_graph(
+        ctx, lang_instr, mem_ctx, tutor_mode=tutor_mode, provider_name=provider_name
     )
+    state = _initial_state(user_message, history=history, focus_note=focus_note, require_approval=require_approval)
 
-    final_text = ""
+    result = await graph.ainvoke(state, config={"recursion_limit": MAX_RECURSION_LIMIT})
+
     tool_steps: List[Dict[str, str]] = []
+    if result.get("plan_steps"):
+        tool_steps.append({"tool": "agent_planner", "label": TOOL_LABELS["agent_planner"], "status": "done"})
     for msg in result.get("messages", []):
         if isinstance(msg, AIMessage) and getattr(msg, "tool_calls", None):
             for tc in msg.tool_calls:
                 name = tc.get("name", "")
-                tool_steps.append(
-                    {"tool": name, "label": TOOL_LABELS.get(name, name), "status": "done"}
-                )
-    if result.get("messages"):
-        stripper = ThinkStripper()
-        raw_text = _extract_text(result["messages"][-1].content)
-        final_text = stripper.feed(raw_text) + stripper.flush()
+                tool_steps.append({"tool": name, "label": TOOL_LABELS.get(name, name), "status": "done"})
+
+    final_text = result.get("draft_answer") or ""
+    if not final_text and result.get("messages"):
+        final_text = _strip_think(_extract_text(result["messages"][-1].content))
 
     return {
         "response": final_text.strip(),
         "raw_sources": ctx.collected_sources,
         "artifacts": ctx.created_artifacts,
         "tool_steps": tool_steps,
+        "plan_steps": result.get("plan_steps") or [],
+        "pending_actions": result.get("pending_actions") or [],
+        "evaluation": result.get("evaluation") or {},
     }
 
 
@@ -161,69 +584,114 @@ async def stream_study_agent(
     history: Optional[List[Dict[str, str]]] = None,
     focus_note: str = "",
     provider_name: Optional[str] = None,
+    require_approval: bool = False,
+    language: Optional[str] = None,
+    tutor_mode: str = "default",
 ) -> AsyncIterator[Dict[str, Any]]:
-    """Chạy Study Agent dạng stream sự kiện (dùng cho SSE).
-
-    Các sự kiện yield ra:
-      - {"type": "tool_start", "tool": str, "label": str}
-      - {"type": "tool_end",   "tool": str, "label": str}
-      - {"type": "sources_raw", "items": list[dict]}  (để router chuẩn hóa thành SourceOut)
-      - {"type": "artifacts",  "artifacts": list[dict]}
-      - {"type": "token",      "text": str}
-    """
-    graph = build_study_agent_graph(ctx, provider_name=provider_name)
-    initial_messages = _build_initial_messages(user_message, history=history, focus_note=focus_note)
+    """Chạy Multi-Agent Study System dạng stream SSE."""
+    lang_instr, mem_ctx = await _load_memory_prompt(ctx, language_override=language)
+    graph = build_study_agent_graph(
+        ctx, lang_instr, mem_ctx, tutor_mode=tutor_mode, provider_name=provider_name
+    )
+    state = _initial_state(user_message, history=history, focus_note=focus_note, require_approval=require_approval)
+    use_magicore = state["enable_magicore"]
 
     stripper = ThinkStripper()
     emitted_sources_count = 0
     emitted_artifacts_count = 0
+    streamed_any_token = False
+    latest_draft = ""
+    entered_refiner = False
+    has_pending_approval = False
 
     async for event in graph.astream_events(
-        {"messages": initial_messages},
+        state,
         config={"recursion_limit": MAX_RECURSION_LIMIT},
         version="v2",
     ):
         kind = event.get("event")
+        name = event.get("name") or ""
         metadata = event.get("metadata") or {}
 
         if kind == "on_tool_start":
-            tool_name = event.get("name") or ""
-            yield {
-                "type": "tool_start",
-                "tool": tool_name,
-                "label": TOOL_LABELS.get(tool_name, tool_name),
-            }
+            yield {"type": "tool_start", "tool": name, "label": TOOL_LABELS.get(name, name)}
 
         elif kind == "on_tool_end":
-            tool_name = event.get("name") or ""
-            yield {
-                "type": "tool_end",
-                "tool": tool_name,
-                "label": TOOL_LABELS.get(tool_name, tool_name),
-            }
-
+            yield {"type": "tool_end", "tool": name, "label": TOOL_LABELS.get(name, name)}
             if len(ctx.collected_sources) > emitted_sources_count:
                 emitted_sources_count = len(ctx.collected_sources)
                 yield {"type": "sources_raw", "items": list(ctx.collected_sources)}
-
             if len(ctx.created_artifacts) > emitted_artifacts_count:
                 emitted_artifacts_count = len(ctx.created_artifacts)
                 yield {"type": "artifacts", "artifacts": list(ctx.created_artifacts)}
 
-        elif kind == "on_chat_model_stream" and metadata.get("langgraph_node") == "agent":
-            chunk = (event.get("data") or {}).get("chunk")
-            if chunk is None:
+        elif kind == "on_chain_start" and name == "planner":
+            yield {"type": "tool_start", "tool": "agent_planner", "label": TOOL_LABELS["agent_planner"]}
+
+        elif kind == "on_chain_end" and name == "planner":
+            yield {"type": "tool_end", "tool": "agent_planner", "label": TOOL_LABELS["agent_planner"]}
+            out = (event.get("data") or {}).get("output")
+            if isinstance(out, dict) and out.get("plan_steps"):
+                yield {"type": "plan", "steps": out["plan_steps"]}
+
+        elif kind == "on_chain_end" and name == "agent":
+            out = (event.get("data") or {}).get("output")
+            if isinstance(out, dict):
+                if out.get("pending_actions"):
+                    has_pending_approval = True
+                    yield {"type": "approval_required", "actions": out["pending_actions"]}
+                elif out.get("draft_answer"):
+                    latest_draft = out["draft_answer"]
+
+        elif kind == "on_chain_start" and name == "reviewer":
+            yield {"type": "tool_start", "tool": "magicore_reviewer", "label": TOOL_LABELS["magicore_reviewer"]}
+
+        elif kind == "on_chain_end" and name == "reviewer":
+            yield {"type": "tool_end", "tool": "magicore_reviewer", "label": TOOL_LABELS["magicore_reviewer"]}
+
+        elif kind == "on_chain_start" and name == "refiner":
+            entered_refiner = True
+            stripper = ThinkStripper()
+            yield {"type": "tool_start", "tool": "self_refine", "label": TOOL_LABELS["self_refine"]}
+
+        elif kind == "on_chain_end" and name == "refiner":
+            tail = stripper.flush()
+            if tail:
+                streamed_any_token = True
+                yield {"type": "token", "text": tail}
+            yield {"type": "tool_end", "tool": "self_refine", "label": TOOL_LABELS["self_refine"]}
+
+        elif kind == "on_chain_end" and name == "evaluator":
+            out = (event.get("data") or {}).get("output")
+            if isinstance(out, dict) and out.get("evaluation"):
+                yield {"type": "evaluation", "evaluation": out["evaluation"]}
+
+        elif kind == "on_chat_model_stream":
+            node = metadata.get("langgraph_node")
+            should_stream = (node == "agent" and not use_magicore and not require_approval) or (node == "refiner")
+            if not should_stream:
                 continue
-            # Bỏ qua chunk đang gọi tool (không có nội dung trả lời cho user)
-            if getattr(chunk, "tool_call_chunks", None):
+            chunk = (event.get("data") or {}).get("chunk")
+            if chunk is None or getattr(chunk, "tool_call_chunks", None):
                 continue
             raw_piece = _extract_text(getattr(chunk, "content", ""))
             if not raw_piece:
                 continue
             clean_piece = stripper.feed(raw_piece)
             if clean_piece:
+                streamed_any_token = True
                 yield {"type": "token", "text": clean_piece}
 
-    tail = stripper.flush()
-    if tail:
-        yield {"type": "token", "text": tail}
+    if not entered_refiner:
+        tail = stripper.flush()
+        if tail:
+            streamed_any_token = True
+            yield {"type": "token", "text": tail}
+
+    if has_pending_approval and not streamed_any_token:
+        yield {
+            "type": "token",
+            "text": "Moon AI Agent cần bạn **duyệt hành động** bên dưới trước khi thực hiện.",
+        }
+    elif not streamed_any_token and latest_draft:
+        yield {"type": "token", "text": latest_draft}

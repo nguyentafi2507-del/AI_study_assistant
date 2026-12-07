@@ -118,7 +118,6 @@ export default function FlashcardPage({ params }: { params: Promise<{ chatId: st
   };
 
   const handleDelete = (s: FlashcardSet) => {
-    if (!window.confirm(`Xóa bộ thẻ "${s.title}" cùng ${s.cards.length} thẻ?`)) return;
     del.mutate(s.id, {
       onSuccess: () => {
         if (s.id === setId) setSetId(null);

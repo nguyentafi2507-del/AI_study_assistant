@@ -9,15 +9,15 @@
   --bg-elevated: #1c1b4a;
   --bg-hover: #25235a;
 
-  /* Borders (viền tím mờ) */
-  --border-subtle: rgba(150, 130, 255, 0.10);
-  --border-default: rgba(150, 130, 255, 0.16);
-  --border-strong: rgba(150, 130, 255, 0.28);
+  /* Borders (viền tím rõ nét, dễ phân tách khối) */
+  --border-subtle: rgba(165, 148, 255, 0.15);
+  --border-default: rgba(165, 148, 255, 0.25);
+  --border-strong: rgba(165, 148, 255, 0.42);
 
-  /* Text */
-  --text-primary: #eeeaff;
-  --text-secondary: #a29ec9;
-  --text-muted: #6663a3;
+  /* Text (tương phản cao, rõ ràng dễ đọc trên nền tối) */
+  --text-primary: #f7f5ff;
+  --text-secondary: #cbc7e8;
+  --text-muted: #9d99c8;
 
   /* Accent gradient */
   --accent-from: #6d5efc;
@@ -55,6 +55,7 @@ body {
   background: var(--bg-primary);
   color: var(--text-primary);
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -268,4 +269,22 @@ body {
   border: none;
   border-top: 1px solid var(--border-subtle);
   margin: 1em 0;
+}
+
+/* Công thức toán học KaTeX chuẩn sách giáo khoa trên nền tối Moon */
+.prose-chat .katex {
+  font-size: 1.06em;
+  color: var(--text-primary);
+}
+.prose-chat .katex-display {
+  margin: 0.9em 0;
+  padding: 0.75em 1em;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-radius: 12px;
+  background: rgba(13, 13, 38, 0.55);
+  border: 1px solid var(--border-subtle);
+}
+.prose-chat .katex-display > .katex {
+  font-size: 1.12em;
 }

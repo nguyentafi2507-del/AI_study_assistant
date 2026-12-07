@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Upload, FileText, Trash2, Loader2, Check, X } from "lucide-react";
+import { Upload, FileText, Trash2, Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
 import {
   useConversationDocuments,
@@ -9,6 +9,7 @@ import {
   useDeleteDocument,
   DocumentItem,
 } from "@/hooks/useDocuments";
+import { DocumentClassificationPanel } from "@/components/study/DocumentClassificationBadge";
 import { useChatStore } from "@/store/chatStore";
 
 const MAX_SIZE = 50 * 1024 * 1024; // 50MB
@@ -21,52 +22,6 @@ function ProgressTrack({ children }: { children: React.ReactNode }) {
   return (
     <div className="h-2 rounded-full overflow-hidden" style={{ background: "var(--bg-tertiary)" }}>
       {children}
-    </div>
-  );
-}
-
-function StatusLine({ doc }: { doc: DocumentItem }) {
-  if (doc.status === "READY") {
-    return (
-      <div className="flex items-center gap-1 text-xs mt-1" style={{ color: "var(--success)" }}>
-        <Check size={12} /> Sẵn sàng
-        {doc.page_count ? (
-          <span style={{ color: "var(--text-muted)" }}> · {doc.page_count} trang</span>
-        ) : null}
-      </div>
-    );
-  }
-
-  if (doc.status === "ERROR") {
-    return (
-      <div className="mt-1">
-        <div className="flex items-center gap-1 text-xs" style={{ color: "var(--error)" }}>
-          <X size={12} /> Xử lý lỗi
-        </div>
-        {doc.error_message && (
-          <p className="text-[11px] mt-0.5 line-clamp-2" style={{ color: "var(--text-muted)" }}>
-            {doc.error_message}
-          </p>
-        )}
-      </div>
-    );
-  }
-
-  return (
-    <div className="mt-1.5">
-      <div className="text-xs mb-1" style={{ color: "var(--text-muted)" }}>
-        {doc.status === "PENDING" ? "Đang chờ xử lý..." : "Đang xử lý (ảnh scan có thể lâu hơn)..."}
-      </div>
-      <ProgressTrack>
-        <div
-          className="h-full w-full rounded-full"
-          style={{
-            background: "linear-gradient(90deg, transparent, var(--accent-from), transparent)",
-            backgroundSize: "200% 100%",
-            animation: "shimmer 1.4s linear infinite",
-          }}
-        />
-      </ProgressTrack>
     </div>
   );
 }
@@ -107,7 +62,7 @@ export function RightPanel() {
   };
 
   const handleDelete = (doc: DocumentItem) => {
-    if (window.confirm(`Xóa tài liệu "${doc.title}"?`)) remove.mutate(doc.id);
+    remove.mutate(doc.id);
   };
 
   return (
@@ -241,7 +196,7 @@ export function RightPanel() {
                 >
                   {doc.title}
                 </p>
-                <StatusLine doc={doc} />
+                <DocumentClassificationPanel doc={doc} compact />
               </div>
               <button
                 type="button"

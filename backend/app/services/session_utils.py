@@ -10,41 +10,74 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.document import Document, DocumentStatus
+from app.models.document import Document, DocumentApprovalStatus, DocumentStatus
 from app.models.study_content import Quiz, FlashcardSet, Summary
 
 
 async def get_ready_document(
     db: AsyncSession, document_id: uuid.UUID, user_id: uuid.UUID, conversation_id: str
 ) -> Document:
-    """Tài liệu phải: đúng người dùng, đúng đoạn chat, đã READY.
-    Chặn việc tạo nội dung của đoạn chat A từ tài liệu của đoạn chat B."""
+    """Tài liệu phải: đúng người dùng, thuộc đoạn chat hoặc Workspace của đoạn chat, đã APPROVED và READY."""
+    from app.services import workspace_service
+
+    ws_id = await workspace_service.validate_conversation_workspace(
+        db, user_id, workspace_id=None, conversation_id=conversation_id
+    )
+    allowed_ids = await workspace_service.resolve_authorized_document_ids(
+        db=db,
+        user_id=user_id,
+        workspace_id=ws_id,
+        conversation_id=conversation_id,
+        document_scope="workspace",
+        only_ready=False,
+    )
+    if document_id not in set(allowed_ids):
+        raise HTTPException(status_code=404, detail="Tài liệu không thuộc không gian / đoạn chat này hoặc chưa được duyệt.")
     doc = (
         await db.execute(
             select(Document).where(
                 Document.id == document_id,
                 Document.user_id == user_id,
-                Document.conversation_id == conversation_id,
+                Document.deleted_at.is_(None),
             )
         )
     ).scalar_one_or_none()
     if doc is None:
         raise HTTPException(status_code=404, detail="Tài liệu không thuộc đoạn chat này.")
-    if doc.status != DocumentStatus.READY.value:
-        raise HTTPException(status_code=400, detail="Tài liệu chưa sẵn sàng, hãy chờ đến khi hiện 'Sẵn sàng'.")
+    if doc.approval_status != DocumentApprovalStatus.APPROVED.value or doc.status != DocumentStatus.READY.value:
+        raise HTTPException(
+            status_code=400,
+            detail="Tài liệu chưa được duyệt hoặc chưa sẵn sàng, hãy duyệt và chờ đến khi hiện 'Sẵn sàng'.",
+        )
     return doc
 
 
 async def get_ready_documents(
     db: AsyncSession, user_id: uuid.UUID, conversation_id: str, document_ids: List[uuid.UUID] | None = None
 ) -> List[Document]:
+    from app.services import workspace_service
+
+    ws_id = await workspace_service.validate_conversation_workspace(
+        db, user_id, workspace_id=None, conversation_id=conversation_id
+    )
+    allowed_ids = await workspace_service.resolve_authorized_document_ids(
+        db=db,
+        user_id=user_id,
+        workspace_id=ws_id,
+        conversation_id=conversation_id,
+        selected_document_ids=document_ids,
+        document_scope="selected" if document_ids else "workspace",
+        only_ready=True,
+    )
+    if not allowed_ids:
+        raise HTTPException(status_code=400, detail="Không gian / đoạn chat này chưa có tài liệu đã duyệt và sẵn sàng.")
     stmt = select(Document).where(
         Document.user_id == user_id,
-        Document.conversation_id == conversation_id,
+        Document.id.in_(allowed_ids),
+        Document.deleted_at.is_(None),
+        Document.approval_status == DocumentApprovalStatus.APPROVED.value,
         Document.status == DocumentStatus.READY.value,
     )
-    if document_ids:
-        stmt = stmt.where(Document.id.in_(document_ids))
     docs = list((await db.execute(stmt)).scalars().all())
     if not docs:
         raise HTTPException(status_code=400, detail="Đoạn chat này chưa có tài liệu sẵn sàng.")

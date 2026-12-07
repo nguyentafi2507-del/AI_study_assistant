@@ -76,6 +76,68 @@ class ProgressSummary(BaseModel):
     total_cards: int
     mastered_cards: int  # box >= 3
     due_cards_count: int
+    total_paths: int = 0
+    completed_steps: int = 0
+    total_steps: int = 0
+    mastery_percent: float = 0.0
+
+
+class QuizAttemptTrend(BaseModel):
+    quiz_id: uuid.UUID
+    title: str
+    score: int
+    total_questions: int
+    percent: float
+    duration_seconds: int
+    attempted_at: datetime
+
+
+class QuizPerformanceOut(BaseModel):
+    total_attempts: int = 0
+    avg_percent: Optional[float] = None
+    best_percent: Optional[float] = None
+    pass_rate: Optional[float] = None  # % lượt thi đạt >= 70%
+    recent_attempts: List[QuizAttemptTrend] = Field(default_factory=list)
+
+
+class ActivityBreakdownItem(BaseModel):
+    activity_type: str
+    minutes: float
+    percent: float
+    sessions: int
+
+
+class LearningPathProgressItem(BaseModel):
+    id: uuid.UUID
+    title: str
+    goal: str
+    status: str
+    completed_steps: int
+    total_steps: int
+    progress_percent: float
+    next_step_topic: Optional[str] = None
+
+
+class TopicMasteryItem(BaseModel):
+    title: str
+    source: str  # "flashcards" | "quiz" | "learning_path"
+    mastery_percent: float
+    detail: str
+
+
+class KnowledgeMasteryOut(BaseModel):
+    overall_percent: float = 0.0
+    level_label: str = "Mới bắt đầu"
+    topics: List[TopicMasteryItem] = Field(default_factory=list)
+
+
+class WeaknessItem(BaseModel):
+    category: str  # "quiz" | "flashcard" | "learning_path"
+    title: str
+    detail: str
+    severity: str  # "high" | "medium" | "low"
+    action_label: str
+    action_slug: str  # "quiz" | "flashcards" | "learning-path" | "adaptive"
 
 
 class DashboardOut(BaseModel):
@@ -84,3 +146,8 @@ class DashboardOut(BaseModel):
     leitner: List[LeitnerBox]
     due_cards: List[DueCard]
     history: List[HistoryItem]
+    quiz_performance: QuizPerformanceOut = Field(default_factory=QuizPerformanceOut)
+    activity_breakdown: List[ActivityBreakdownItem] = Field(default_factory=list)
+    learning_paths: List[LearningPathProgressItem] = Field(default_factory=list)
+    knowledge_mastery: KnowledgeMasteryOut = Field(default_factory=KnowledgeMasteryOut)
+    weaknesses: List[WeaknessItem] = Field(default_factory=list)
