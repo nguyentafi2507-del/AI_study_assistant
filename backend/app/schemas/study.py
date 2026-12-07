@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import List, Optional
+from typing import List, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 ConversationId = Field(..., min_length=1, max_length=64, description="ID đoạn chat chứa tài liệu")
@@ -13,6 +13,21 @@ class QuizGenerateRequest(BaseModel):
     document_id: Optional[uuid.UUID] = None
     num_questions: int = Field(5, ge=1, le=20, description="Số lượng câu hỏi (từ 1 đến 20)")
     difficulty: str = Field("medium", pattern="^(easy|medium|hard)$", description="Độ khó: easy, medium, hard")
+
+
+class QuizQuestionInput(BaseModel):
+    question_text: str = Field(..., min_length=1)
+    question_type: Literal["MCQ", "TRUE_FALSE", "MULTI_SELECT", "OPEN"] = "MCQ"
+    options: Optional[List[str]] = None
+    correct_answer: str = Field(..., min_length=1)
+    explanation: Optional[str] = None
+
+
+class QuizManualCreateRequest(BaseModel):
+    conversation_id: str = ConversationId
+    title: str = Field(..., min_length=1, max_length=255)
+    difficulty: Literal["easy", "medium", "hard"] = "medium"
+    questions: List[QuizQuestionInput] = Field(..., min_length=1, max_length=50)
 
 
 class QuizQuestionSchema(BaseModel):
@@ -70,7 +85,39 @@ class FlashcardSetSchema(BaseModel):
 class FlashcardReviewRequest(BaseModel):
     conversation_id: str = ConversationId
     card_id: uuid.UUID
-    know: bool  # True nếu biết (lên hộp), False nếu quên (về hộp 1)
+    know: bool = True  # Tương thích ngược: True = nhớ, False = quên
+    rating: Optional[Literal["forgot", "hard", "good", "easy"]] = None  # 4 mức đánh giá Leitner
+
+
+class FlashcardInput(BaseModel):
+    front: str = Field(..., min_length=1)
+    back: str = Field(..., min_length=1)
+    mnemonic_hint: Optional[str] = None
+
+
+class FlashcardManualCreateRequest(BaseModel):
+    conversation_id: str = ConversationId
+    title: str = Field(..., min_length=1, max_length=255)
+    cards: List[FlashcardInput] = Field(..., min_length=1, max_length=100)
+
+
+class FlashcardUpdateRequest(BaseModel):
+    conversation_id: str = ConversationId
+    front: Optional[str] = Field(None, min_length=1)
+    back: Optional[str] = Field(None, min_length=1)
+    mnemonic_hint: Optional[str] = None
+
+
+class QuizMistakeItem(BaseModel):
+    question_text: str = Field(..., min_length=1)
+    correct_answer: str = Field(..., min_length=1)
+    explanation: Optional[str] = None
+
+
+class FlashcardsFromMistakesRequest(BaseModel):
+    conversation_id: str = ConversationId
+    quiz_title: str = Field(..., min_length=1, max_length=200)
+    mistakes: List[QuizMistakeItem] = Field(..., min_length=1, max_length=50)
 
 
 # --- Summary Schemas ---

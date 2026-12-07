@@ -19,6 +19,8 @@ import {
   Trophy,
   Sparkles,
   FileText,
+  Pencil,
+  Trash2,
 } from "lucide-react";
 import { RightPanel } from "@/components/layout/RightPanel";
 import { CollapsibleCard } from "@/components/study/CollapsibleCard";
@@ -26,11 +28,15 @@ import { CompletionCard, type Suggestion } from "@/components/study/CompletionCa
 import { ExportMenu } from "@/components/study/ExportMenu";
 import { StepChatPanel } from "@/components/study/StepChatPanel";
 import {
+  useAddPathStep,
+  useCreateManualLearningPath,
   useDeleteLearningPath,
+  useDeletePathStep,
   useGenerateLearningPath,
   useGenerateLesson,
   useLearningPaths,
   useReadyDocs,
+  useUpdatePathStep,
 } from "@/hooks/useStudy";
 import { useStudyTimer } from "@/hooks/useProgress";
 import type { LearningPath } from "@/types/study";
@@ -72,10 +78,27 @@ export default function LearningPathPage({ params }: { params: Promise<{ chatId:
   const { data: paths = [], isLoading } = useLearningPaths(chatId);
   const readyDocs = useReadyDocs(chatId);
   const generate = useGenerateLearningPath(chatId);
+  const createManualPath = useCreateManualLearningPath(chatId);
+  const addStep = useAddPathStep(chatId);
+  const updateStep = useUpdatePathStep(chatId);
+  const deleteStep = useDeletePathStep(chatId);
   const lesson = useGenerateLesson(chatId);
   const del = useDeleteLearningPath(chatId);
 
   const [showForm, setShowForm] = useState(false);
+  const [createMode, setCreateMode] = useState<"ai" | "manual">("ai");
+  const [manualTitle, setManualTitle] = useState("");
+  const [manualGoal, setManualGoal] = useState("");
+  const [manualSteps, setManualSteps] = useState<{ topic: string; description: string; estimated_duration_minutes: number }[]>([
+    { topic: "", description: "", estimated_duration_minutes: 30 },
+    { topic: "", description: "", estimated_duration_minutes: 30 },
+  ]);
+  const [editingStepId, setEditingStepId] = useState<string | null>(null);
+  const [editStepTopic, setEditStepTopic] = useState("");
+  const [editStepDesc, setEditStepDesc] = useState("");
+  const [addingStepPathId, setAddingStepPathId] = useState<string | null>(null);
+  const [newStepTopic, setNewStepTopic] = useState("");
+  const [newStepDesc, setNewStepDesc] = useState("");
   const [goal, setGoal] = useState("");
   const [deadline, setDeadline] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
@@ -358,20 +381,111 @@ export default function LearningPathPage({ params }: { params: Promise<{ chatId:
                       <h3 className="text-[15px] font-semibold" style={{ color: "var(--text-primary)" }}>
                         <span style={{ color: "var(--text-secondary)" }}>Chặng {idx + 1}: </span>
                         {step.topic}
-                        {isActive && (
+                        {done ? (
                           <span
                             className="ml-2 text-[11px] px-2 py-0.5 rounded-full font-medium"
-                            style={{ background: "rgba(99,102,241,0.25)", color: "var(--text-primary)" }}
+                            style={{ background: "rgba(34,197,94,0.2)", color: "#86efac" }}
+                          >
+                            Hoàn thành
+                          </span>
+                        ) : isActive ? (
+                          <span
+                            className="ml-2 text-[11px] px-2 py-0.5 rounded-full font-medium"
+                            style={{ background: "rgba(99,102,241,0.25)", color: "#e9d5ff" }}
                           >
                             Đang học
                           </span>
+                        ) : (
+                          <span
+                            className="ml-2 text-[11px] px-2 py-0.5 rounded-full font-medium"
+                            style={{ background: "rgba(255,255,255,0.06)", color: "var(--text-muted)" }}
+                          >
+                            Sắp tới
+                          </span>
                         )}
                       </h3>
-                      <div className="flex items-center gap-1 text-xs flex-shrink-0" style={{ color: "var(--text-secondary)" }}>
-                        <Clock size={12} />
-                        {formatDuration(step.estimated_duration_minutes)}
+                      <div className="flex items-center gap-2 text-xs flex-shrink-0" style={{ color: "var(--text-secondary)" }}>
+                        <span className="inline-flex items-center gap-1">
+                          <Clock size={12} />
+                          {formatDuration(step.estimated_duration_minutes)}
+                        </span>
+                        <span
+                          role="button"
+                          tabIndex={0}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditingStepId(step.id);
+                            setEditStepTopic(step.topic);
+                            setEditStepDesc(step.description ?? "");
+                          }}
+                          title="Chỉnh sửa chặng"
+                          className="p-1 rounded hover:bg-white/10"
+                        >
+                          <Pencil size={12} />
+                        </span>
+                        {steps.length > 1 && (
+                          <span
+                            role="button"
+                            tabIndex={0}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              deleteStep.mutate(step.id);
+                            }}
+                            title="Xóa chặng"
+                            className="p-1 rounded hover:bg-red-500/15 text-red-300"
+                          >
+                            <Trash2 size={12} />
+                          </span>
+                        )}
                       </div>
                     </div>
+                    {editingStepId === step.id && (
+                      <div
+                        className="mt-3 p-3 rounded-xl space-y-2"
+                        style={{ background: "rgba(8,8,24,0.7)", border: "1px solid var(--border-default)" }}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <input
+                          value={editStepTopic}
+                          onChange={(e) => setEditStepTopic(e.target.value)}
+                          placeholder="Tên chặng..."
+                          className="w-full px-3 py-1.5 rounded-lg text-xs focus:outline-none"
+                          style={inputStyle}
+                        />
+                        <input
+                          value={editStepDesc}
+                          onChange={(e) => setEditStepDesc(e.target.value)}
+                          placeholder="Mô tả chặng..."
+                          className="w-full px-3 py-1.5 rounded-lg text-xs focus:outline-none"
+                          style={inputStyle}
+                        />
+                        <div className="flex justify-end gap-2">
+                          <span
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => setEditingStepId(null)}
+                            className="px-2.5 py-1 rounded-lg text-xs hover:bg-white/10"
+                            style={{ color: "var(--text-secondary)" }}
+                          >
+                            Hủy
+                          </span>
+                          <span
+                            role="button"
+                            tabIndex={0}
+                            onClick={() =>
+                              updateStep.mutate(
+                                { stepId: step.id, topic: editStepTopic.trim(), description: editStepDesc.trim() },
+                                { onSuccess: () => setEditingStepId(null) }
+                              )
+                            }
+                            className="px-3 py-1 rounded-lg text-xs font-semibold text-white"
+                            style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
+                          >
+                            Lưu
+                          </span>
+                        </div>
+                      </div>
+                    )}
                     {step.description && (
                       <p className="text-sm mt-1.5" style={{ color: "var(--text-secondary)" }}>
                         {step.description}
@@ -413,6 +527,67 @@ export default function LearningPathPage({ params }: { params: Promise<{ chatId:
                 </p>
               </div>
             )}
+
+            {/* Nút thêm chặng mới vào lộ trình */}
+            <div className="pl-12 pt-1">
+              {addingStepPathId === path.id ? (
+                <div className="card-night p-4 space-y-2.5">
+                  <input
+                    value={newStepTopic}
+                    onChange={(e) => setNewStepTopic(e.target.value)}
+                    placeholder="Tên chặng học mới..."
+                    className="w-full px-3 py-2 rounded-xl text-sm focus:outline-none"
+                    style={inputStyle}
+                  />
+                  <input
+                    value={newStepDesc}
+                    onChange={(e) => setNewStepDesc(e.target.value)}
+                    placeholder="Mô tả ngắn (không bắt buộc)..."
+                    className="w-full px-3 py-1.5 rounded-xl text-xs focus:outline-none"
+                    style={inputStyle}
+                  />
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setAddingStepPathId(null)}
+                      className="px-3 py-1.5 rounded-lg text-xs hover:bg-white/10 cursor-pointer"
+                      style={{ color: "var(--text-secondary)" }}
+                    >
+                      Hủy
+                    </button>
+                    <button
+                      type="button"
+                      disabled={addStep.isPending || !newStepTopic.trim()}
+                      onClick={() =>
+                        addStep.mutate(
+                          { pathId: path.id, topic: newStepTopic.trim(), description: newStepDesc.trim() || undefined },
+                          {
+                            onSuccess: () => {
+                              setNewStepTopic("");
+                              setNewStepDesc("");
+                              setAddingStepPathId(null);
+                            },
+                          }
+                        )
+                      }
+                      className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                      style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
+                    >
+                      Thêm chặng
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setAddingStepPathId(path.id)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold hover:bg-white/5 cursor-pointer"
+                  style={{ color: "#c4b5fd", border: "1px dashed var(--border-default)" }}
+                >
+                  <Plus size={13} /> Thêm chặng học vào lộ trình này
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </>
@@ -463,6 +638,139 @@ export default function LearningPathPage({ params }: { params: Promise<{ chatId:
 
         {showForm && (
           <div className="card-night p-5 mb-6 space-y-4">
+            <div className="inline-flex gap-1 p-1 rounded-xl" style={{ background: "rgba(8,8,24,0.7)", border: "1px solid var(--border-subtle)" }}>
+              <button
+                type="button"
+                onClick={() => setCreateMode("ai")}
+                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                style={
+                  createMode === "ai"
+                    ? { background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))", color: "white" }
+                    : { color: "var(--text-secondary)" }
+                }
+              >
+                AI tạo lộ trình
+              </button>
+              <button
+                type="button"
+                onClick={() => setCreateMode("manual")}
+                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                style={
+                  createMode === "manual"
+                    ? { background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))", color: "white" }
+                    : { color: "var(--text-secondary)" }
+                }
+              >
+                Tự tạo lộ trình thủ công
+              </button>
+            </div>
+
+            {createMode === "manual" ? (
+              <div className="space-y-3">
+                <input
+                  value={manualTitle}
+                  onChange={(e) => setManualTitle(e.target.value)}
+                  placeholder="Tên lộ trình học..."
+                  className="w-full px-3.5 py-2 rounded-xl text-sm focus:outline-none"
+                  style={inputStyle}
+                />
+                <input
+                  value={manualGoal}
+                  onChange={(e) => setManualGoal(e.target.value)}
+                  placeholder="Mục tiêu cần đạt..."
+                  className="w-full px-3.5 py-2 rounded-xl text-sm focus:outline-none"
+                  style={inputStyle}
+                />
+                {manualSteps.map((ms, idx) => (
+                  <div
+                    key={idx}
+                    className="p-3 rounded-xl space-y-2"
+                    style={{ background: "rgba(8,8,24,0.55)", border: "1px solid var(--border-subtle)" }}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold" style={{ color: "#c4b5fd" }}>Chặng {idx + 1}</span>
+                      {manualSteps.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => setManualSteps((prev) => prev.filter((_, i) => i !== idx))}
+                          className="p-1 text-red-300 hover:bg-red-500/15 rounded cursor-pointer"
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      value={ms.topic}
+                      onChange={(e) =>
+                        setManualSteps((prev) =>
+                          prev.map((it, i) => (i === idx ? { ...it, topic: e.target.value } : it))
+                        )
+                      }
+                      placeholder="Tên chủ đề chặng học..."
+                      className="w-full px-3 py-1.5 rounded-lg text-xs focus:outline-none"
+                      style={inputStyle}
+                    />
+                    <input
+                      value={ms.description}
+                      onChange={(e) =>
+                        setManualSteps((prev) =>
+                          prev.map((it, i) => (i === idx ? { ...it, description: e.target.value } : it))
+                        )
+                      }
+                      placeholder="Mô tả nội dung (không bắt buộc)..."
+                      className="w-full px-3 py-1.5 rounded-lg text-xs focus:outline-none"
+                      style={inputStyle}
+                    />
+                  </div>
+                ))}
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setManualSteps((prev) => [...prev, { topic: "", description: "", estimated_duration_minutes: 30 }])
+                    }
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold hover:bg-white/10 cursor-pointer"
+                    style={{ color: "#c4b5fd", border: "1px solid var(--border-default)" }}
+                  >
+                    <Plus size={12} /> Thêm chặng
+                  </button>
+                  <button
+                    type="button"
+                    disabled={createManualPath.isPending || !manualTitle.trim() || !manualGoal.trim()}
+                    onClick={() => {
+                      const valid = manualSteps
+                        .map((s) => ({
+                          topic: s.topic.trim(),
+                          description: s.description.trim() || undefined,
+                          estimated_duration_minutes: s.estimated_duration_minutes,
+                        }))
+                        .filter((s) => s.topic);
+                      if (!valid.length) return;
+                      createManualPath.mutate(
+                        { title: manualTitle.trim(), goal: manualGoal.trim(), steps: valid },
+                        {
+                          onSuccess: () => {
+                            setManualTitle("");
+                            setManualGoal("");
+                            setManualSteps([
+                              { topic: "", description: "", estimated_duration_minutes: 30 },
+                              { topic: "", description: "", estimated_duration_minutes: 30 },
+                            ]);
+                            setShowForm(false);
+                          },
+                        }
+                      );
+                    }}
+                    className="inline-flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-semibold text-white disabled:opacity-50 cursor-pointer"
+                    style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
+                  >
+                    {createManualPath.isPending && <Loader2 size={14} className="animate-spin" />}
+                    Lưu lộ trình
+                  </button>
+                </div>
+              </div>
+            ) : (
+            <>
             <label className="block text-sm" style={{ color: "var(--text-secondary)" }}>
               Mục tiêu học tập / chủ đề
               <textarea
@@ -569,6 +877,8 @@ export default function LearningPathPage({ params }: { params: Promise<{ chatId:
               {generate.isPending && <Loader2 size={14} className="animate-spin" />}
               {generate.isPending ? "AI đang lập lộ trình..." : "Tạo lộ trình"}
             </button>
+            </>
+            )}
           </div>
         )}
 

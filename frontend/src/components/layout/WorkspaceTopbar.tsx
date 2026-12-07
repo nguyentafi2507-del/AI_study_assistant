@@ -2,20 +2,26 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ChevronRight,
   FolderKanban,
   Home,
+  LogOut,
   Pencil,
 } from "lucide-react";
+import toast from "react-hot-toast";
 import { useChat } from "@/hooks/useChat";
 import { useWorkspaceByConversation } from "@/hooks/useStudyWorkspaces";
 import { GlobalSearchButton, NotificationBell } from "@/components/layout/GlobalUtilities";
 import { UserAvatarButton } from "@/components/layout/UserAvatarButton";
+import { useChatStore } from "@/store/chatStore";
+import { useWorkspaceStore } from "@/store/workspaceStore";
 
 /** Thanh đầu trang dùng chung cho mọi màn hình bên trong một cuộc trò chuyện,
  *  đồng bộ kính mờ + bảng màu bầu trời đêm với Trang chủ Moon. */
 export function WorkspaceTopbar({ chatId }: { chatId: string }) {
+  const router = useRouter();
   const { activeConversation, updateConversationTitle } = useChat();
   const { data: activeWorkspace } = useWorkspaceByConversation(chatId);
   const [editing, setEditing] = useState(false);
@@ -124,8 +130,25 @@ export function WorkspaceTopbar({ chatId }: { chatId: string }) {
         </div>
       </div>
 
-      {/* Tìm kiếm toàn cục + Thông báo + Avatar người dùng */}
+      {/* Tìm kiếm toàn cục + Thông báo + Thoát không gian + Avatar người dùng */}
       <div className="flex items-center gap-2 flex-shrink-0">
+        {activeWorkspace && (
+          <button
+            type="button"
+            onClick={() => {
+              useWorkspaceStore.getState().clearActiveWorkspace();
+              useChatStore.getState().setActiveConversation(null);
+              toast.success("Đã thoát khỏi không gian học tập");
+              router.push("/chat");
+            }}
+            title="Thoát khỏi không gian học tập hiện tại"
+            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold hover:bg-red-500/15 transition cursor-pointer"
+            style={{ color: "#fca5a5", border: "1px solid rgba(248, 113, 113, 0.35)" }}
+          >
+            <LogOut size={12} />
+            Thoát
+          </button>
+        )}
         <GlobalSearchButton />
         <NotificationBell />
         <UserAvatarButton size={32} triggerVariant="topbar" />

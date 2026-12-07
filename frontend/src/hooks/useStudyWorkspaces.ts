@@ -3,6 +3,8 @@ import toast from "react-hot-toast";
 import api from "@/lib/api";
 import { Document } from "@/types/document";
 import { DOCS_KEY } from "@/hooks/useDocuments";
+import { useChatStore } from "@/store/chatStore";
+import { useWorkspaceStore } from "@/store/workspaceStore";
 
 export interface StudyWorkspace {
   id: string;
@@ -62,6 +64,23 @@ export function useStudyWorkspace(workspaceId: string) {
   });
 }
 
+export interface RecentWorkspaceConversation {
+  id: string;
+  title: string;
+  workspace_id: string;
+  workspace_name: string;
+  updated_at: string | null;
+}
+
+export function useRecentWorkspaceConversations() {
+  return useQuery<RecentWorkspaceConversation[]>({
+    queryKey: ["study-workspace-recent-convs"],
+    queryFn: async () =>
+      (await api.get<RecentWorkspaceConversation[]>("/workspaces/conversations/recent")).data,
+    staleTime: 30_000,
+  });
+}
+
 export function useWorkspaceByConversation(conversationId?: string | null) {
   return useQuery<StudyWorkspace | null>({
     queryKey: ["study-workspace-by-conv", conversationId],
@@ -111,10 +130,26 @@ export function useDeleteStudyWorkspace() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (workspaceId: string) => {
-      await api.delete(`/workspaces/${workspaceId}`);
+      const res = await api.delete<{ success: boolean; deleted_conversation_ids?: string[] }>(
+        `/workspaces/${workspaceId}`
+      );
+      return { workspaceId, deletedConversationIds: res.data?.deleted_conversation_ids ?? [] };
     },
-    onSuccess: () => {
+    onSuccess: ({ workspaceId, deletedConversationIds }) => {
+      // Nếu xóa đúng không gian đang mở thì tự thoát trạng thái đang mở
+      const wsStore = useWorkspaceStore.getState();
+      if (wsStore.activeWorkspaceId === workspaceId) {
+        wsStore.clearActiveWorkspace();
+      }
+      // Xóa luôn các cuộc trò chuyện thuộc workspace đã xóa khỏi localStorage chatStore
+      const chatStore = useChatStore.getState();
+      for (const cid of deletedConversationIds) {
+        chatStore.deleteConversation(cid);
+      }
+      qc.removeQueries({ queryKey: workspaceDetailKey(workspaceId) });
+      qc.removeQueries({ queryKey: ["study-workspace-by-conv"] });
       qc.invalidateQueries({ queryKey: WORKSPACES_KEY });
+      qc.invalidateQueries({ queryKey: ["study-workspace-recent-convs"] });
       toast.success("Đã xóa không gian học tập (tài liệu gốc vẫn giữ trong thư viện)");
     },
     onError: () => toast.error("Không thể xóa không gian học tập"),

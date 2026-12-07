@@ -237,10 +237,39 @@ export function ChatInput({ onSend, disabled, documents = [] }: ChatInputProps) 
         <div
           className="card-night px-4 py-3 transition-all duration-200"
           style={{
-            borderColor: "var(--border-default)",
-            boxShadow: "0 8px 28px rgba(4, 3, 24, 0.45)",
+            borderColor: listening ? "rgba(248, 113, 113, 0.78)" : "var(--border-default)",
+            boxShadow: listening
+              ? "0 0 0 2px rgba(248, 113, 113, 0.22), 0 8px 28px rgba(239, 68, 68, 0.25)"
+              : "0 8px 28px rgba(4, 3, 24, 0.45)",
           }}
         >
+          {/* Thanh trạng thái Voice đang bật — cực kỳ dễ nhận biết */}
+          {listening && (
+            <div
+              className="flex items-center justify-between gap-2 px-3 py-1.5 mb-2.5 rounded-xl text-xs font-semibold"
+              style={{
+                background: "rgba(239, 68, 68, 0.16)",
+                border: "1px solid rgba(248, 113, 113, 0.45)",
+                color: "#fecaca",
+              }}
+            >
+              <span className="inline-flex items-center gap-2">
+                <span className="relative flex h-2.5 w-2.5">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500" />
+                </span>
+                Micro đang BẬT · Hãy nói câu hỏi của bạn...
+              </span>
+              <button
+                type="button"
+                onClick={toggleVoice}
+                className="px-2 py-0.5 rounded-md text-[11px] font-bold hover:bg-red-500/25 transition cursor-pointer"
+                style={{ color: "#fee2e2", border: "1px solid rgba(248,113,113,0.45)" }}
+              >
+                Dừng nói
+              </button>
+            </div>
+          )}
           {/* Các thẻ đã gắn */}
           {mentions.length > 0 && (
             <div className="flex flex-wrap gap-1.5 mb-2">
@@ -285,14 +314,35 @@ export function ChatInput({ onSend, disabled, documents = [] }: ChatInputProps) 
               type="button"
               onClick={toggleVoice}
               disabled={disabled}
-              title={listening ? "Dừng ghi âm giọng nói" : "Nhập bằng giọng nói (Voice STT)"}
-              className="flex items-center justify-center w-9 h-9 rounded-xl flex-shrink-0 transition-colors hover:bg-white/5 disabled:opacity-40"
-              style={{
-                color: listening ? "#f87171" : "var(--text-muted)",
-                background: listening ? "rgba(248,113,113,0.16)" : "transparent",
-              }}
+              aria-pressed={listening}
+              title={listening ? "Micro đang BẬT — Nhấn để dừng ghi âm" : "Bật nhập bằng giọng nói (Voice)"}
+              className="inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl text-xs font-semibold flex-shrink-0 transition-all hover:brightness-110 disabled:opacity-40 cursor-pointer"
+              style={
+                listening
+                  ? {
+                      color: "#ffffff",
+                      background: "linear-gradient(135deg, #ef4444, #dc2626)",
+                      border: "1px solid rgba(252, 165, 165, 0.65)",
+                      boxShadow: "0 0 14px rgba(239, 68, 68, 0.48)",
+                    }
+                  : {
+                      color: "var(--text-secondary)",
+                      background: "rgba(255, 255, 255, 0.04)",
+                      border: "1px solid var(--border-subtle)",
+                    }
+              }
             >
-              {listening ? <MicOff size={16} className="animate-pulse" /> : <Mic size={16} />}
+              {listening ? (
+                <>
+                  <MicOff size={14} className="animate-pulse" />
+                  <span>Đang nghe</span>
+                </>
+              ) : (
+                <>
+                  <Mic size={14} />
+                  <span className="hidden sm:inline">Voice</span>
+                </>
+              )}
             </button>
 
             <button

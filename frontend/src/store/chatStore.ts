@@ -108,6 +108,7 @@ interface ChatState {
 
   createSession: (conversationId: string) => ChatSession;
   setActiveSession: (conversationId: string, sessionId: string) => void;
+  renameSession: (conversationId: string, sessionId: string, title: string) => void;
   deleteSession: (conversationId: string, sessionId: string) => void;
   addMessage: (
     conversationId: string,
@@ -206,6 +207,20 @@ export const useChatStore = create<ChatState>()(
         set((s) => ({
           conversations: s.conversations.map((c) =>
             c.id === conversationId ? { ...c, activeSessionId: sessionId } : c
+          ),
+        })),
+
+      renameSession: (conversationId, sessionId, title) =>
+        set((s) => ({
+          conversations: s.conversations.map((c) =>
+            c.id === conversationId
+              ? {
+                  ...c,
+                  sessions: c.sessions.map((sess) =>
+                    sess.id === sessionId ? { ...sess, title: title.trim() || sess.title } : sess
+                  ),
+                }
+              : c
           ),
         })),
 

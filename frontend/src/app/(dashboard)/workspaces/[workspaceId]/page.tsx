@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useRef, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -14,6 +14,7 @@ import {
   FolderKanban,
   Link2,
   Loader2,
+  LogOut,
   Map,
   MessageSquare,
   Plus,
@@ -37,6 +38,8 @@ import {
   useWorkspaceProgress,
 } from "@/hooks/useStudyWorkspaces";
 import { useChatStore } from "@/store/chatStore";
+import { useWorkspaceStore } from "@/store/workspaceStore";
+import toast from "react-hot-toast";
 
 type TabId = "documents" | "conversations" | "progress";
 
@@ -64,6 +67,11 @@ export default function StudyWorkspaceDetailPage({
   const unlinkDoc = useUnlinkWorkspaceDocument(workspaceId);
   const createConv = useCreateWorkspaceConversation(workspaceId);
   const ensureConversation = useChatStore((s) => s.ensureConversation);
+  const { setActiveWorkspaceId, clearActiveWorkspace } = useWorkspaceStore();
+
+  useEffect(() => {
+    if (workspaceId) setActiveWorkspaceId(workspaceId);
+  }, [workspaceId, setActiveWorkspaceId]);
 
   const wsDocIds = new Set(wsDocs.map((d) => d.id));
   const attachableDocs = allDocs.filter((d) => !wsDocIds.has(d.id));
@@ -111,13 +119,38 @@ export default function StudyWorkspaceDetailPage({
               <ArrowLeft size={13} />
               Workspaces
             </Link>
-            <FolderKanban size={18} className="flex-shrink-0" style={{ color: "#c4b5fd" }} />
+            <span
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold flex-shrink-0"
+              style={{
+                background: "rgba(34, 197, 94, 0.14)",
+                border: "1px solid rgba(74, 222, 128, 0.4)",
+                color: "#86efac",
+              }}
+            >
+              <span className="w-2 h-2 rounded-full bg-emerald-400" />
+              Đang ở không gian:
+            </span>
             <h1 className="text-base font-bold truncate" style={{ color: "var(--text-primary)" }}>
               {ws?.name ?? "Không gian học tập"}
             </h1>
           </div>
 
           <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                clearActiveWorkspace();
+                useChatStore.getState().setActiveConversation(null);
+                toast.success("Đã thoát khỏi không gian học tập");
+                router.push("/workspaces");
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold hover:bg-red-500/15 transition cursor-pointer"
+              style={{ color: "#fca5a5", border: "1px solid rgba(248, 113, 113, 0.35)" }}
+              title="Thoát khỏi không gian học tập hiện tại"
+            >
+              <LogOut size={13} />
+              Thoát không gian
+            </button>
             <GlobalSearchButton />
             <NotificationBell />
             <UserAvatarButton size={34} triggerVariant="topbar" />

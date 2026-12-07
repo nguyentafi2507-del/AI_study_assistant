@@ -1,4 +1,4 @@
-﻿# app/api/v1/learning_path.py
+# app/api/v1/learning_path.py
 # Lộ trình học gắn theo đoạn chat (conversation_id):
 #   POST   /learning-path/generate
 #   GET    /learning-path?conversation_id=
@@ -73,6 +73,214 @@ async def list_paths(
     current_user: User = Depends(get_current_active_user),
 ):
     return await learning_path_service.list_learning_paths(db, current_user.id, conversation_id)
+
+
+from pydantic import BaseModel as _BaseModel, Field as _Field
+from typing import Optional as _Optional
+
+
+class _ManualStepIn(_BaseModel):
+    topic: str = _Field(..., min_length=1, max_length=255)
+    description: _Optional[str] = None
+    objectives: _Optional[List[str]] = None
+    estimated_duration_minutes: int = _Field(30, ge=5, le=600)
+
+
+class _ManualPathCreate(_BaseModel):
+    conversation_id: str = _Field(..., min_length=1, max_length=64)
+    title: str = _Field(..., min_length=1, max_length=255)
+    goal: str = _Field(..., min_length=1)
+    steps: List[_ManualStepIn] = _Field(..., min_length=1, max_length=20)
+
+
+class _StepUpdateIn(_BaseModel):
+    topic: _Optional[str] = _Field(None, min_length=1, max_length=255)
+    description: _Optional[str] = None
+    objectives: _Optional[List[str]] = None
+    estimated_duration_minutes: _Optional[int] = _Field(None, ge=5, le=600)
+
+
+@router.post("/manual", response_model=LearningPathSchema, summary="Tự tạo lộ trình học thủ công")
+async def create_manual_path(
+    data: _ManualPathCreate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    from sqlalchemy import select
+    from sqlalchemy.orm import selectinload
+    from app.models.learning_path import LearningPath, LearningPathStep
+    from app.services import workspace_service
+
+    ws_id = await workspace_service.validate_conversation_workspace(
+        db, current_user.id, workspace_id=None, conversation_id=data.conversation_id
+    )
+    steps = [
+        LearningPathStep(
+            step_index=idx + 1,
+            topic=s.topic.strip(),
+            description=s.description.strip() if s.description else None,
+            objectives=[o.strip() for o in (s.objectives or []) if o.strip()] or None,
+            estimated_duration_minutes=s.estimated_duration_minutes,
+        )
+        for idx, s in enumerate(data.steps)
+    ]
+    lp = LearningPath(
+        user_id=current_user.id,
+        workspace_id=ws_id,
+        conversation_id=data.conversation_id,
+        title=data.title.strip()[:255],
+        goal=data.goal.strip(),
+        steps=steps,
+    )
+    db.add(lp)
+    await db.commit()
+    loaded = (
+        await db.execute(
+            select(LearningPath).where(LearningPath.id == lp.id).options(selectinload(LearningPath.steps))
+        )
+    ).scalar_one()
+    return loaded
+
+
+@router.post("/{path_id}/steps", response_model=LearningPathSchema, summary="Thêm 1 chặng mới vào lộ trình")
+async def add_path_step(
+    path_id: uuid.UUID,
+    data: _ManualStepIn,
+    conversation_id: str = ConversationQuery,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    from sqlalchemy import select
+    from sqlalchemy.orm import selectinload
+    from app.models.learning_path import LearningPath, LearningPathStep
+
+    lp = (
+        await db.execute(
+            select(LearningPath)
+            .where(
+                LearningPath.id == path_id,
+                LearningPath.user_id == current_user.id,
+                LearningPath.conversation_id == conversation_id,
+                LearningPath.deleted_at.is_(None),
+            )
+            .options(selectinload(LearningPath.steps))
+        )
+    ).scalar_one_or_none()
+    if lp is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy lộ trình học.")
+    next_idx = max((s.step_index for s in lp.steps), default=0) + 1
+    db.add(
+        LearningPathStep(
+            path_id=lp.id,
+            step_index=next_idx,
+            topic=data.topic.strip(),
+            description=data.description.strip() if data.description else None,
+            objectives=[o.strip() for o in (data.objectives or []) if o.strip()] or None,
+            estimated_duration_minutes=data.estimated_duration_minutes,
+        )
+    )
+    await db.commit()
+    return (
+        await db.execute(
+            select(LearningPath)
+            .where(LearningPath.id == lp.id)
+            .options(selectinload(LearningPath.steps))
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one()
+
+
+@router.put("/steps/{step_id}", response_model=LearningPathSchema, summary="Chỉnh sửa nội dung 1 chặng (giữ nguyên tiến độ)")
+async def update_path_step(
+    step_id: uuid.UUID,
+    data: _StepUpdateIn,
+    conversation_id: str = ConversationQuery,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    from sqlalchemy import select
+    from sqlalchemy.orm import selectinload
+    from app.models.learning_path import LearningPath, LearningPathStep
+
+    step = (
+        await db.execute(
+            select(LearningPathStep)
+            .join(LearningPath, LearningPathStep.path_id == LearningPath.id)
+            .where(
+                LearningPathStep.id == step_id,
+                LearningPath.user_id == current_user.id,
+                LearningPath.conversation_id == conversation_id,
+                LearningPath.deleted_at.is_(None),
+            )
+        )
+    ).scalar_one_or_none()
+    if step is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy chặng học.")
+    if data.topic is not None:
+        step.topic = data.topic.strip()
+    if data.description is not None:
+        step.description = data.description.strip() or None
+    if data.objectives is not None:
+        step.objectives = [o.strip() for o in data.objectives if o.strip()] or None
+    if data.estimated_duration_minutes is not None:
+        step.estimated_duration_minutes = data.estimated_duration_minutes
+    await db.commit()
+    return (
+        await db.execute(
+            select(LearningPath)
+            .where(LearningPath.id == step.path_id)
+            .options(selectinload(LearningPath.steps))
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one()
+
+
+@router.delete("/steps/{step_id}", response_model=LearningPathSchema, summary="Xóa 1 chặng khỏi lộ trình")
+async def delete_path_step(
+    step_id: uuid.UUID,
+    conversation_id: str = ConversationQuery,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    from sqlalchemy import select
+    from sqlalchemy.orm import selectinload
+    from app.models.learning_path import LearningPath, LearningPathStep
+
+    step = (
+        await db.execute(
+            select(LearningPathStep)
+            .join(LearningPath, LearningPathStep.path_id == LearningPath.id)
+            .where(
+                LearningPathStep.id == step_id,
+                LearningPath.user_id == current_user.id,
+                LearningPath.conversation_id == conversation_id,
+                LearningPath.deleted_at.is_(None),
+            )
+        )
+    ).scalar_one_or_none()
+    if step is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy chặng học.")
+    path_id = step.path_id
+    await db.delete(step)
+    await db.flush()
+    remaining = (
+        await db.execute(
+            select(LearningPathStep)
+            .where(LearningPathStep.path_id == path_id)
+            .order_by(LearningPathStep.step_index.asc())
+        )
+    ).scalars().all()
+    for idx, st in enumerate(remaining, start=1):
+        st.step_index = idx
+    await db.commit()
+    return (
+        await db.execute(
+            select(LearningPath)
+            .where(LearningPath.id == path_id)
+            .options(selectinload(LearningPath.steps))
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one()
 
 
 @router.post("/steps/{step_id}/lesson", response_model=LearningPathSchema, summary="Sinh bài giảng cho một chặng")

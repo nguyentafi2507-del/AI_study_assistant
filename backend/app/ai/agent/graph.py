@@ -330,16 +330,16 @@ def build_study_agent_graph(
             "Nếu tài liệu không đề cập, hãy nói rõ tài liệu không có thông tin đó thay vì bịa đặt."
         )
 
-    system_msg = SystemMessage(
-        content=AGENT_SYSTEM_PROMPT.format(
-            language_instruction=language_instruction,
-            tutor_mode_instruction=tutor_mode_instruction,
-            knowledge_policy_instruction=knowledge_policy_instruction,
-            memory_context=memory_context,
-        )
+    # Dùng .replace() thay vì .format() để tuyệt đối không lỗi KeyError với dấu ngoặc nhọn LaTeX (\frac{a}{b}, \begin{cases}...)
+    system_content = (
+        AGENT_SYSTEM_PROMPT.replace("{language_instruction}", language_instruction)
+        .replace("{tutor_mode_instruction}", tutor_mode_instruction)
+        .replace("{knowledge_policy_instruction}", knowledge_policy_instruction)
+        .replace("{memory_context}", memory_context)
     )
+    system_msg = SystemMessage(content=system_content)
     refine_sys = SystemMessage(
-        content=SELF_REFINE_PROMPT.format(language_instruction=language_instruction)
+        content=SELF_REFINE_PROMPT.replace("{language_instruction}", language_instruction)
     )
 
     async def planner_node(state: AgentState) -> Dict[str, Any]:

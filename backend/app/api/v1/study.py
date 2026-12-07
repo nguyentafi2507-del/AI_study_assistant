@@ -26,10 +26,15 @@ from app.models.user import User
 from app.models.document import Document, DocumentStatus
 from app.schemas.study import (
     FlashcardGenerateRequest,
+    FlashcardInput,
+    FlashcardManualCreateRequest,
     FlashcardReviewRequest,
     FlashcardSchema,
     FlashcardSetSchema,
+    FlashcardsFromMistakesRequest,
+    FlashcardUpdateRequest,
     QuizGenerateRequest,
+    QuizManualCreateRequest,
     QuizSchema,
     SummaryGenerateRequest,
     SummarySchema,
@@ -444,13 +449,141 @@ async def get_flashcard_set(
     return await flashcard_service.get_flashcard_set(db, set_id, current_user.id, conversation_id)
 
 
-@router.post("/flashcards/review", response_model=FlashcardSchema, summary="Ghi nhận kết quả ôn một thẻ")
+@router.post("/quiz/manual", response_model=QuizSchema, summary="Tự tạo bài Quiz thủ công")
+async def create_manual_quiz(
+    data: QuizManualCreateRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    from sqlalchemy.orm import selectinload
+    from app.models.study_content import Quiz, QuizQuestion
+    from app.services import workspace_service
+
+    ws_id = await workspace_service.validate_conversation_workspace(
+        db, current_user.id, workspace_id=None, conversation_id=data.conversation_id
+    )
+    questions = []
+    for q in data.questions:
+        opts = q.options
+        if q.question_type == "TRUE_FALSE" and not opts:
+            opts = ["Đúng", "Sai"]
+        questions.append(
+            QuizQuestion(
+                question_text=q.question_text.strip(),
+                question_type=q.question_type,
+                options=opts,
+                correct_answer=q.correct_answer.strip(),
+                explanation=q.explanation.strip() if q.explanation else None,
+            )
+        )
+    quiz = Quiz(
+        user_id=current_user.id,
+        workspace_id=ws_id,
+        conversation_id=data.conversation_id,
+        document_id=None,
+        title=data.title.strip()[:255],
+        difficulty=data.difficulty,
+        questions=questions,
+    )
+    db.add(quiz)
+    await db.commit()
+    loaded = (
+        await db.execute(select(Quiz).where(Quiz.id == quiz.id).options(selectinload(Quiz.questions)))
+    ).scalar_one()
+    return loaded
+
+
+@router.post("/flashcards/manual", response_model=FlashcardSetSchema, summary="Tự tạo bộ Flashcards thủ công")
+async def create_manual_flashcards(
+    data: FlashcardManualCreateRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    return await flashcard_service.create_manual_flashcard_set(
+        db,
+        current_user.id,
+        data.conversation_id,
+        data.title,
+        [c.model_dump() for c in data.cards],
+    )
+
+
+@router.post(
+    "/flashcards/from-mistakes",
+    response_model=FlashcardSetSchema,
+    summary="Tạo bộ Flashcards trực tiếp từ các câu trả lời sai trong Quiz",
+)
+async def create_flashcards_from_mistakes(
+    data: FlashcardsFromMistakesRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    cards = [
+        {
+            "front": m.question_text,
+            "back": f"Đáp án đúng: {m.correct_answer}" + (f"\n\nGiải thích: {m.explanation}" if m.explanation else ""),
+            "mnemonic_hint": "Ôn tập từ câu sai trong Quiz",
+        }
+        for m in data.mistakes
+    ]
+    return await flashcard_service.create_manual_flashcard_set(
+        db,
+        current_user.id,
+        data.conversation_id,
+        f"Ôn câu sai — {data.quiz_title}",
+        cards,
+    )
+
+
+@router.post(
+    "/flashcard-sets/{set_id}/cards",
+    response_model=FlashcardSchema,
+    summary="Thêm 1 thẻ mới vào bộ Flashcards",
+)
+async def add_card_to_flashcard_set(
+    set_id: uuid.UUID,
+    data: FlashcardInput,
+    conversation_id: str = ConversationQuery,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    return await flashcard_service.add_card_to_set(
+        db, current_user.id, conversation_id, set_id, data.front, data.back, data.mnemonic_hint
+    )
+
+
+@router.put("/flashcards/{card_id}", response_model=FlashcardSchema, summary="Chỉnh sửa nội dung 1 thẻ Flashcard")
+async def edit_flashcard(
+    card_id: uuid.UUID,
+    data: FlashcardUpdateRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    return await flashcard_service.update_flashcard(
+        db, current_user.id, data.conversation_id, card_id, data.front, data.back, data.mnemonic_hint
+    )
+
+
+@router.delete("/flashcards/{card_id}", summary="Xóa 1 thẻ Flashcard")
+async def remove_single_flashcard(
+    card_id: uuid.UUID,
+    conversation_id: str = ConversationQuery,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    await flashcard_service.delete_flashcard(db, current_user.id, conversation_id, card_id)
+    return {"success": True}
+
+
+@router.post("/flashcards/review", response_model=FlashcardSchema, summary="Ghi nhận kết quả ôn một thẻ (Leitner 4 mức)")
 async def review_flashcard(
     data: FlashcardReviewRequest,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    return await flashcard_service.review_flashcard(db, current_user.id, data.conversation_id, data.card_id, data.know)
+    return await flashcard_service.review_flashcard(
+        db, current_user.id, data.conversation_id, data.card_id, know=data.know, rating=data.rating
+    )
 
 
 # ───────────────────────── Summary ─────────────────────────

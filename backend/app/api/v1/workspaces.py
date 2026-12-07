@@ -57,6 +57,41 @@ async def list_workspaces(
 
 
 @router.get(
+    "/conversations/recent",
+    summary="Danh sách các cuộc trò chuyện gần đây kèm tên Không gian học tập chứa nó",
+)
+async def list_recent_conversations_with_workspace(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    from sqlalchemy import select
+    from app.models.workspace import Conversation, StudyWorkspace
+
+    rows = (
+        await db.execute(
+            select(Conversation, StudyWorkspace.name)
+            .join(StudyWorkspace, Conversation.workspace_id == StudyWorkspace.id)
+            .where(
+                Conversation.user_id == current_user.id,
+                StudyWorkspace.deleted_at.is_(None),
+            )
+            .order_by(Conversation.updated_at.desc())
+            .limit(20)
+        )
+    ).all()
+    return [
+        {
+            "id": conv.id,
+            "title": conv.title,
+            "workspace_id": str(conv.workspace_id),
+            "workspace_name": ws_name,
+            "updated_at": conv.updated_at.isoformat() if conv.updated_at else None,
+        }
+        for conv, ws_name in rows
+    ]
+
+
+@router.get(
     "/by-conversation/{conversation_id}",
     response_model=Optional[StudyWorkspaceOut],
     summary="Tìm không gian học tập chứa cuộc trò chuyện hiện tại",
@@ -110,8 +145,8 @@ async def delete_workspace(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    await workspace_service.delete_workspace(db, workspace_id, current_user.id)
-    return {"success": True}
+    deleted_conv_ids = await workspace_service.delete_workspace(db, workspace_id, current_user.id)
+    return {"success": True, "deleted_conversation_ids": deleted_conv_ids}
 
 
 @router.get(

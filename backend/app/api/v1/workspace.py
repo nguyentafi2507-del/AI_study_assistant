@@ -384,12 +384,15 @@ async def get_notifications(
 # ═════════════════════════ 5. CALENDAR (LỊCH HỌC & ÔN TẬP) ═════════════════════════
 @router.get("/calendar", summary="Dữ liệu lịch học & lịch ôn tập theo tháng")
 async def get_calendar(
-    year: int = Query(default_factory=lambda: datetime.now(timezone.utc).year),
-    month: int = Query(default_factory=lambda: datetime.now(timezone.utc).month, ge=1, le=12),
+    year: Optional[int] = Query(None, ge=2000, le=2100),
+    month: Optional[int] = Query(None, ge=1, le=12),
     tz_offset: int = Query(420),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
+    now_utc = datetime.now(timezone.utc)
+    year = year or now_utc.year
+    month = month or now_utc.month
     start_dt = datetime(year, month, 1, tzinfo=timezone.utc) - timedelta(days=1)
     next_month = datetime(year + (1 if month == 12 else 0), 1 if month == 12 else month + 1, 1, tzinfo=timezone.utc)
     end_dt = next_month + timedelta(days=1)

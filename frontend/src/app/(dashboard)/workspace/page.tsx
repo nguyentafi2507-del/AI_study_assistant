@@ -25,6 +25,7 @@ import {
 import toast from "react-hot-toast";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { GlobalSearchButton, NotificationBell } from "@/components/layout/GlobalUtilities";
+import { UserAvatarButton } from "@/components/layout/UserAvatarButton";
 import { Markdown } from "@/components/study/Markdown";
 import {
   useAgentEvaluations,
@@ -71,6 +72,13 @@ function WorkspaceContent() {
   const params = useSearchParams();
   const initialTab = (params.get("tab") as TabId) || "calendar";
   const [tab, setTab] = useState<TabId>(TABS.some((t) => t.id === initialTab) ? initialTab : "calendar");
+
+  useEffect(() => {
+    const t = params.get("tab") as TabId | null;
+    if (t && TABS.some((item) => item.id === t)) {
+      setTab(t);
+    }
+  }, [params]);
 
   // Calendar state
   const now = new Date();
@@ -183,6 +191,7 @@ function WorkspaceContent() {
           <div className="flex items-center gap-2.5">
             <GlobalSearchButton />
             <NotificationBell />
+            <UserAvatarButton size={34} triggerVariant="topbar" />
           </div>
         </header>
 
@@ -588,14 +597,14 @@ function WorkspaceContent() {
                     Đánh giá chất lượng AI Agent (Evaluation)
                   </h2>
                 </div>
-                {evaluations.data ? (
+                {evaluations.data?.averages ? (
                   <>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                       {[
-                        { label: "Tổng điểm", val: evaluations.data.averages.overall, color: "#c4b5fd" },
-                        { label: "Dẫn chứng", val: evaluations.data.averages.groundedness, color: "#4ade80" },
-                        { label: "Rõ từng bước", val: evaluations.data.averages.clarity, color: "#60a5fa" },
-                        { label: "Tool Calling", val: evaluations.data.averages.tool_accuracy, color: "#fbbf24" },
+                        { label: "Tổng điểm", val: evaluations.data.averages.overall ?? 0, color: "#c4b5fd" },
+                        { label: "Dẫn chứng", val: evaluations.data.averages.groundedness ?? 0, color: "#4ade80" },
+                        { label: "Rõ từng bước", val: evaluations.data.averages.clarity ?? 0, color: "#60a5fa" },
+                        { label: "Tool Calling", val: evaluations.data.averages.tool_accuracy ?? 0, color: "#fbbf24" },
                       ].map((m) => (
                         <div
                           key={m.label}

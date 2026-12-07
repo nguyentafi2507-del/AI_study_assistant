@@ -122,9 +122,19 @@ async def get_flashcard_set(
 
 
 async def review_flashcard(
-    db: AsyncSession, user_id: uuid.UUID, conversation_id: str, card_id: uuid.UUID, know: bool
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    conversation_id: str,
+    card_id: uuid.UUID,
+    know: bool = True,
+    rating: Optional[str] = None,
 ) -> Flashcard:
-    # Join qua FlashcardSet để chắc thẻ thuộc đúng người dùng + đúng đoạn chat
+    """Cập nhật Leitner Box 1–5 và lịch ôn tiếp theo theo 4 mức đánh giá:
+    - forgot (Không nhớ): về Box 1, ôn lại sau 1 ngày
+    - hard   (Khó nhớ)  : giảm 1 Box (tối thiểu 1), ôn lại sau 1–2 ngày
+    - good   (Nhớ được) : tăng +1 Box (tối đa 5), lịch chuẩn [1, 2, 4, 7, 14] ngày
+    - easy   (Nhớ rất tốt): tăng +2 Box (tối đa 5), lịch ôn dài hơn
+    """
     card = (
         await db.execute(
             select(Flashcard)
@@ -133,17 +143,143 @@ async def review_flashcard(
                 Flashcard.id == card_id,
                 FlashcardSet.user_id == user_id,
                 FlashcardSet.conversation_id == conversation_id,
+                FlashcardSet.deleted_at.is_(None),
             )
         )
     ).scalar_one_or_none()
     if card is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy thẻ trong đoạn chat này.")
 
-    card.box = min(card.box + 1, MAX_BOX) if know else 1
-    card.next_review_at = datetime.now(timezone.utc) + timedelta(days=BOX_INTERVAL_DAYS[card.box])
+    if rating == "forgot":
+        card.box = 1
+        days = 1
+    elif rating == "hard":
+        card.box = max(1, card.box - 1)
+        days = 1 if card.box == 1 else 2
+    elif rating == "good":
+        card.box = min(card.box + 1, MAX_BOX)
+        days = BOX_INTERVAL_DAYS[card.box]
+    elif rating == "easy":
+        card.box = min(card.box + 2, MAX_BOX)
+        days = max(BOX_INTERVAL_DAYS[card.box], 4)
+    else:
+        card.box = min(card.box + 1, MAX_BOX) if know else 1
+        days = BOX_INTERVAL_DAYS[card.box]
+
+    card.next_review_at = datetime.now(timezone.utc) + timedelta(days=days)
     await db.commit()
     await db.refresh(card)
     return card
+
+
+async def create_manual_flashcard_set(
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    conversation_id: str,
+    title: str,
+    cards_in: List[dict],
+) -> FlashcardSet:
+    from app.services import workspace_service
+
+    ws_id = await workspace_service.validate_conversation_workspace(
+        db, user_id, workspace_id=None, conversation_id=conversation_id
+    )
+    cards = [
+        Flashcard(
+            front=str(c["front"]).strip(),
+            back=str(c["back"]).strip(),
+            mnemonic_hint=(str(c.get("mnemonic_hint")).strip() if c.get("mnemonic_hint") else None),
+        )
+        for c in cards_in
+    ]
+    card_set = FlashcardSet(
+        user_id=user_id,
+        workspace_id=ws_id,
+        conversation_id=conversation_id,
+        document_id=None,
+        title=title.strip()[:255],
+        cards=cards,
+    )
+    db.add(card_set)
+    await db.commit()
+    return await _load(db, card_set.id)
+
+
+async def add_card_to_set(
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    conversation_id: str,
+    set_id: uuid.UUID,
+    front: str,
+    back: str,
+    mnemonic_hint: Optional[str] = None,
+) -> Flashcard:
+    card_set = await get_flashcard_set(db, set_id, user_id, conversation_id)
+    card = Flashcard(
+        set_id=card_set.id,
+        front=front.strip(),
+        back=back.strip(),
+        mnemonic_hint=mnemonic_hint.strip() if mnemonic_hint else None,
+    )
+    db.add(card)
+    await db.commit()
+    await db.refresh(card)
+    return card
+
+
+async def update_flashcard(
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    conversation_id: str,
+    card_id: uuid.UUID,
+    front: Optional[str] = None,
+    back: Optional[str] = None,
+    mnemonic_hint: Optional[str] = None,
+) -> Flashcard:
+    card = (
+        await db.execute(
+            select(Flashcard)
+            .join(FlashcardSet, Flashcard.set_id == FlashcardSet.id)
+            .where(
+                Flashcard.id == card_id,
+                FlashcardSet.user_id == user_id,
+                FlashcardSet.conversation_id == conversation_id,
+                FlashcardSet.deleted_at.is_(None),
+            )
+        )
+    ).scalar_one_or_none()
+    if card is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy thẻ trong đoạn chat này.")
+    if front is not None:
+        card.front = front.strip()
+    if back is not None:
+        card.back = back.strip()
+    if mnemonic_hint is not None:
+        card.mnemonic_hint = mnemonic_hint.strip() or None
+    await db.commit()
+    await db.refresh(card)
+    return card
+
+
+async def delete_flashcard(
+    db: AsyncSession, user_id: uuid.UUID, conversation_id: str, card_id: uuid.UUID
+) -> None:
+    card = (
+        await db.execute(
+            select(Flashcard)
+            .join(FlashcardSet, Flashcard.set_id == FlashcardSet.id)
+            .where(
+                Flashcard.id == card_id,
+                FlashcardSet.user_id == user_id,
+                FlashcardSet.conversation_id == conversation_id,
+                FlashcardSet.deleted_at.is_(None),
+            )
+        )
+    ).scalar_one_or_none()
+    if card is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy thẻ.")
+    await db.delete(card)
+    await db.commit()
 
 async def delete_flashcard_set(
     db: AsyncSession, set_id: uuid.UUID, user_id: uuid.UUID, conversation_id: str

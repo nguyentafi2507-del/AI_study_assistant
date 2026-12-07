@@ -14,13 +14,22 @@ import {
   MessageSquare,
   RotateCcw,
   Flame,
+  Flag,
   ListChecks,
+  Trash2,
 } from "lucide-react";
 import { RightPanel } from "@/components/layout/RightPanel";
 import { CompletionCard, gradeFor, type Suggestion } from "@/components/study/CompletionCard";
 import { CollapsibleCard } from "@/components/study/CollapsibleCard";
 import { ExportMenu } from "@/components/study/ExportMenu";
-import { useDeleteQuiz, useGenerateQuiz, useQuizzes, useReadyDocs } from "@/hooks/useStudy";
+import {
+  useCreateFlashcardsFromMistakes,
+  useCreateManualQuiz,
+  useDeleteQuiz,
+  useGenerateQuiz,
+  useQuizzes,
+  useReadyDocs,
+} from "@/hooks/useStudy";
 import { useStudyTimer, useSubmitQuizAttempt } from "@/hooks/useProgress";
 import type { Quiz } from "@/types/study";
 
@@ -38,6 +47,8 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
   const { data: quizzes = [], isLoading } = useQuizzes(chatId);
   const readyDocs = useReadyDocs(chatId);
   const generate = useGenerateQuiz(chatId);
+  const createManual = useCreateManualQuiz(chatId);
+  const createMistakeCards = useCreateFlashcardsFromMistakes(chatId);
   const del = useDeleteQuiz(chatId);
   const submitAttempt = useSubmitQuizAttempt();
 
@@ -46,13 +57,36 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
   };
 
   const [showForm, setShowForm] = useState(false);
+  const [createMode, setCreateMode] = useState<"ai" | "manual">("ai");
   const [documentId, setDocumentId] = useState("");
   const [numQuestions, setNumQuestions] = useState(5);
   const [difficulty, setDifficulty] = useState("medium");
 
+  // Tạo Quiz thủ công
+  const [manualTitle, setManualTitle] = useState("");
+  const [manualDiff, setManualDiff] = useState<"easy" | "medium" | "hard">("medium");
+  const [manualQuestions, setManualQuestions] = useState<
+    {
+      question_text: string;
+      question_type: "MCQ" | "TRUE_FALSE";
+      options: string[];
+      correct_answer: string;
+      explanation: string;
+    }[]
+  >([
+    {
+      question_text: "",
+      question_type: "MCQ",
+      options: ["", "", "", ""],
+      correct_answer: "",
+      explanation: "",
+    },
+  ]);
+
   // Đang làm bài
   const [active, setActive] = useState<Quiz | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [flagged, setFlagged] = useState<Record<string, boolean>>({});
   const [submitted, setSubmitted] = useState(false);
   const resultRef = useRef<HTMLDivElement>(null);
   const startedAt = useRef<number>(Date.now());
@@ -74,8 +108,42 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
   const startQuiz = (quiz: Quiz) => {
     setActive(quiz);
     setAnswers({});
+    setFlagged({});
     setSubmitted(false);
     startedAt.current = Date.now();
+  };
+
+  const handleCreateManual = () => {
+    if (!manualTitle.trim()) return;
+    const validQs = manualQuestions
+      .map((q) => {
+        const opts =
+          q.question_type === "TRUE_FALSE"
+            ? ["Đúng", "Sai"]
+            : q.options.map((o) => o.trim()).filter(Boolean);
+        return {
+          question_text: q.question_text.trim(),
+          question_type: q.question_type,
+          options: opts,
+          correct_answer: q.correct_answer.trim() || opts[0] || "",
+          explanation: q.explanation.trim() || undefined,
+        };
+      })
+      .filter((q) => q.question_text && q.options.length >= 2 && q.correct_answer);
+    if (validQs.length === 0) return;
+    createManual.mutate(
+      { title: manualTitle.trim(), difficulty: manualDiff, questions: validQs },
+      {
+        onSuccess: (created) => {
+          setManualTitle("");
+          setManualQuestions([
+            { question_text: "", question_type: "MCQ", options: ["", "", "", ""], correct_answer: "", explanation: "" },
+          ]);
+          setShowForm(false);
+          startQuiz(created);
+        },
+      }
+    );
   };
 
   const handleSubmit = () => {
@@ -197,28 +265,97 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
 
           <div ref={resultRef} />
           {submitted && (
-            <CompletionCard
-              grade={gradeFor(percent)}
-              celebrate={percent >= 75}
-              stats={[
-                { label: "Điểm", value: `${percent}%` },
-                { label: "Câu đúng", value: `${score}/${total}` },
-                { label: "Câu sai", value: String(total - score) },
-              ]}
-              suggestions={suggestions}
-            />
+            <>
+              <CompletionCard
+                grade={gradeFor(percent)}
+                celebrate={percent >= 75}
+                stats={[
+                  { label: "Điểm", value: `${percent}%` },
+                  { label: "Câu đúng", value: `${score}/${total}` },
+                  { label: "Câu sai", value: String(total - score) },
+                ]}
+                suggestions={suggestions}
+              />
+              {total - score > 0 && (
+                <div
+                  className="mb-6 p-4 rounded-2xl flex flex-wrap items-center justify-between gap-3"
+                  style={{
+                    background: "rgba(245, 158, 11, 0.12)",
+                    border: "1px solid rgba(251, 191, 36, 0.4)",
+                  }}
+                >
+                  <div className="text-sm" style={{ color: "var(--text-primary)" }}>
+                    <strong>{total - score} câu trả lời sai</strong> — Chuyển ngay thành bộ Flashcards để ôn lặp lại ngắt quãng!
+                  </div>
+                  <button
+                    type="button"
+                    disabled={createMistakeCards.isPending}
+                    onClick={() => {
+                      const mistakes = active.questions
+                        .filter((q) => answers[q.id] !== q.correct_answer)
+                        .map((q) => ({
+                          question_text: q.question_text,
+                          correct_answer: q.correct_answer,
+                          explanation: q.explanation ?? undefined,
+                        }));
+                      createMistakeCards.mutate({ quiz_title: active.title, mistakes });
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer disabled:opacity-60"
+                    style={{ background: "linear-gradient(135deg, #f59e0b, #ea580c)" }}
+                  >
+                    {createMistakeCards.isPending ? (
+                      <Loader2 size={13} className="animate-spin" />
+                    ) : (
+                      <Brain size={13} />
+                    )}
+                    Tạo Flashcards từ {total - score} câu sai
+                  </button>
+                </div>
+              )}
+            </>
           )}
 
           <div className="space-y-5">
-            {active.questions.map((q, i) => (
+            {active.questions.map((q, i) => {
+              const isFlagged = !!flagged[q.id];
+              return (
               <div
                 key={q.id}
                 className="p-4 rounded-2xl"
-                style={{ background: "var(--bg-secondary)", border: "1px solid var(--border-default)" }}
+                style={{
+                  background: "var(--bg-secondary)",
+                  border: `1px solid ${isFlagged ? "rgba(251, 191, 36, 0.65)" : "var(--border-default)"}`,
+                }}
               >
-                <p className="text-[15px] font-medium mb-3" style={{ color: "var(--text-primary)" }}>
-                  Câu {i + 1}. {q.question_text}
-                </p>
+                <div className="flex items-start justify-between gap-3 mb-3">
+                  <p className="text-[15px] font-medium" style={{ color: "var(--text-primary)" }}>
+                    Câu {i + 1}. {q.question_text}
+                  </p>
+                  {!submitted && (
+                    <button
+                      type="button"
+                      onClick={() => setFlagged((f) => ({ ...f, [q.id]: !f[q.id] }))}
+                      title="Đánh dấu câu hỏi để xem lại"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium flex-shrink-0 cursor-pointer"
+                      style={
+                        isFlagged
+                          ? {
+                              background: "rgba(245, 158, 11, 0.18)",
+                              border: "1px solid rgba(251, 191, 36, 0.45)",
+                              color: "#fde68a",
+                            }
+                          : {
+                              background: "rgba(255,255,255,0.04)",
+                              border: "1px solid var(--border-subtle)",
+                              color: "var(--text-muted)",
+                            }
+                      }
+                    >
+                      <Flag size={11} />
+                      {isFlagged ? "Đã gắn cờ" : "Xem lại"}
+                    </button>
+                  )}
+                </div>
                 <div className="space-y-2">
                   {(q.options ?? []).map((opt) => {
                     const chosen = answers[q.id] === opt;
@@ -259,7 +396,8 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
                   </div>
                 )}
               </div>
-            ))}
+              );
+            })}
           </div>
 
           {!submitted && (
@@ -326,7 +464,215 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
 
         {showForm && (
           <div className="card-night p-5 mb-6 space-y-4">
-            {readyDocs.length === 0 ? (
+            <div className="inline-flex gap-1 p-1 rounded-xl" style={{ background: "rgba(8,8,24,0.7)", border: "1px solid var(--border-subtle)" }}>
+              <button
+                type="button"
+                onClick={() => setCreateMode("ai")}
+                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                style={
+                  createMode === "ai"
+                    ? { background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))", color: "white" }
+                    : { color: "var(--text-secondary)" }
+                }
+              >
+                AI tạo từ tài liệu
+              </button>
+              <button
+                type="button"
+                onClick={() => setCreateMode("manual")}
+                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                style={
+                  createMode === "manual"
+                    ? { background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))", color: "white" }
+                    : { color: "var(--text-secondary)" }
+                }
+              >
+                Tự tạo Quiz thủ công
+              </button>
+            </div>
+
+            {createMode === "manual" ? (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <input
+                    value={manualTitle}
+                    onChange={(e) => setManualTitle(e.target.value)}
+                    placeholder="Tiêu đề bài Quiz..."
+                    className="md:col-span-2 px-3.5 py-2 rounded-xl text-sm focus:outline-none"
+                    style={selectStyle}
+                  />
+                  <select
+                    value={manualDiff}
+                    onChange={(e) => setManualDiff(e.target.value as "easy" | "medium" | "hard")}
+                    className="px-3 py-2 rounded-xl text-sm"
+                    style={selectStyle}
+                  >
+                    <option value="easy">Độ khó: Dễ</option>
+                    <option value="medium">Độ khó: Trung bình</option>
+                    <option value="hard">Độ khó: Khó</option>
+                  </select>
+                </div>
+
+                {manualQuestions.map((mq, idx) => (
+                  <div
+                    key={idx}
+                    className="p-4 rounded-xl space-y-2.5"
+                    style={{ background: "rgba(8,8,24,0.55)", border: "1px solid var(--border-subtle)" }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold" style={{ color: "#c4b5fd" }}>
+                        Câu hỏi {idx + 1}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <select
+                          value={mq.question_type}
+                          onChange={(e) => {
+                            const nextType = e.target.value as "MCQ" | "TRUE_FALSE";
+                            setManualQuestions((prev) =>
+                              prev.map((item, i) =>
+                                i === idx
+                                  ? {
+                                      ...item,
+                                      question_type: nextType,
+                                      options: nextType === "TRUE_FALSE" ? ["Đúng", "Sai"] : ["", "", "", ""],
+                                      correct_answer: nextType === "TRUE_FALSE" ? "Đúng" : "",
+                                    }
+                                  : item
+                              )
+                            );
+                          }}
+                          className="px-2 py-1 rounded-lg text-xs"
+                          style={selectStyle}
+                        >
+                          <option value="MCQ">Trắc nghiệm (4 chọn 1)</option>
+                          <option value="TRUE_FALSE">Đúng / Sai</option>
+                        </select>
+                        {manualQuestions.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => setManualQuestions((prev) => prev.filter((_, i) => i !== idx))}
+                            className="p-1 rounded hover:bg-red-500/20 cursor-pointer"
+                            style={{ color: "#fca5a5" }}
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <input
+                      value={mq.question_text}
+                      onChange={(e) =>
+                        setManualQuestions((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, question_text: e.target.value } : item))
+                        )
+                      }
+                      placeholder="Nhập nội dung câu hỏi..."
+                      className="w-full px-3 py-2 rounded-lg text-sm focus:outline-none"
+                      style={selectStyle}
+                    />
+
+                    {mq.question_type === "TRUE_FALSE" ? (
+                      <div className="flex items-center gap-3 text-xs" style={{ color: "var(--text-secondary)" }}>
+                        <span>Đáp án đúng:</span>
+                        {["Đúng", "Sai"].map((v) => (
+                          <button
+                            key={v}
+                            type="button"
+                            onClick={() =>
+                              setManualQuestions((prev) =>
+                                prev.map((item, i) => (i === idx ? { ...item, correct_answer: v } : item))
+                              )
+                            }
+                            className="px-3 py-1 rounded-lg font-semibold cursor-pointer"
+                            style={
+                              mq.correct_answer === v
+                                ? { background: "rgba(34,197,94,0.2)", border: "1px solid #4ade80", color: "#86efac" }
+                                : { background: "rgba(255,255,255,0.04)", border: "1px solid var(--border-subtle)" }
+                            }
+                          >
+                            {v}
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {mq.options.map((opt, oi) => (
+                          <div key={oi} className="flex items-center gap-1.5">
+                            <input
+                              type="radio"
+                              name={`correct-${idx}`}
+                              checked={!!opt.trim() && mq.correct_answer === opt}
+                              onChange={() =>
+                                setManualQuestions((prev) =>
+                                  prev.map((item, i) => (i === idx ? { ...item, correct_answer: opt } : item))
+                                )
+                              }
+                              title="Chọn làm đáp án đúng"
+                            />
+                            <input
+                              value={opt}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setManualQuestions((prev) =>
+                                  prev.map((item, i) => {
+                                    if (i !== idx) return item;
+                                    const nextOpts = item.options.map((o, k) => (k === oi ? val : o));
+                                    const nextCorrect = item.correct_answer === opt ? val : item.correct_answer;
+                                    return { ...item, options: nextOpts, correct_answer: nextCorrect };
+                                  })
+                                );
+                              }}
+                              placeholder={`Lựa chọn ${oi + 1}`}
+                              className="flex-1 px-2.5 py-1.5 rounded-lg text-xs focus:outline-none"
+                              style={selectStyle}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <input
+                      value={mq.explanation}
+                      onChange={(e) =>
+                        setManualQuestions((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, explanation: e.target.value } : item))
+                        )
+                      }
+                      placeholder="Giải thích đáp án (không bắt buộc)..."
+                      className="w-full px-3 py-1.5 rounded-lg text-xs focus:outline-none"
+                      style={selectStyle}
+                    />
+                  </div>
+                ))}
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setManualQuestions((prev) => [
+                        ...prev,
+                        { question_text: "", question_type: "MCQ", options: ["", "", "", ""], correct_answer: "", explanation: "" },
+                      ])
+                    }
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold hover:bg-white/10 cursor-pointer"
+                    style={{ color: "#c4b5fd", border: "1px solid var(--border-default)" }}
+                  >
+                    <Plus size={13} /> Thêm câu hỏi
+                  </button>
+                  <button
+                    type="button"
+                    disabled={createManual.isPending || !manualTitle.trim()}
+                    onClick={handleCreateManual}
+                    className="inline-flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-semibold text-white disabled:opacity-50 cursor-pointer"
+                    style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
+                  >
+                    {createManual.isPending && <Loader2 size={14} className="animate-spin" />}
+                    Lưu & Bắt đầu làm Quiz
+                  </button>
+                </div>
+              </div>
+            ) : readyDocs.length === 0 ? (
               <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
                 Cuộc trò chuyện này chưa có tài liệu sẵn sàng. Hãy upload PDF ở khung bên phải và chờ đến khi
                 hiện &quot;Sẵn sàng&quot;.

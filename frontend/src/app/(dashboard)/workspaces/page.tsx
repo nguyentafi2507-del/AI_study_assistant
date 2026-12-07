@@ -10,11 +10,13 @@ import {
   FileText,
   FolderKanban,
   Loader2,
+  LogOut,
   MessageSquare,
   Plus,
   Target,
   Trash2,
 } from "lucide-react";
+import toast from "react-hot-toast";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { GlobalSearchButton, NotificationBell } from "@/components/layout/GlobalUtilities";
 import { UserAvatarButton } from "@/components/layout/UserAvatarButton";
@@ -23,11 +25,15 @@ import {
   useDeleteStudyWorkspace,
   useStudyWorkspaces,
 } from "@/hooks/useStudyWorkspaces";
+import { useChatStore } from "@/store/chatStore";
+import { useWorkspaceStore } from "@/store/workspaceStore";
 
 export default function StudyWorkspacesPage() {
   const { data: workspaces = [], isLoading } = useStudyWorkspaces();
   const createWs = useCreateStudyWorkspace();
   const deleteWs = useDeleteStudyWorkspace();
+  const { activeWorkspaceId, setActiveWorkspaceId, clearActiveWorkspace } = useWorkspaceStore();
+  const activeWorkspace = workspaces.find((w) => w.id === activeWorkspaceId) ?? null;
 
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState("");
@@ -85,6 +91,71 @@ export default function StudyWorkspacesPage() {
         </header>
 
         <div className="max-w-6xl mx-auto px-8 py-8 space-y-6">
+          {/* Thanh trạng thái Không gian học tập hiện tại (không tự động thoát khi mở trang này) */}
+          {activeWorkspace ? (
+            <div
+              className="rounded-2xl px-5 py-4 flex flex-wrap items-center justify-between gap-3"
+              style={{
+                background:
+                  "linear-gradient(135deg, rgba(34, 197, 94, 0.14), rgba(109, 94, 252, 0.16))",
+                border: "1px solid rgba(74, 222, 128, 0.42)",
+              }}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 flex-shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: "#86efac" }}>
+                    Trạng thái: Đang ở Không gian học tập
+                  </p>
+                  <p className="text-base font-bold truncate" style={{ color: "var(--text-primary)" }}>
+                    {activeWorkspace.name}
+                    {activeWorkspace.subject ? (
+                      <span className="font-normal text-xs ml-2" style={{ color: "var(--text-secondary)" }}>
+                        · {activeWorkspace.subject}
+                      </span>
+                    ) : null}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 flex-shrink-0">
+                <Link
+                  href={`/workspaces/${activeWorkspace.id}`}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-white"
+                  style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
+                >
+                  Vào tiếp
+                  <ArrowRight size={13} />
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearActiveWorkspace();
+                    useChatStore.getState().setActiveConversation(null);
+                    toast.success("Đã thoát khỏi không gian học tập");
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold hover:bg-red-500/15 transition cursor-pointer"
+                  style={{ color: "#fca5a5", border: "1px solid rgba(248, 113, 113, 0.4)" }}
+                >
+                  <LogOut size={13} />
+                  Thoát không gian
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div
+              className="rounded-2xl px-5 py-3.5 flex items-center gap-3"
+              style={{
+                background: "rgba(13, 13, 38, 0.65)",
+                border: "1px dashed var(--border-default)",
+              }}
+            >
+              <span className="w-2.5 h-2.5 rounded-full bg-slate-400/60 flex-shrink-0" />
+              <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+                Trạng thái: <strong style={{ color: "var(--text-primary)" }}>Chưa vào Không gian học tập nào</strong> — Chọn một không gian bên dưới để bắt đầu học.
+              </p>
+            </div>
+          )}
+
           <div className="flex items-center justify-between gap-4">
             <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
               Hiện có <strong style={{ color: "var(--text-primary)" }}>{workspaces.length}</strong> không gian học tập
@@ -217,20 +288,46 @@ export default function StudyWorkspacesPage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {workspaces.map((ws) => (
+              {workspaces.map((ws) => {
+                const isCurrent = ws.id === activeWorkspaceId;
+                return (
                 <div
                   key={ws.id}
                   className="card-night p-5 flex flex-col justify-between gap-4 hover:border-purple-400/40 transition"
+                  style={
+                    isCurrent
+                      ? {
+                          borderColor: "rgba(74, 222, 128, 0.55)",
+                          boxShadow: "0 0 0 1px rgba(74, 222, 128, 0.25)",
+                        }
+                      : undefined
+                  }
                 >
                   <div className="space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
-                      <Link href={`/workspaces/${ws.id}`} className="min-w-0 flex-1 group">
+                      <Link
+                        href={`/workspaces/${ws.id}`}
+                        onClick={() => setActiveWorkspaceId(ws.id)}
+                        className="min-w-0 flex-1 group flex items-center gap-2"
+                      >
                         <h3
                           className="text-base font-bold truncate group-hover:underline"
                           style={{ color: "var(--text-primary)" }}
                         >
                           {ws.name}
                         </h3>
+                        {isCurrent && (
+                          <span
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold flex-shrink-0"
+                            style={{
+                              background: "rgba(34, 197, 94, 0.16)",
+                              border: "1px solid rgba(74, 222, 128, 0.45)",
+                              color: "#86efac",
+                            }}
+                          >
+                            ● Đang mở
+                          </span>
+                        )}
                       </Link>
                       {confirmDeleteId === ws.id ? (
                         <div className="flex items-center gap-1">
@@ -309,18 +406,22 @@ export default function StudyWorkspacesPage() {
 
                   <Link
                     href={`/workspaces/${ws.id}`}
+                    onClick={() => setActiveWorkspaceId(ws.id)}
                     className="inline-flex items-center justify-center gap-1.5 w-full py-2 rounded-xl text-xs font-semibold transition hover:bg-white/10"
                     style={{
-                      background: "rgba(109, 94, 252, 0.14)",
-                      border: "1px solid rgba(160, 140, 255, 0.28)",
-                      color: "#c4b5fd",
+                      background: isCurrent ? "rgba(34, 197, 94, 0.16)" : "rgba(109, 94, 252, 0.14)",
+                      border: isCurrent
+                        ? "1px solid rgba(74, 222, 128, 0.42)"
+                        : "1px solid rgba(160, 140, 255, 0.28)",
+                      color: isCurrent ? "#86efac" : "#c4b5fd",
                     }}
                   >
-                    Mở không gian
+                    {isCurrent ? "Đang mở · Vào tiếp" : "Mở không gian"}
                     <ArrowRight size={13} />
                   </Link>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

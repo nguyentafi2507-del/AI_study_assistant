@@ -1,11 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ArrowRight,
+  BookOpen,
   Brain,
   FileQuestion,
   FileText,
+  FolderKanban,
   Loader2,
   Map,
   MessageSquare,
@@ -13,18 +17,23 @@ import {
   Search,
   Send,
   Sparkles,
-  Trash2,
+  Target,
   type LucideIcon,
 } from "lucide-react";
+import toast from "react-hot-toast";
 import { MoonLogo } from "@/components/brand/MoonLogo";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { GlobalSearchButton, NotificationBell } from "@/components/layout/GlobalUtilities";
 import { UserAvatarButton } from "@/components/layout/UserAvatarButton";
 import { useAuth } from "@/hooks/useAuth";
 import { useChat } from "@/hooks/useChat";
-import { useDocuments } from "@/hooks/useDocuments";
-import { getLastActivity, getLastMessage } from "@/store/chatStore";
-import { truncate } from "@/lib/utils";
+import {
+  useCreateWorkspaceConversation,
+  useStudyWorkspaces,
+  useWorkspaceConversations,
+} from "@/hooks/useStudyWorkspaces";
+import { useChatStore } from "@/store/chatStore";
+import { useWorkspaceStore } from "@/store/workspaceStore";
 
 const SUGGESTIONS = [
   "Tóm tắt tài liệu này",
@@ -44,28 +53,28 @@ const FEATURES: Feature[] = [
   {
     slug: "",
     title: "Quản lý tài liệu",
-    desc: "Upload PDF, Word, ảnh... và hỏi đáp trực tiếp với tài liệu của bạn.",
+    desc: "Upload PDF, Word, ảnh... phân loại AI và hỏi đáp trực tiếp với tài liệu.",
     icon: FileText,
     color: "#8b9cff",
   },
   {
     slug: "quiz",
     title: "Làm Quiz",
-    desc: "Kiểm tra kiến thức, nhận phản hồi và lời giải ngay.",
+    desc: "Kiểm tra kiến thức, nhận phản hồi và lời giải chi tiết từng bước.",
     icon: FileQuestion,
     color: "#5eead4",
   },
   {
     slug: "flashcards",
     title: "Flashcards",
-    desc: "Học hiệu quả với thẻ ghi nhớ và lặp lại ngắt quãng.",
+    desc: "Học hiệu quả với thẻ ghi nhớ 3D và lặp lại ngắt quãng Leitner.",
     icon: Brain,
     color: "#c084fc",
   },
   {
     slug: "learning-path",
     title: "Lộ trình học",
-    desc: "Cá nhân hóa lộ trình từng chặng theo mục tiêu của bạn.",
+    desc: "Cá nhân hóa lộ trình từng chặng theo mục tiêu môn học của bạn.",
     icon: Map,
     color: "#f0abfc",
   },
@@ -74,18 +83,18 @@ const FEATURES: Feature[] = [
 export default function ChatListPage() {
   const router = useRouter();
   const { user } = useAuth();
-  const { conversations, setActiveConversation, createConversation, deleteConversation, sendMessage } =
-    useChat();
-  const { data: allDocs = [], isLoading } = useDocuments();
+  const { sendMessage } = useChat();
+  const { data: workspaces = [], isLoading } = useStudyWorkspaces();
+  const { activeWorkspaceId, setActiveWorkspaceId } = useWorkspaceStore();
+  const activeWorkspace = workspaces.find((w) => w.id === activeWorkspaceId) ?? null;
+  const { data: activeWsConvs = [] } = useWorkspaceConversations(activeWorkspace?.id ?? "");
+  const createWsConv = useCreateWorkspaceConversation(activeWorkspace?.id ?? "");
+  const ensureConversation = useChatStore((s) => s.ensureConversation);
 
   const [query, setQuery] = useState("");
   const [prompt, setPrompt] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
-
-  // Đang ở trang chủ thì chưa chọn cuộc trò chuyện nào
-  useEffect(() => {
-    setActiveConversation(null);
-  }, [setActiveConversation]);
+  const workspacesSectionRef = useRef<HTMLElement>(null);
 
   // Ctrl + K để tìm kiếm nhanh
   useEffect(() => {
@@ -99,41 +108,64 @@ export default function ChatListPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const sorted = useMemo(
-    () => [...conversations].sort((a, b) => getLastActivity(b).localeCompare(getLastActivity(a))),
-    [conversations]
-  );
-
-  const filtered = useMemo(() => {
+  const filteredWorkspaces = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return sorted;
-    return sorted.filter((c) => c.title.toLowerCase().includes(q));
-  }, [sorted, query]);
+    if (!q) return workspaces;
+    return workspaces.filter(
+      (ws) =>
+        ws.name.toLowerCase().includes(q) ||
+        (ws.subject || "").toLowerCase().includes(q) ||
+        (ws.learning_goal || "").toLowerCase().includes(q)
+    );
+  }, [workspaces, query]);
 
-  const countDocs = (id: string) => allDocs.filter((d) => d.conversation_id === id).length;
-
-  const handleNew = () => {
-    const conv = createConversation();
-    router.push(`/chat/${conv.id}`);
+  const openWorkspaceTool = async (slug: string, title: string) => {
+    if (!activeWorkspace) {
+      toast.error(
+        `Bạn chưa vào Không gian học tập nào nên chưa thể mở "${title}". Hãy chọn hoặc tạo một Không gian học tập bên dưới!`
+      );
+      workspacesSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    if (activeWsConvs.length > 0) {
+      const first = activeWsConvs[0];
+      ensureConversation(first.id, first.title);
+      router.push(slug ? `/chat/${first.id}/${slug}` : `/chat/${first.id}`);
+      return;
+    }
+    try {
+      const created = await createWsConv.mutateAsync({ title: activeWorkspace.name });
+      ensureConversation(created.id, created.title);
+      router.push(slug ? `/chat/${created.id}/${slug}` : `/chat/${created.id}`);
+    } catch {
+      toast.error("Không thể mở công cụ trong không gian học tập");
+    }
   };
 
-  // Bắt đầu cuộc trò chuyện mới với câu hỏi đã nhập, chuyển sang khung chat để xem Agent làm việc
-  const handleStart = () => {
+  // Chỉ cho phép gửi chat khi đã vào một Không gian học tập (gửi thẳng vào cuộc trò chuyện của không gian đang mở)
+  const handleStart = async () => {
+    if (!activeWorkspace) {
+      toast.error(
+        "Bạn chưa vào Không gian học tập nào nên chưa thể trò chuyện với AI. Hãy chọn hoặc tạo một Không gian học tập bên dưới!"
+      );
+      workspacesSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
     const text = prompt.trim();
     if (!text) return;
-    const conv = createConversation();
+    let convId: string;
+    if (activeWsConvs.length > 0) {
+      const first = activeWsConvs[0];
+      ensureConversation(first.id, first.title);
+      convId = first.id;
+    } else {
+      const created = await createWsConv.mutateAsync({ title: activeWorkspace.name });
+      ensureConversation(created.id, created.title);
+      convId = created.id;
+    }
     sendMessage(text);
     setPrompt("");
-    router.push(`/chat/${conv.id}`);
-  };
-
-  const openFeature = (slug: string) => {
-    const target = sorted[0] ?? createConversation();
-    router.push(slug ? `/chat/${target.id}/${slug}` : `/chat/${target.id}`);
-  };
-
-  const handleDelete = async (id: string) => {
-    await deleteConversation(id);
+    router.push(`/chat/${convId}`);
   };
 
   const displayName = user?.full_name ?? "bạn";
@@ -144,7 +176,8 @@ export default function ChatListPage() {
 
       <main className="flex-1 overflow-y-auto">
         {/* ─── Thanh trên cùng: tìm kiếm + người dùng ─── */}
-        <header className="flex items-center gap-4 px-8 py-4 sticky top-0 z-10"
+        <header
+          className="flex items-center gap-4 px-8 py-4 sticky top-0 z-10"
           style={{ background: "rgba(8,8,24,0.72)", backdropFilter: "blur(12px)" }}
         >
           <div
@@ -156,7 +189,7 @@ export default function ChatListPage() {
               ref={searchRef}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Tìm kiếm cuộc trò chuyện... (Ctrl + K)"
+              placeholder="Tìm kiếm không gian học tập theo tên, môn học... (Ctrl + K)"
               className="flex-1 bg-transparent text-sm focus:outline-none"
               style={{ color: "var(--text-primary)" }}
             />
@@ -186,7 +219,7 @@ export default function ChatListPage() {
                 Sẵn sàng khám phá tri thức cùng Moon chưa?
               </p>
               <p className="mt-2 text-sm italic" style={{ color: "var(--text-secondary)" }}>
-                Học thông minh hơn. Tiến bộ nhanh hơn. Cùng AI đồng hành trên hành trình tri thức của bạn!
+                Chọn một Không gian học tập bên dưới để bắt đầu học tập thông minh hơn cùng Moon AI Agent!
               </p>
             </div>
             <div className="hidden md:block absolute right-10 top-1/2 -translate-y-1/2 animate-floaty">
@@ -194,11 +227,11 @@ export default function ChatListPage() {
             </div>
           </section>
 
-          {/* ─── Bắt đầu trò chuyện với AI Agent ─── */}
+          {/* ─── Bắt đầu trò chuyện nhanh với AI Agent ─── */}
           <section className="card-night p-6">
             <p className="flex items-center gap-2 text-base font-semibold mb-4" style={{ color: "var(--text-primary)" }}>
               <Sparkles size={17} style={{ color: "#c4b5fd" }} />
-              Bắt đầu trò chuyện với AI Agent
+              Hỏi nhanh Moon AI Agent
             </p>
             <form
               onSubmit={(e) => {
@@ -206,22 +239,18 @@ export default function ChatListPage() {
                 handleStart();
               }}
               className="flex items-center gap-3 px-4 py-3 rounded-2xl"
-              style={{ background: "var(--bg-secondary)", border: "1px solid var(--border-default)" }}
+              style={{ background: "rgba(8,8,24,0.7)", border: "1px solid var(--border-default)" }}
             >
-              <Sparkles size={16} style={{ color: "var(--text-muted)" }} />
               <input
-                id="home-agent-input"
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
-                placeholder="Hỏi bất kỳ điều gì về học tập, tài liệu, hoặc yêu cầu hỗ trợ..."
-                className="flex-1 bg-transparent text-[15px] focus:outline-none"
+                placeholder="Hãy vào một Không gian học tập bên dưới để bắt đầu trò chuyện với Moon AI..."
+                className="flex-1 bg-transparent text-sm focus:outline-none"
                 style={{ color: "var(--text-primary)" }}
               />
               <button
                 type="submit"
-                disabled={!prompt.trim()}
-                title="Bắt đầu"
-                className="flex items-center justify-center w-10 h-10 rounded-xl text-white transition disabled:opacity-40 hover:brightness-110"
+                className="w-10 h-10 rounded-xl flex items-center justify-center text-white transition hover:brightness-110 cursor-pointer"
                 style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
               >
                 <Send size={16} />
@@ -233,7 +262,7 @@ export default function ChatListPage() {
                   key={s}
                   type="button"
                   onClick={() => setPrompt(s)}
-                  className="px-4 py-2 rounded-full text-sm transition hover:brightness-125"
+                  className="px-4 py-2 rounded-full text-sm transition hover:brightness-125 cursor-pointer"
                   style={{
                     background: "rgba(109,94,252,0.12)",
                     border: "1px solid var(--border-default)",
@@ -246,32 +275,32 @@ export default function ChatListPage() {
             </div>
           </section>
 
-          {/* ─── Tính năng nổi bật ─── */}
+          {/* ─── Tính năng bên trong Không gian học tập (thông báo nếu chưa vào không gian) ─── */}
           <section>
             <p className="flex items-center gap-2 text-base font-semibold mb-4" style={{ color: "var(--text-primary)" }}>
               <Sparkles size={16} style={{ color: "#c4b5fd" }} />
-              Tính năng nổi bật
+              Tính năng trong mỗi Không gian học tập
             </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {FEATURES.map((f) => {
                 const Icon = f.icon;
                 return (
                   <button
                     key={f.title}
                     type="button"
-                    onClick={() => openFeature(f.slug)}
-                    className="card-night card-night-hover p-5 text-left"
+                    onClick={() => void openWorkspaceTool(f.slug, f.title)}
+                    className="card-night card-night-hover p-5 text-left cursor-pointer"
                   >
                     <div
-                      className="w-11 h-11 rounded-xl flex items-center justify-center mb-4"
+                      className="w-10 h-10 rounded-xl flex items-center justify-center mb-3.5"
                       style={{ background: `${f.color}22`, border: `1px solid ${f.color}55` }}
                     >
-                      <Icon size={20} style={{ color: f.color }} />
+                      <Icon size={19} style={{ color: f.color }} />
                     </div>
                     <p className="font-semibold text-base" style={{ color: "var(--text-primary)" }}>
                       {f.title}
                     </p>
-                    <p className="text-sm mt-1.5 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+                    <p className="text-xs mt-1.5 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
                       {f.desc}
                     </p>
                   </button>
@@ -280,115 +309,151 @@ export default function ChatListPage() {
             </div>
           </section>
 
-          {/* ─── Danh sách cuộc trò chuyện ─── */}
-          <section>
-            <div className="flex items-center justify-between mb-4">
+          {/* ─── Các Không gian học tập của bạn (gọn gàng, tóm tắt đủ thông tin cơ bản) ─── */}
+          <section ref={workspacesSectionRef}>
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
               <div>
                 <p className="flex items-center gap-2 text-base font-semibold" style={{ color: "var(--text-primary)" }}>
-                  <MessageSquare size={16} style={{ color: "#c4b5fd" }} />
-                  Cuộc trò chuyện của bạn
+                  <FolderKanban size={17} style={{ color: "#c4b5fd" }} />
+                  Các không gian học tập của bạn ({filteredWorkspaces.length})
                 </p>
-                <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
-                  Mỗi cuộc trò chuyện có kho tài liệu chung, nhiều đoạn chat, dùng chung cho Quiz, Flashcard, Lộ trình.
+                <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>
+                  Chọn một không gian để vào học với kho tài liệu, cuộc trò chuyện, Quiz, Flashcards và thống kê riêng.
                 </p>
               </div>
-              <button
-                id="new-chat-card-btn"
-                onClick={handleNew}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white hover:brightness-110 transition flex-shrink-0"
+              <Link
+                href="/workspaces"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white hover:brightness-110 transition flex-shrink-0"
                 style={{
                   background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))",
                   boxShadow: "0 6px 20px rgba(109,94,252,0.35)",
                 }}
               >
-                <Plus size={16} /> Cuộc trò chuyện mới
-              </button>
+                <Plus size={16} /> Quản lý / Tạo mới
+              </Link>
             </div>
 
-            {isLoading && conversations.length > 0 && (
-              <div className="flex justify-center py-4">
-                <Loader2 size={20} className="animate-spin-slow" style={{ color: "var(--text-secondary)" }} />
+            {isLoading ? (
+              <div className="flex justify-center py-8">
+                <Loader2 size={22} className="animate-spin" style={{ color: "#c4b5fd" }} />
               </div>
-            )}
-
-            {filtered.length === 0 ? (
+            ) : filteredWorkspaces.length === 0 ? (
               <div
-                className="rounded-2xl py-14 text-center"
+                className="rounded-2xl py-12 px-6 text-center space-y-3"
                 style={{ background: "rgba(13,13,38,0.6)", border: "1px dashed var(--border-strong)" }}
               >
-                <MessageSquare size={32} className="mx-auto mb-3" style={{ color: "var(--text-secondary)" }} />
-                <p className="text-base mb-4" style={{ color: "var(--text-primary)" }}>
-                  {query ? "Không tìm thấy cuộc trò chuyện phù hợp" : "Bạn chưa có cuộc trò chuyện nào"}
+                <FolderKanban size={32} className="mx-auto" style={{ color: "#c4b5fd" }} />
+                <p className="text-base font-semibold" style={{ color: "var(--text-primary)" }}>
+                  {query ? "Không tìm thấy không gian học tập phù hợp" : "Bạn chưa có không gian học tập nào"}
+                </p>
+                <p className="text-xs max-w-md mx-auto" style={{ color: "var(--text-secondary)" }}>
+                  Tạo một không gian cho từng môn học hoặc mục tiêu ôn thi để AI phân loại tài liệu và đồng hành chính xác hơn.
                 </p>
                 {!query && (
-                  <button
-                    onClick={handleNew}
-                    className="px-5 py-2.5 rounded-xl text-sm font-semibold"
-                    style={{
-                      background: "rgba(109,94,252,0.18)",
-                      color: "var(--text-primary)",
-                      border: "1px solid rgba(160,140,255,0.4)",
-                    }}
+                  <Link
+                    href="/workspaces"
+                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-semibold text-white"
+                    style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
                   >
-                    Tạo cuộc trò chuyện đầu tiên
-                  </button>
+                    <Plus size={15} />
+                    Tạo không gian học tập đầu tiên
+                  </Link>
                 )}
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                {filtered.map((conv) => {
-                  const last = getLastMessage(conv);
-                  const docCount = countDocs(conv.id);
-                  return (
-                    <div
-                      key={conv.id}
-                      onClick={() => router.push(`/chat/${conv.id}`)}
-                      className="group card-night card-night-hover relative p-5 cursor-pointer"
-                    >
-                      <div className="flex items-start gap-4">
-                        <div
-                          className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0"
-                          style={{ background: "rgba(109,94,252,0.2)", border: "1px solid rgba(160,140,255,0.3)" }}
-                        >
-                          <MessageSquare size={19} style={{ color: "#c4b5fd" }} />
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {filteredWorkspaces.map((ws) => (
+                  <Link
+                    key={ws.id}
+                    href={`/workspaces/${ws.id}`}
+                    onClick={() => setActiveWorkspaceId(ws.id)}
+                    className="group card-night card-night-hover p-5 flex flex-col justify-between gap-4"
+                    style={
+                      ws.id === activeWorkspaceId
+                        ? { borderColor: "rgba(74, 222, 128, 0.55)" }
+                        : undefined
+                    }
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
+                            style={{
+                              background: "rgba(109,94,252,0.20)",
+                              border: "1px solid rgba(167,139,250,0.38)",
+                            }}
+                          >
+                            <FolderKanban size={17} style={{ color: "#c4b5fd" }} />
+                          </span>
+                          <div className="min-w-0">
+                            <h3
+                              className="text-sm font-bold truncate group-hover:underline"
+                              style={{ color: "var(--text-primary)" }}
+                              title={ws.name}
+                            >
+                              {ws.name}
+                            </h3>
+                            {ws.subject && (
+                              <p
+                                className="text-[11px] truncate inline-flex items-center gap-1"
+                                style={{ color: "#c4b5fd" }}
+                              >
+                                <BookOpen size={10} />
+                                {ws.subject}
+                              </p>
+                            )}
+                          </div>
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="font-semibold text-lg truncate" style={{ color: "var(--text-primary)" }}>
-                            {conv.title}
-                          </p>
-                          <p className="text-sm mt-1.5 line-clamp-2" style={{ color: "var(--text-secondary)" }}>
-                            {last ? truncate(last.content, 100) : "Chưa có tin nhắn"}
-                          </p>
-                        </div>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDelete(conv.id);
-                          }}
-                          title="Xóa cuộc trò chuyện"
-                          className="opacity-0 group-hover:opacity-100 transition-opacity p-2 rounded-lg hover:bg-red-500/20"
-                        >
-                          <Trash2 size={16} style={{ color: "var(--error)" }} />
-                        </button>
+                        <ArrowRight
+                          size={15}
+                          className="flex-shrink-0 mt-1 transition-transform group-hover:translate-x-0.5"
+                          style={{ color: "#c4b5fd" }}
+                        />
                       </div>
 
-                      <div
-                        className="flex items-center justify-between mt-5 pt-4 text-sm"
-                        style={{ borderTop: "1px solid var(--border-subtle)", color: "var(--text-secondary)" }}
-                      >
-                        <span className="flex items-center gap-4">
-                          <span className="flex items-center gap-1.5">
-                            <FileText size={14} /> {docCount} tài liệu
-                          </span>
-                          <span className="flex items-center gap-1.5">
-                            <MessageSquare size={14} /> {conv.sessions.length} đoạn chat
-                          </span>
-                        </span>
-                        <span>{new Date(getLastActivity(conv)).toLocaleDateString("vi-VN")}</span>
-                      </div>
+                      {ws.learning_goal ? (
+                        <p
+                          className="text-xs line-clamp-2 flex items-start gap-1.5"
+                          style={{ color: "var(--text-secondary)" }}
+                        >
+                          <Target size={12} className="mt-0.5 flex-shrink-0" style={{ color: "#f0abfc" }} />
+                          <span>{ws.learning_goal}</span>
+                        </p>
+                      ) : ws.description ? (
+                        <p className="text-xs line-clamp-2" style={{ color: "var(--text-secondary)" }}>
+                          {ws.description}
+                        </p>
+                      ) : null}
                     </div>
-                  );
-                })}
+
+                    {/* Tóm tắt gọn 4 chỉ số cơ bản bên trong Không gian học tập */}
+                    <div
+                      className="grid grid-cols-2 gap-x-3 gap-y-1.5 pt-3 text-xs"
+                      style={{
+                        borderTop: "1px solid var(--border-subtle)",
+                        color: "var(--text-secondary)",
+                      }}
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <FileText size={12} style={{ color: "#8b9cff" }} />
+                        {ws.document_count} tài liệu
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <MessageSquare size={12} style={{ color: "#5eead4" }} />
+                        {ws.conversation_count} đoạn chat
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <FileQuestion size={12} style={{ color: "#fbbf24" }} />
+                        {ws.quiz_count} quiz
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <Brain size={12} style={{ color: "#c084fc" }} />
+                        {ws.flashcard_set_count} flashcard
+                      </span>
+                    </div>
+                  </Link>
+                ))}
               </div>
             )}
           </section>

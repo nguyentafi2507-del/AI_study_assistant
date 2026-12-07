@@ -153,10 +153,21 @@ async def update_workspace(
 
 async def delete_workspace(
     db: AsyncSession, workspace_id: uuid.UUID, user_id: uuid.UUID
-) -> None:
+) -> List[str]:
     ws = await get_workspace_or_404(db, workspace_id, user_id)
+    conv_rows = (
+        await db.execute(
+            select(Conversation).where(
+                Conversation.workspace_id == workspace_id, Conversation.user_id == user_id
+            )
+        )
+    ).scalars().all()
+    deleted_conv_ids = [c.id for c in conv_rows]
+    for c in conv_rows:
+        await db.delete(c)
     ws.deleted_at = datetime.now(timezone.utc)
     await db.commit()
+    return deleted_conv_ids
 
 
 async def list_workspace_documents(
@@ -315,7 +326,16 @@ async def validate_conversation_workspace(
             if resolved_ws_id is not None and conv.workspace_id != resolved_ws_id:
                 raise ForbiddenException("Cuộc trò chuyện không thuộc không gian học tập đã chọn.")
             if resolved_ws_id is None:
-                resolved_ws_id = conv.workspace_id
+                # Chỉ suy ra workspace nếu workspace đó chưa bị xóa mềm
+                active_ws = (
+                    await db.execute(
+                        select(StudyWorkspace.id).where(
+                            StudyWorkspace.id == conv.workspace_id,
+                            StudyWorkspace.deleted_at.is_(None),
+                        )
+                    )
+                ).scalar_one_or_none()
+                resolved_ws_id = active_ws
 
     return resolved_ws_id
 
