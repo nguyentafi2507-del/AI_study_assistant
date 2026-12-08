@@ -54,6 +54,12 @@ class OllamaProvider(BaseLLMProvider):
         except TypeError:
             return await self.client.chat(**kwargs)
 
+    def _build_options(self, kwargs: Dict[str, Any]) -> Dict[str, Any] | None:
+        opts = dict(kwargs) if kwargs else {}
+        if settings.OLLAMA_NUM_CTX and int(settings.OLLAMA_NUM_CTX) > 0 and "num_ctx" not in opts:
+            opts["num_ctx"] = int(settings.OLLAMA_NUM_CTX)
+        return opts or None
+
     async def generate(self, prompt: str, system_prompt: str = None, **kwargs) -> str:
         messages = []
         if system_prompt:
@@ -63,7 +69,7 @@ class OllamaProvider(BaseLLMProvider):
         response = await self._chat(
             model=self.llm_model,
             messages=messages,
-            options=kwargs or None,
+            options=self._build_options(kwargs),
         )
         return _clean(response["message"]["content"])
 
@@ -76,7 +82,7 @@ class OllamaProvider(BaseLLMProvider):
         response = await self._chat(
             model=self.llm_model,
             messages=messages,
-            options=kwargs or None,
+            options=self._build_options(kwargs),
             stream=True,
         )
 
@@ -114,6 +120,6 @@ class OllamaProvider(BaseLLMProvider):
             model=self.llm_model,
             messages=messages,
             format="json",
-            options=kwargs or None,
+            options=self._build_options(kwargs),
         )
         return _extract_json(_clean(response["message"]["content"]))

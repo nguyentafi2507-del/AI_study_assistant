@@ -83,8 +83,11 @@ def build_chat_model(
 
     from langchain_ollama import ChatOllama
 
-    return ChatOllama(
-        model=chosen_model,
-        base_url=settings.OLLAMA_BASE_URL,
-        temperature=temperature,
-    )
+    ollama_kwargs: dict = {
+        "model": chosen_model,
+        "base_url": settings.OLLAMA_BASE_URL,
+        "temperature": temperature,
+    }
+    if settings.OLLAMA_NUM_CTX and int(settings.OLLAMA_NUM_CTX) > 0:
+        ollama_kwargs["num_ctx"] = int(settings.OLLAMA_NUM_CTX)
+    return ChatOllama(**ollama_kwargs)
