@@ -700,7 +700,17 @@ def main() -> None:
         ws["documents"].append(ext_docs[ws["id"]])
 
     total_chunks = sum(len(doc["chunks"]) for ws in workspaces for doc in ws["documents"])
-    questions = list(base["questions"]) + _make_new_rag_questions()
+    questions = json.loads(json.dumps(base["questions"]))
+    # Sửa nhãn sys_11 trong dataset_v3: chunk sys_advanced_ocr tr.25 đã bổ sung nội dung QUIC/HTTP/3 0-RTT
+    for q in questions:
+        if q["id"] == "sys_11":
+            q["answerable"] = True
+            q["expected_document_key"] = "sys_advanced_ocr"
+            q["expected_page"] = 25
+            q["expected_chunk_index"] = 24
+            q["primary_keywords"] = ["quic", "udp", "tls 1.3", "0-rtt"]
+            q["required_keywords"] = ["quic", "udp", "tls 1.3"]
+    questions = questions + _make_new_rag_questions()
     leak_questions = _make_leak_set()
     workspace_topics, global_questions = _make_global_set()
 

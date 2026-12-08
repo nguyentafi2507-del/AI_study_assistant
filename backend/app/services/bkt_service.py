@@ -15,7 +15,7 @@ import logging
 import re
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -474,3 +474,97 @@ async def get_bkt_adaptive_recommendations(
         }
     ]
     return {"weak_concepts": weak_concepts, "actions": actions}
+
+
+def _cosine_similarity(vec_a: Sequence[float], vec_b: Sequence[float]) -> float:
+    if not vec_a or not vec_b or len(vec_a) != len(vec_b):
+        return 0.0
+    dot = sum(a * b for a, b in zip(vec_a, vec_b))
+    na = sum(a * a for a in vec_a) ** 0.5
+    nb = sum(b * b for b in vec_b) ** 0.5
+    if na <= 0.0 or nb <= 0.0:
+        return 0.0
+    return float(dot / (na * nb))
+
+
+async def verify_bkt_concept_label_with_embedding(
+    question_text: str,
+    answer_text: str,
+    selected_concept: Optional[str],
+    kg_nodes: Sequence[Any],
+    embedder: Any = None,
+    node_embeddings: Optional[Dict[str, List[float]]] = None,
+    min_sim: Optional[float] = None,
+    margin: Optional[float] = None,
+) -> Optional[str]:
+    """Kiểm chứng nhãn khái niệm LLM chọn bằng độ giống embedding (KHÔNG gọi thêm LLM).
+
+    Chấp nhận `selected_concept` CHỈ KHI:
+      1. `sim(item, selected_node) >= min_sim` (mặc định `settings.BKT_LABEL_MIN_SIM`)
+      2. `best_sim - sim(item, selected_node) <= margin` (mặc định `settings.BKT_LABEL_MARGIN`)
+         tức node được chọn xếp hạng 1 hoặc cách hạng 1 không quá `margin`.
+    Ngược lại hoặc khi embedding lỗi → trả `None` (không bao giờ làm hỏng sinh Quiz/Flashcard).
+    """
+    norm_sel = normalize_concept(selected_concept)
+    if not norm_sel or not kg_nodes:
+        return None
+
+    threshold = settings.BKT_LABEL_MIN_SIM if min_sim is None else float(min_sim)
+    max_margin = settings.BKT_LABEL_MARGIN if margin is None else float(margin)
+
+    node_texts: Dict[str, str] = {}
+    for n in kg_nodes:
+        if isinstance(n, str):
+            lbl = n
+            desc = ""
+        elif isinstance(n, dict):
+            lbl = str(n.get("label") or n.get("name") or "")
+            desc = str(n.get("summary") or n.get("description") or "")
+        else:
+            continue
+        nk = normalize_concept(lbl)
+        if nk:
+            node_texts[nk] = f"{lbl}: {desc}".strip(": ")
+
+    if norm_sel not in node_texts:
+        return None
+
+    try:
+        emb = embedder
+        if emb is None:
+            from app.ai.embeddings import EmbeddingService
+
+            emb = EmbeddingService()
+
+        item_text = f"{(question_text or '').strip()}\n{(answer_text or '').strip()}".strip()
+        if not item_text:
+            return None
+        q_vec = await emb.embed_text(item_text)
+
+        n_vecs: Dict[str, List[float]] = {}
+        missing_keys: List[str] = []
+        for nk in node_texts:
+            if node_embeddings is not None and nk in node_embeddings:
+                n_vecs[nk] = node_embeddings[nk]
+            else:
+                missing_keys.append(nk)
+
+        if missing_keys:
+            vecs = await emb.embed_chunks([node_texts[k] for k in missing_keys], concurrency=4)
+            for k, v in zip(missing_keys, vecs):
+                n_vecs[k] = v
+                if node_embeddings is not None:
+                    node_embeddings[k] = v
+
+        sims = {nk: _cosine_similarity(q_vec, vec) for nk, vec in n_vecs.items()}
+        if not sims or norm_sel not in sims:
+            return None
+
+        sel_sim = sims[norm_sel]
+        best_sim = max(sims.values())
+        if sel_sim >= threshold and (best_sim - sel_sim) <= max_margin:
+            return norm_sel
+        return None
+    except Exception:
+        logger.warning("Lỗi embedding khi kiểm chứng nhãn BKT '%s'; đặt concept=None.", norm_sel, exc_info=True)
+        return None

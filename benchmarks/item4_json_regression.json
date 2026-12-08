@@ -1,0 +1,291 @@
+{
+  "summary": {
+    "total_samples": 21,
+    "live_qwen3_8b_samples": 15,
+    "edge_and_saved_samples": 6,
+    "legacy_success": 20,
+    "new_success": 20,
+    "diff_count": 1,
+    "diff_ids": [
+      "edge_unwrapped_latex_with_arg"
+    ],
+    "legacy_ok_new_fail_ids": [],
+    "new_ok_legacy_fail_ids": []
+  },
+  "diffs": [
+    {
+      "id": "edge_unwrapped_latex_with_arg",
+      "source": "edge_case",
+      "raw": "{\"formula\": \"Giá trị \\frac{1}{2} và \\theta_{0} không có dấu đô la\"}",
+      "legacy_ok": true,
+      "new_ok": true,
+      "legacy_err": "",
+      "new_err": "",
+      "differs": true,
+      "legacy_val": {
+        "formula": "Giá trị \frac{1}{2} và \theta_{0} không có dấu đô la"
+      },
+      "new_val": {
+        "formula": "Giá trị \\frac{1}{2} và \\theta_{0} không có dấu đô la"
+      }
+    }
+  ],
+  "samples": [
+    {
+      "id": "live_quiz_ws_ml",
+      "source": "live_qwen3_8b",
+      "raw": "{\n  \"title\": \"Câu hỏi trắc nghiệm về Học máy\",\n  \"questions\": [\n    {\n      \"question_text\": \"Hàm mất mát nào được sử dụng trong hồi quy tuyến tính để tối ưu tham số mô hình?\",\n      \"options\": [\"A. Cross-Entropy\", \"B. Binary Cross-Entropy\", \"C. Mean Squared Error\", \"D. Log Loss\"],\n      \"correct_answer\": \"C\",\n      \"explanation\": \"Hồi quy tuyến tính sử dụng hàm mất mát Mean Squared Error (MSE) để tối ưu tham số mô hình. MSE được tính bằng công thức: $L(w, b) = \\\\frac{1}{N} \\\\sum_{i=1}^N (y_i - \\\\hat{y}_i)^2$.\\n\\nHàm Cross-Entropy thường được sử dụng trong hồi quy logistic, còn Log Loss là một dạng của Cross-Entropy. Do đó, đáp án đúng là C.\"\n    },\n    {\n      \"question_text\": \"Điều gì xảy ra nếu tốc độ học (learning rate) trong thuật toán Gradient Descent quá lớn?\",\n      \"options\": [\"A. Mô hình sẽ hội tụ nhanh hơn\", \"B. Quá trình tối ưu có thể dao động mạnh hoặc phân kỳ\", \"C. Mô hình sẽ không học được\", \"D. Mô hình sẽ có độ chính xác cao hơn\"],\n      \"correct_answer\": \"B\",\n      \"explanation\": \"Nếu tốc độ học (learning rate) quá lớn, quá trình tối ưu có thể dao động mạnh hoặc phân kỳ, khiến mô hình không hội tụ về nghiệm tối ưu. Điều này xảy ra vì các cập nhật tham số quá lớn, khiến mô hình \"bật nhảy\" giữa các giá trị tham số mà không ổn định.\\n\\nNgược lại, nếu tốc độ học quá nhỏ, quá trình tối ưu sẽ hội tụ rất chậm. Do đó, đáp án đúng là B.\"\n    }\n  ]\n}",
+      "legacy_ok": false,
+      "new_ok": false,
+      "legacy_err": "Legacy parse failed: Expecting ',' delimiter: line 14 column 224 (char 1214)",
+      "new_err": "Expecting ',' delimiter: line 14 column 224 (char 1214)",
+      "differs": false,
+      "legacy_val": null,
+      "new_val": null
+    },
+    {
+      "id": "live_flashcard_ws_ml",
+      "source": "live_qwen3_8b",
+      "raw": "{\n  \"title\": \"Ghi nhớ về Học có giám sát và các thuật toán cơ bản\",\n  \"cards\": [\n    {\n      \"front\": \"Học có giám sát là gì?\",\n      \"back\": \"Học có giám sát sử dụng tập dữ liệu có nhãn $(x_i, y_i)$ để học hàm ánh xạ $f: X \\\\to Y$. Hai bài toán phổ biến là hồi quy và phân loại.\",\n      \"mnemonic_hint\": \"Học có giám sát: Dữ liệu có nhãn, học ánh xạ từ X sang Y.\"\n    },\n    {\n      \"front\": \"Công thức hồi quy tuyến tính là gì?\",\n      \"back\": \"$\\\\hat{y} = w^T x + b$\",\n      \"mnemonic_hint\": \"Hồi quy tuyến tính: Dự đoán giá trị bằng phương trình tuyến tính.\"\n    },\n    {\n      \"front\": \"Công thức hàm mất mát Mean Squared Error (MSE) là gì?\",\n      \"back\": \"$L(w, b) = \\\\frac{1}{N} \\\\sum_{i=1}^N (y_i - \\\\hat{y}_i)^2$\",\n      \"mnemonic_hint\": \"MSE: Tính trung bình bình phương sai số giữa giá trị thực và dự đoán.\"\n    }\n  ]\n}",
+      "legacy_ok": true,
+      "new_ok": true,
+      "legacy_err": "",
+      "new_err": "",
+      "differs": false,
+      "legacy_val": null,
+      "new_val": null
+    },
+    {
+      "id": "live_kg_ws_ml",
+      "source": "live_qwen3_8b",
+      "raw": "{\n  \"title\": \"Học Máy Có Giám Sát\",\n  \"nodes\": [\n    {\"id\": \"n1\", \"label\": \"Học Có Giám Sát\", \"group\": \"core\", \"summary\": \"Phương pháp học máy sử dụng dữ liệu có nhãn để xây dựng mô hình.\"},\n    {\"id\": \"n2\", \"label\": \"Hồi Quy\", \"group\": \"concept\", \"summary\": \"Bài toán dự đoán giá trị liên tục dựa trên đầu vào.\"},\n    {\"id\": \"n3\", \"label\": \"Phân Loại\", \"group\": \"concept\", \"summary\": \"Bài toán phân nhóm dữ liệu thành các lớp rời rạc.\"},\n    {\"id\": \"n4\", \"label\": \"Hồi Quy Tuyến Tính\", \"group\": \"example\", \"summary\": \"Phương pháp hồi quy sử dụng đường thẳng để dự đoán giá trị.\"},\n    {\"id\": \"n5\", \"label\": \"Hàm Mất Mát\", \"group\": \"concept\", \"summary\": \"Đo lường sai lệch giữa giá trị thực và dự đoán.\"},\n    {\"id\": \"n6\", \"label\": \"Mean Squared Error\", \"group\": \"example\", \"summary\": \"Loại hàm mất mát phổ biến trong hồi quy tuyến tính.\"},\n    {\"id\": \"n7\", \"label\": \"Gradient Descent\", \"group\": \"method\", \"summary\": \"Thuật toán tối ưu tham số dựa trên gradient.\"},\n    {\"id\": \"n8\", \"label\": \"Tốc Độ Học\", \"group\": \"concept\", \"summary\": \"Tham số điều chỉnh tốc độ cập nhật tham số trong Gradient Descent.\"},\n    {\"id\": \"n9\", \"label\": \"Overfitting\", \"group\": \"concept\", \"summary\": \"Hiện tượng mô hình học quá khớp dữ liệu huấn luyện.\"},\n    {\"id\": \"n10\", \"label\": \"Regularization\", \"group\": \"method\", \"summary\": \"Kỹ thuật giảm overfitting bằng cách thêm penalty vào hàm mất mát.\"},\n    {\"id\": \"n11\", \"label\": \"Hồi Quy Logistic\", \"group\": \"example\", \"summary\": \"Phương pháp phân loại sử dụng hàm sigmoid để dự đoán xác suất.\"},\n    {\"id\": \"n12\", \"label\": \"Cây Quyết Định\", \"group\": \"concept\", \"summary\": \"Mô hình phân loại dựa trên việc chia nhánh theo đặc trưng.\"}\n  ],\n  \"edges\": [\n    {\"source\": \"n1\", \"target\": \"n2\", \"relation\": \"gồm\"},\n    {\"source\": \"n1\", \"target\": \"n3\", \"relation\": \"gồm\"},\n    {\"source\": \"n2\", \"target\": \"n4\", \"relation\": \"liên quan\"},\n    {\"source\": \"n2\", \"target\": \"n5\", \"relation\": \"liên quan\"},\n    {\"source\": \"n5\", \"target\": \"n6\", \"relation\": \"gồm\"},\n    {\"source\": \"n5\", \"target\": \"n7\", \"relation\": \"liên quan\"},\n    {\"source\": \"n7\", \"target\": \"n8\", \"relation\": \"liên quan\"},\n    {\"source\": \"n1\", \"target\": \"n9\", \"relation\": \"liên quan\"},\n    {\"source\": \"n9\", \"target\": \"n10\", \"relation\": \"liên quan\"},\n    {\"source\": \"n3\", \"target\": \"n11\", \"relation\": \"liên quan\"},\n    {\"source\": \"n3\", \"target\": \"n12\", \"relation\": \"liên quan\"}\n  ]\n}",
+      "legacy_ok": true,
+      "new_ok": true,
+      "legacy_err": "",
+      "new_err": "",
+      "differs": false,
+      "legacy_val": null,
+      "new_val": null
+    },
+    {
+      "id": "live_exercise_ws_ml",
+      "source": "live_qwen3_8b",
+      "raw": "{\n  \"title\": \"Bài tập tự luận về Học có giám sát\",\n  \"exercises\": [\n    {\n      \"prompt\": \"Giả sử bạn có tập dữ liệu huấn luyện gồm 3 mẫu dữ liệu: $ (x_1, y_1) = (1, 2), (x_2, y_2) = (2, 4), (x_3, y_3) = (3, 6) $. Hãy xây dựng mô hình hồi quy tuyến tính bằng phương pháp phương trình chuẩn (Normal Equation).\",\n      \"hint_1\": \"Viết ma trận $ X $ và vector $ y $ từ dữ liệu đã cho.\",\n      \"hint_2\": \"Tính $ X^T X $ và $ X^T y $, sau đó giải phương trình $ w = (X^T X)^{-1} X^T y $ để tìm trọng số $ w $ và bias $ b $.\",\n      \"sample_solution\": \"Ma trận $ X $ và vector $ y $ là:\\n\\n$ X = \\\\begin{bmatrix} 1 & 1 \\\\\\\\ 1 & 2 \\\\\\\\ 1 & 3 \\\\end{bmatrix}, y = \\\\begin{bmatrix} 2 \\\\\\\\ 4 \\\\\\\\ 6 \\\\end{bmatrix} $\\n\\nTính $ X^T X = \\\\begin{bmatrix} 3 & 6 \\\\\\\\ 6 & 14 \\\\end{bmatrix}, X^T y = \\\\begin{bmatrix} 12 \\\\\\\\ 28 \\\\end{bmatrix} $\\n\\nGiải phương trình $ w = (X^T X)^{-1} X^T y $, ta được $ w = \\\\begin{bmatrix} 2 \\\\\\\\ 2 \\\\end{bmatrix} $, do đó mô hình là $ \\\\hat{y} = 2x + 2 $.\"\n    },\n    {\n      \"prompt\": \"Một mô hình phân loại nhị phân có 100 mẫu, trong đó 80 mẫu thuộc lớp 0 và 20 mẫu thuộc lớp 1. Giả sử mô hình dự đoán đúng 70 mẫu lớp 0 và 15 mẫu lớp 1. Hãy tính Precision, Recall và $ F_1 $ cho lớp 1.\",\n      \"hint_1\": \"Xác định các giá trị True Positive, False Positive, True Negative, False Negative từ thông tin đã cho.\",\n      \"hint_2\": \"Sử dụng công thức $ Precision = \\\\frac{TP}{TP + FP}, Recall = \\\\frac{TP}{TP + FN}, F_1 = \\\\frac{2 \\\\cdot Precision \\\\cdot Recall}{Precision + Recall} $ để tính các chỉ số.\",\n      \"sample_solution\": \"True Positive (TP) = 15, False Negative (FN) = 5, False Positive (FP) = 10.\\n\\nPrecision = $ \\\\frac{15}{15 + 10} = 0.6 $, Recall = $ \\\\frac{15}{15 + 5} = 0.75 $, $ F_1 = \\\\frac{2 \\\\cdot 0.6 \\\\cdot 0.75}{0.6 + 0.75} = 0.6857 $.\"\n    }\n  ]\n}",
+      "legacy_ok": true,
+      "new_ok": true,
+      "legacy_err": "",
+      "new_err": "",
+      "differs": false,
+      "legacy_val": null,
+      "new_val": null
+    },
+    {
+      "id": "live_concept_tag_ws_ml",
+      "source": "live_qwen3_8b",
+      "raw": "```json\n{\n  \"items\": [\n    {\n      \"id\": 1,\n      \"concept\": \"Học có giám sát\"\n    },\n    {\n      \"id\": 2,\n      \"concept\": null\n    }\n  ]\n}\n```",
+      "legacy_ok": true,
+      "new_ok": true,
+      "legacy_err": "",
+      "new_err": "",
+      "differs": false,
+      "legacy_val": null,
+      "new_val": null
+    },
+    {
+      "id": "live_quiz_ws_math",
+      "source": "live_qwen3_8b",
+      "raw": "{\n  \"title\": \"Câu hỏi trắc nghiệm Toán học\",\n  \"questions\": [\n    {\n      \"question_text\": \"Định nghĩa đạo hàm tại điểm $x_0$ là gì?\",\n      \"options\": [\"A. $f'(x_0) = \\lim_{h \\to 0} \\frac{f(x_0 + h) - f(x_0)}{h}$ nếu giới hạn hữu hạn này tồn tại.\", \"B. $f'(x_0) = \\lim_{h \\to 0} \\frac{f(x_0) - f(x_0 + h)}{h}$ nếu giới hạn hữu hạn này tồn tại.\", \"C. $f'(x_0) = \\lim_{h \\to 0} \\frac{f(x_0 + h) - f(x_0)}{h}$ nếu giới hạn vô hạn này tồn tại.\", \"D. $f'(x_0) = \\lim_{h \\to 0} \\frac{f(x_0) - f(x_0 + h)}{h}$ nếu giới hạn vô hạn này tồn tại.\"],\n      \"correct_answer\": \"A\",\n      \"explanation\": \"Định nghĩa đạo hàm tại điểm $x_0$ là $f'(x_0) = \\lim_{h \\to 0} \\frac{f(x_0 + h) - f(x_0)}{h}$ nếu giới hạn hữu hạn này tồn tại. Ý nghĩa hình học của $f'(x_0)$ là hệ số góc của tiếp tuyến đồ thị tại điểm $(x_0, f(x_0))$.\"\n    },\n    {\n      \"question_text\": \"Quy tắc L'Hôpital được dùng để khử dạng vô định nào?\",\n      \"options\": [\"A. $\\\\frac{0}{0}$ hoặc $\\\\frac{\\\\infty}{\\\\infty}$\", \"B. $\\\\frac{0}{\\\\infty}$ hoặc $\\\\frac{\\\\infty}{0}$\", \"C. $\\\\frac{0}{1}$ hoặc $\\\\frac{\\\\infty}{1}$\", \"D. $\\\\frac{0}{0}$ hoặc $\\\\frac{\\\\infty}{\\\\infty}$\"],\n      \"correct_answer\": \"A\",\n      \"explanation\": \"Quy tắc L'Hôpital dùng để khử dạng vô định $\\\\frac{0}{0}$ hoặc $\\\\frac{\\\\infty}{\\\\infty}$: nếu $\\\\lim_{x \\\\to a} \\\\frac{f'(x)}{g'(x)} = L$ tồn tại thì $\\\\lim_{x \\\\to a} \\\\frac{f(x)}{g(x)} = L$.\"\n    }\n  ]\n}",
+      "legacy_ok": true,
+      "new_ok": true,
+      "legacy_err": "",
+      "new_err": "",
+      "differs": false,
+      "legacy_val": null,
+      "new_val": null
+    },
+    {
+      "id": "live_flashcard_ws_math",
+      "source": "live_qwen3_8b",
+      "raw": "{\n  \"title\": \"Các công thức toán học quan trọng\",\n  \"cards\": [\n    {\n      \"front\": \"Định nghĩa đạo hàm tại điểm $x_0$\",\n      \"back\": \"f'(x_0) = \\\\lim_{h \\\\to 0} \\\\frac{f(x_0 + h) - f(x_0)}{h} nếu giới hạn hữu hạn này tồn tại.\",\n      \"mnemonic_hint\": \"Đạo hàm là giới hạn của tỉ số đổi thiên.\"\n    },\n    {\n      \"front\": \"Quy tắc L'Hôpital\",\n      \"back\": \"Nếu \\\\lim_{x \\\\to a} \\\\frac{f'(x)}{g'(x)} = L tồn tại thì \\\\lim_{x \\\\to a} \\\\frac{f(x)}{g(x)} = L.\",\n      \"mnemonic_hint\": \"Khử dạng vô định bằng đạo hàm tử và mẫu.\"\n    },\n    {\n      \"front\": \"Công thức tích phân từng phần\",\n      \"back\": \"\\\\int u \\\\, dv = u v - \\\\int v \\\\, du.\",\n      \"mnemonic_hint\": \"Tích phân u dv bằng uv trừ tích phân v du.\"\n    }\n  ]\n}",
+      "legacy_ok": true,
+      "new_ok": true,
+      "legacy_err": "",
+      "new_err": "",
+      "differs": false,
+      "legacy_val": null,
+      "new_val": null
+    },
+    {
+      "id": "live_kg_ws_math",
+      "source": "live_qwen3_8b",
+      "raw": "{\n  \"title\": \"Giải tích cơ bản\",\n  \"nodes\": [\n    {\"id\": \"n1\", \"label\": \"Đạo hàm tại điểm\", \"group\": \"concept\", \"summary\": \"Định nghĩa đạo hàm tại một điểm bằng giới hạn.\"},\n    {\"id\": \"n2\", \"label\": \"Hệ số góc tiếp tuyến\", \"group\": \"concept\", \"summary\": \"Đại diện cho độ dốc của tiếp tuyến tại một điểm trên đồ thị.\"},\n    {\"id\": \"n3\", \"label\": \"Quy tắc L'Hôpital\", \"group\": \"method\", \"summary\": \"Dùng để tính giới hạn dạng vô định 0/0 hoặc ∞/∞.\"},\n    {\"id\": \"n4\", \"label\": \"Tích phân từng phần\", \"group\": \"method\", \"summary\": \"Kỹ thuật tính tích phân bằng cách chia thành hai phần.\"},\n    {\"id\": \"n5\", \"label\": \"Định lý cơ bản giải tích\", \"group\": \"concept\", \"summary\": \"Liên hệ giữa đạo hàm và tích phân, giúp tính tích phân bằng nguyên hàm.\"},\n    {\"id\": \"n6\", \"label\": \"Khai triển Taylor\", \"group\": \"concept\", \"summary\": \"Biến đổi hàm số thành chuỗi vô hạn dựa trên đạo hàm tại một điểm.\"},\n    {\"id\": \"n7\", \"label\": \"Chuỗi Maclaurin\", \"group\": \"example\", \"summary\": \"Khai triển Taylor tại điểm x0 = 0, ví dụ như chuỗi e^x.\"},\n    {\"id\": \"n8\", \"label\": \"Định lý giá trị trung bình\", \"group\": \"concept\", \"summary\": \"Tồn tại điểm c trong khoảng mà đạo hàm tại c bằng độ dốc trung bình.\"},\n    {\"id\": \"n9\", \"label\": \"Chuỗi hình học\", \"group\": \"concept\", \"summary\": \"Chuỗi số có dạng a, ar, ar^2, ... với công bội r.\"},\n    {\"id\": \"n10\", \"label\": \"Đạo hàm hàm hợp\", \"group\": \"method\", \"summary\": \"Quy tắc tính đạo hàm của hàm hợp, ví dụ như đạo hàm của sin(x^2).\"}\n  ],\n  \"edges\": [\n    {\"source\": \"n1\", \"target\": \"n2\", \"relation\": \"liên quan\"},\n    {\"source\": \"n1\", \"target\": \"n3\", \"relation\": \"liên quan\"},\n    {\"source\": \"n3\", \"target\": \"n4\", \"relation\": \"liên quan\"},\n    {\"source\": \"n4\", \"target\": \"n5\", \"relation\": \"liên quan\"},\n    {\"source\": \"n5\", \"target\": \"n6\", \"relation\": \"liên quan\"},\n    {\"source\": \"n6\", \"target\": \"n7\", \"relation\": \"liên quan\"},\n    {\"source\": \"n7\", \"target\": \"n8\", \"relation\": \"liên quan\"},\n    {\"source\": \"n8\", \"target\": \"n9\", \"relation\": \"liên quan\"},\n    {\"source\": \"n9\", \"target\": \"n10\", \"relation\": \"liên quan\"},\n    {\"source\": \"n10\", \"target\": \"n1\", \"relation\": \"liên quan\"}\n  ]\n}",
+      "legacy_ok": true,
+      "new_ok": true,
+      "legacy_err": "",
+      "new_err": "",
+      "differs": false,
+      "legacy_val": null,
+      "new_val": null
+    },
+    {
+      "id": "live_exercise_ws_math",
+      "source": "live_qwen3_8b",
+      "raw": "{\n  \"title\": \"Bài tập tự luận về các khái niệm cơ bản trong giải tích\",\n  \"exercises\": [\n    {\n      \"prompt\": \"Tính đạo hàm của hàm số $f(x) = \\\\sqrt{x^3 + 2x}$ tại điểm $x_0 = 1$ bằng định nghĩa. Hãy trình bày các bước tính toán và kết luận về ý nghĩa hình học của đạo hàm tại điểm này.\",\n      \"hint_1\": \"Đầu tiên, hãy viết lại hàm số dưới dạng lũy thừa để dễ tính toán hơn.\",\n      \"hint_2\": \"Áp dụng công thức đạo hàm theo định nghĩa $f'(x_0) = \\\\lim_{h \\\\to 0} \\\\frac{f(x_0 + h) - f(x_0)}{h}$ và tính giới hạn.\",\n      \"sample_solution\": \"Viết lại $f(x) = (x^3 + 2x)^{1/2}$. Tính $f(1) = \\\\sqrt{1^3 + 2\\\\cdot1} = \\\\sqrt{3}$. \\n\\nTính $f(1 + h) = \\\\sqrt{(1 + h)^3 + 2(1 + h)} = \\\\sqrt{1 + 3h + 3h^2 + h^3 + 2 + 2h} = \\\\sqrt{3 + 5h + 3h^2 + h^3}$. \\n\\nTính $\\\\frac{f(1 + h) - f(1)}{h} = \\\\frac{\\\\sqrt{3 + 5h + 3h^2 + h^3} - \\\\sqrt{3}}{h}$. \\n\\nKhi $h \\\\to 0$, giới hạn này tồn tại và bằng $\\\\frac{5}{2\\\\sqrt{3}}$. \\n\\nÝ nghĩa hình học: Đạo hàm tại $x_0 = 1$ là hệ số góc của tiếp tuyến tại điểm $(1, \\\\sqrt{3})$.\"\n    },\n    {\n      \"prompt\": \"Tính giới hạn $\\\\lim_{x \\\\to 0} \\\\frac{\\\\sin(3x)}{x}$ bằng quy tắc L'Hôpital và giải thích tại sao quy tắc này có thể áp dụng trong trường hợp này.\",\n      \"hint_1\": \"Kiểm tra xem giới hạn có dạng vô định $\\\\frac{0}{0}$ hay không.\",\n      \"hint_2\": \"Áp dụng quy tắc L'Hôpital bằng cách lấy đạo hàm tử số và mẫu số, sau đó tính giới hạn mới.\",\n      \"sample_solution\": \"Khi $x \\\\to 0$, $\\\\sin(3x) \\\\to 0$ và $x \\\\to 0$, nên giới hạn có dạng $\\\\frac{0}{0}$, có thể áp dụng quy tắc L'Hôpital. \\n\\nLấy đạo hàm tử số: $\\\\frac{d}{dx} \\\\sin(3x) = 3\\\\cos(3x)$. \\nLấy đạo hàm mẫu số: $\\\\frac{d}{dx} x = 1$. \\n\\nGiới hạn trở thành $\\\\lim_{x \\\\to 0} \\\\frac{3\\\\cos(3x)}{1} = 3\\\\cos(0) = 3$. \\n\\nVậy $\\\\lim_{x \\\\to 0} \\\\frac{\\\\sin(3x)}{x} = 3$.\"\n    }\n  ]\n}",
+      "legacy_ok": true,
+      "new_ok": true,
+      "legacy_err": "",
+      "new_err": "",
+      "differs": false,
+      "legacy_val": null,
+      "new_val": null
+    },
+    {
+      "id": "live_concept_tag_ws_math",
+      "source": "live_qwen3_8b",
+      "raw": "```json\n{\n  \"items\": [\n    {\n      \"id\": 1,\n      \"concept\": \"Đạo hàm\"\n    },\n    {\n      \"id\": 2,\n      \"concept\": \"Quy tắc L'Hôpital\"\n    }\n  ]\n}\n```",
+      "legacy_ok": true,
+      "new_ok": true,
+      "legacy_err": "",
+      "new_err": "",
+      "differs": false,
+      "legacy_val": null,
+      "new_val": null
+    },
+    {
+      "id": "live_quiz_ws_sys",
+      "source": "live_qwen3_8b",
+      "raw": "{\n  \"title\": \"Câu hỏi trắc nghiệm về Mô hình mạng và giao thức\",\n  \"questions\": [\n    {\n      \"question_text\": \"Mô hình OSI gồm bao nhiêu tầng và tên các tầng từ thấp đến cao là gì?\\\\n\\\\nA. 4 tầng: Physical, Data Link, Network, Transport\\\\nB. 7 tầng: Physical, Data Link, Network, Transport, Session, Presentation, Application\\\\nC. 5 tầng: Physical, Data Link, Network, Transport, Application\\\\nD. 3 tầng: Physical, Data Link, Network\",\n      \"options\": [\"A\", \"B\", \"C\", \"D\"],\n      \"correct_answer\": \"B\",\n      \"explanation\": \"Mô hình OSI gồm 7 tầng từ thấp đến cao: Physical, Data Link, Network, Transport, Session, Presentation và Application. Mô hình TCP/IP thực tế gom gọn thành 4 tầng: Link, Internet, Transport và Application.\"\n    },\n    {\n      \"question_text\": \"HTTP/2 cải thiện hiệu năng so với HTTP/1.1 nhờ vào đặc điểm nào sau đây?\\\\n\\\\nA. Tăng tốc truyền dữ liệu bằng mã hóa TLS\\\\nB. Ghép kênh nhiều luồng trên cùng 1 kết nối TCP\\\\nC. Sử dụng giao thức UDP thay vì TCP\\\\nD. Giảm kích thước tiêu đề HTTP\",\n      \"options\": [\"A\", \"B\", \"C\", \"D\"],\n      \"correct_answer\": \"B\",\n      \"explanation\": \"HTTP/2 cải thiện hiệu năng so với HTTP/1.1 nhờ ghép kênh (Multiplexing) nhiều luồng trên cùng 1 kết nối TCP, nén tiêu đề HPACK và truyền khung nhị phân, giúp giảm lỗi Head-of-Line blocking ở tầng ứng dụng.\"\n    }\n  ]\n}",
+      "legacy_ok": true,
+      "new_ok": true,
+      "legacy_err": "",
+      "new_err": "",
+      "differs": false,
+      "legacy_val": null,
+      "new_val": null
+    },
+    {
+      "id": "live_flashcard_ws_sys",
+      "source": "live_qwen3_8b",
+      "raw": "{\n  \"title\": \"Tóm tắt kiến thức mạng và giao thức\",\n  \"cards\": [\n    {\n      \"front\": \"Mô hình OSI gồm 7 tầng từ thấp đến cao: Physical, Data Link, Network, Transport, Session, Presentation và Application.\",\n      \"back\": \"Mô hình OSI gồm 7 tầng từ thấp đến cao: Physical, Data Link, Network, Transport, Session, Presentation và Application.\",\n      \"mnemonic_hint\": \"Nhớ theo thứ tự: Phân tích, Dữ liệu, Mạng, Truyền, Phiên, Biểu diễn, Ứng dụng.\"\n    },\n    {\n      \"front\": \"Bắt tay 3 bước TCP (Three-Way Handshake) thiết lập kết nối đáng tin cậy qua 3 gói tin: Client gửi SYN, Server phản hồi SYN-ACK, và Client gửi lại ACK để hoàn tất kết nối song công.\",\n      \"back\": \"Bắt tay 3 bước TCP (Three-Way Handshake) thiết lập kết nối đáng tin cậy qua 3 gói tin: Client gửi SYN, Server phản hồi SYN-ACK, và Client gửi lại ACK để hoàn tất kết nối song công.\",\n      \"mnemonic_hint\": \"SYN → SYN-ACK → ACK: Bắt tay, xác nhận, hoàn tất.\"\n    },\n    {\n      \"front\": \"Kiểm soát tắc nghẽn TCP (Congestion Control) gồm giai đoạn Slow Start (tăng cửa sổ tắc nghẽn cwnd theo hàm mũ mỗi RTT cho đến ngưỡng ssthresh) và Congestion Avoidance (tăng tuyến tính 1 MSS mỗi RTT).\",\n      \"back\": \"Kiểm soát tắc nghẽn TCP (Congestion Control) gồm giai đoạn Slow Start (tăng cửa sổ tắc nghẽn cwnd theo hàm mũ mỗi RTT cho đến ngưỡng ssthresh) và Congestion Avoidance (tăng tuyến tính 1 MSS mỗi RTT).\",\n      \"mnemonic_hint\": \"Slow Start: Tăng nhanh, Congestion Avoidance: Tăng chậm.\"\n    }\n  ]\n}",
+      "legacy_ok": true,
+      "new_ok": true,
+      "legacy_err": "",
+      "new_err": "",
+      "differs": false,
+      "legacy_val": null,
+      "new_val": null
+    },
+    {
+      "id": "live_kg_ws_sys",
+      "source": "live_qwen3_8b",
+      "raw": "{\n  \"title\": \"Mô hình Mạng và Giao thức\",\n  \"nodes\": [\n    {\"id\": \"n1\", \"label\": \"Mô hình OSI\", \"group\": \"concept\", \"summary\": \"Mô hình phân tầng chuẩn hóa giao tiếp mạng gồm 7 tầng.\"},\n    {\"id\": \"n2\", \"label\": \"Mô hình TCP/IP\", \"group\": \"concept\", \"summary\": \"Mô hình mạng thực tế gồm 4 tầng đơn giản hơn mô hình OSI.\"},\n    {\"id\": \"n3\", \"label\": \"TCP\", \"group\": \"concept\", \"summary\": \"Giao thức kết nối, đảm bảo truyền dữ liệu chính xác và trật tự.\"},\n    {\"id\": \"n4\", \"label\": \"UDP\", \"group\": \"concept\", \"summary\": \"Giao thức không kết nối, nhanh nhưng không đảm bảo truyền dữ liệu.\"},\n    {\"id\": \"n5\", \"label\": \"Bắt tay TCP\", \"group\": \"method\", \"summary\": \"Quy trình 3 bước thiết lập kết nối TCP đáng tin cậy.\"},\n    {\"id\": \"n6\", \"label\": \"Kiểm soát tắc nghẽn\", \"group\": \"method\", \"summary\": \"Phương pháp điều chỉnh lưu lượng để tránh quá tải mạng.\"},\n    {\"id\": \"n7\", \"label\": \"DNS\", \"group\": \"concept\", \"summary\": \"Giao thức phân giải tên miền thành địa chỉ IP.\"},\n    {\"id\": \"n8\", \"label\": \"ARP\", \"group\": \"concept\", \"summary\": \"Giao thức ánh xạ địa chỉ IP sang địa chỉ MAC.\"},\n    {\"id\": \"n9\", \"label\": \"HTTP/2\", \"group\": \"concept\", \"summary\": \"Phiên bản cải tiến của HTTP với hiệu năng cao hơn.\"},\n    {\"id\": \"n10\", \"label\": \"TLS\", \"group\": \"concept\", \"summary\": \"Giao thức mã hóa truyền dữ liệu an toàn qua HTTPS.\"},\n    {\"id\": \"n11\", \"label\": \"Slow Start\", \"group\": \"method\", \"summary\": \"Giai đoạn tăng tốc độ truyền dữ liệu theo hàm mũ.\"},\n    {\"id\": \"n12\", \"label\": \"Congestion Avoidance\", \"group\": \"method\", \"summary\": \"Giai đoạn tăng tốc độ truyền dữ liệu theo dạng tuyến tính.\"}\n  ],\n  \"edges\": [\n    {\"source\": \"n1\", \"target\": \"n2\", \"relation\": \"so sánh\"},\n    {\"source\": \"n1\", \"target\": \"n3\", \"relation\": \"gồm\"},\n    {\"source\": \"n1\", \"target\": \"n4\", \"relation\": \"gồm\"},\n    {\"source\": \"n2\", \"target\": \"n3\", \"relation\": \"gồm\"},\n    {\"source\": \"n2\", \"target\": \"n4\", \"relation\": \"gồm\"},\n    {\"source\": \"n3\", \"target\": \"n5\", \"relation\": \"liên quan\"},\n    {\"source\": \"n3\", \"target\": \"n6\", \"relation\": \"liên quan\"},\n    {\"source\": \"n4\", \"target\": \"n6\", \"relation\": \"liên quan\"},\n    {\"source\": \"n5\", \"target\": \"n6\", \"relation\": \"liên quan\"},\n    {\"source\": \"n6\", \"target\": \"n11\", \"relation\": \"gồm\"},\n    {\"source\": \"n6\", \"target\": \"n12\", \"relation\": \"gồm\"},\n    {\"source\": \"n7\", \"target\": \"n1\", \"relation\": \"gồm\"},\n    {\"source\": \"n7\", \"target\": \"n2\", \"relation\": \"gồm\"},\n    {\"source\": \"n8\", \"target\": \"n1\", \"relation\": \"gồm\"},\n    {\"source\": \"n8\", \"target\": \"n2\", \"relation\": \"gồm\"},\n    {\"source\": \"n9\", \"target\": \"n2\", \"relation\": \"gồm\"},\n    {\"source\": \"n9\", \"target\": \"n3\", \"relation\": \"liên quan\"},\n    {\"source\": \"n10\", \"target\": \"n2\", \"relation\": \"gồm\"},\n    {\"source\": \"n10\", \"target\": \"n3\", \"relation\": \"liên quan\"}\n  ]\n}",
+      "legacy_ok": true,
+      "new_ok": true,
+      "legacy_err": "",
+      "new_err": "",
+      "differs": false,
+      "legacy_val": null,
+      "new_val": null
+    },
+    {
+      "id": "live_exercise_ws_sys",
+      "source": "live_qwen3_8b",
+      "raw": "{\n  \"title\": \"Bài tập tự luận về Mô hình mạng và giao thức truyền thông\",\n  \"exercises\": [\n    {\n      \"prompt\": \"Giải thích sự khác biệt giữa mô hình OSI và mô hình TCP/IP. Trình bày rõ các tầng có trong từng mô hình và nêu ưu điểm của mô hình TCP/IP so với OSI.\",\n      \"hint_1\": \"Mô hình OSI có 7 tầng, trong khi mô hình TCP/IP chỉ có 4 tầng. Hãy liệt kê các tầng của từng mô hình.\",\n      \"hint_2\": \"So sánh các tầng tương ứng giữa hai mô hình để xác định sự khác biệt và ưu điểm của mô hình TCP/IP.\",\n      \"sample_solution\": \"Mô hình OSI gồm 7 tầng: Physical, Data Link, Network, Transport, Session, Presentation và Application. Mô hình TCP/IP gồm 4 tầng: Link, Internet, Transport và Application. Ưu điểm của mô hình TCP/IP là đơn giản, dễ triển khai và phù hợp với các giao thức hiện đại như IP, TCP, UDP. Các tầng trong TCP/IP được gom gọn hơn, giúp dễ quản lý và tối ưu hiệu suất mạng.\"\n    },\n    {\n      \"prompt\": \"Mô tả quy trình thực hiện bắt tay 3 bước (Three-Way Handshake) trong giao thức TCP. Trình bày các bước truyền gói tin và vai trò của từng gói tin trong quá trình thiết lập kết nối.\",\n      \"hint_1\": \"Bắt tay 3 bước gồm 3 gói tin: SYN, SYN-ACK và ACK. Hãy mô tả từng bước theo thứ tự và nội dung của từng gói tin.\",\n      \"hint_2\": \"Giải thích tại sao cần 3 bước để thiết lập kết nối đáng tin cậy và đảm bảo tính an toàn.\",\n      \"sample_solution\": \"Bắt tay 3 bước TCP gồm 3 gói tin: 1. Client gửi SYN (Synchronize) để yêu cầu thiết lập kết nối. 2. Server phản hồi SYN-ACK (Synchronize-ACK) để đồng ý thiết lập kết nối và xác nhận nhận được yêu cầu. 3. Client gửi ACK (Acknowledgment) để xác nhận nhận được phản hồi từ Server. Quy trình này đảm bảo kết nối đáng tin cậy, tránh xung đột và xác nhận tính toàn vẹn của kết nối.\"\n    }\n  ]\n}",
+      "legacy_ok": true,
+      "new_ok": true,
+      "legacy_err": "",
+      "new_err": "",
+      "differs": false,
+      "legacy_val": null,
+      "new_val": null
+    },
+    {
+      "id": "live_concept_tag_ws_sys",
+      "source": "live_qwen3_8b",
+      "raw": "```json\n{\n  \"items\": [\n    {\n      \"id\": 1,\n      \"concept\": \"Mô hình mạng\"\n    },\n    {\n      \"id\": 2,\n      \"concept\": \"Quy trình thiết lập kết nối TCP\"\n    }\n  ]\n}\n```",
+      "legacy_ok": true,
+      "new_ok": true,
+      "legacy_err": "",
+      "new_err": "",
+      "differs": false,
+      "legacy_val": null,
+      "new_val": null
+    },
+    {
+      "id": "edge_latex_single_backslash_math",
+      "source": "edge_case",
+      "raw": "{\"explanation\": \"Đạo hàm $\\nabla_\\theta L(\\theta) = \\frac{1}{n} \\sum \\sigma(x)$ và hệ số $\\beta$.\"}",
+      "legacy_ok": true,
+      "new_ok": true,
+      "legacy_err": "",
+      "new_err": "",
+      "differs": false,
+      "legacy_val": null,
+      "new_val": null
+    },
+    {
+      "id": "edge_prose_newline_before_to_text_rule",
+      "source": "edge_case",
+      "raw": "{\"notes\": \"Line 1\\nto be continued\\ntext section\\nrule 2\\tbeta value\"}",
+      "legacy_ok": true,
+      "new_ok": true,
+      "legacy_err": "",
+      "new_err": "",
+      "differs": false,
+      "legacy_val": null,
+      "new_val": null
+    },
+    {
+      "id": "edge_mixed_prose_newline_and_latex_math",
+      "source": "edge_case",
+      "raw": "{\"solution\": \"Bước 1:\\nÁp dụng $\\frac{a}{1-r}$ với $|r| < 1$.\\nBước 2:\\nto verify kết quả $\\theta_{t+1} = \\theta_t - \\eta \\nabla L$.\"}",
+      "legacy_ok": true,
+      "new_ok": true,
+      "legacy_err": "",
+      "new_err": "",
+      "differs": false,
+      "legacy_val": null,
+      "new_val": null
+    },
+    {
+      "id": "edge_unwrapped_latex_with_arg",
+      "source": "edge_case",
+      "raw": "{\"formula\": \"Giá trị \\frac{1}{2} và \\theta_{0} không có dấu đô la\"}",
+      "legacy_ok": true,
+      "new_ok": true,
+      "legacy_err": "",
+      "new_err": "",
+      "differs": true,
+      "legacy_val": {
+        "formula": "Giá trị \frac{1}{2} và \theta_{0} không có dấu đô la"
+      },
+      "new_val": {
+        "formula": "Giá trị \\frac{1}{2} và \\theta_{0} không có dấu đô la"
+      }
+    },
+    {
+      "id": "edge_display_math_multiline",
+      "source": "edge_case",
+      "raw": "{\"formula\": \"Ta có:\\n$$\\frac{\\partial f}{\\partial x} = \\beta \\cdot \\sigma(x)$$\\nKết luận.\"}",
+      "legacy_ok": true,
+      "new_ok": true,
+      "legacy_err": "",
+      "new_err": "",
+      "differs": false,
+      "legacy_val": null,
+      "new_val": null
+    },
+    {
+      "id": "edge_unwrapped_bare_latex_no_dollar_no_arg",
+      "source": "edge_case",
+      "raw": "{\"note\": \"Dùng ký hiệu \\theta và \\beta hoặc \\times trong văn bản không bọc $\"}",
+      "legacy_ok": true,
+      "new_ok": true,
+      "legacy_err": "",
+      "new_err": "",
+      "differs": false,
+      "legacy_val": null,
+      "new_val": null
+    }
+  ]
+}

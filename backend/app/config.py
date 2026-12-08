@@ -105,6 +105,8 @@ class Settings(BaseSettings):
     BKT_EXERCISE_PASS_SCORE: float = 6.0
     BKT_FLASHCARD_HARD_POLICY: Literal["skip", "wrong"] = "skip"
     BKT_MIN_ATTEMPTS_FOR_RECOMMENDATION: int = 3
+    BKT_LABEL_MIN_SIM: float = 0.45
+    BKT_LABEL_MARGIN: float = 0.02
 
     model_config = SettingsConfigDict(
         env_file=os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), ".env"),

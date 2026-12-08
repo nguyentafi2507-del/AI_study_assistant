@@ -423,3 +423,88 @@ async def test_bkt_recommendations_exclude_legacy_and_fix_edge_directions(db_ses
     rec2 = await bkt_service.get_bkt_adaptive_recommendations(db_session, user.id, ws.id, conv.id)
     assert rec2["weak_concepts"][0]["concept"] == "tích phân"
     assert "nền tảng của" not in rec2["actions"][0]["reason"]
+
+
+@pytest.mark.asyncio
+async def test_bkt_embedding_label_verification_and_fault_tolerance():
+    """Điểm 1: kiểm chứng nhãn bằng embedding loại nhãn sim thấp/xa hạng 1, chịu lỗi embedding trả None."""
+    class _MockEmbedder:
+        def __init__(self, fail: bool = False):
+            self.fail = fail
+
+        async def embed_text(self, text: str):
+            if self.fail:
+                raise RuntimeError("Embedding service unavailable")
+            low = text.lower()
+            if "overfitting" in low:
+                return [1.0, 0.0, 0.0]
+            if "deadlock" in low:
+                return [0.0, 1.0, 0.0]
+            if "thrashing" in low:
+                return [0.3, 0.2, 0.9]  # gần 'phân trang' hơn 'deadlock'
+            return [0.0, 0.0, 1.0]
+
+        async def embed_chunks(self, texts, concurrency=4):
+            if self.fail:
+                raise RuntimeError("Embedding service unavailable")
+            out = []
+            for t in texts:
+                low = t.lower()
+                if "overfitting" in low:
+                    out.append([1.0, 0.0, 0.0])
+                elif "deadlock" in low:
+                    out.append([0.0, 1.0, 0.0])
+                else:
+                    out.append([0.2, 0.1, 0.97])  # phân trang
+            return out
+
+    nodes = [
+        {"label": "Overfitting", "summary": "Học vẹt dữ liệu"},
+        {"label": "Deadlock", "summary": "Bế tắc tiến trình"},
+        {"label": "Phân trang", "summary": "Bộ nhớ ảo và thrashing"},
+    ]
+    embedder = _MockEmbedder()
+
+    # 1. Nhãn khớp hạng 1, sim cao -> giữ nguyên
+    ok = await bkt_service.verify_bkt_concept_label_with_embedding(
+        question_text="Làm sao tránh Overfitting?",
+        answer_text="Dùng regularization hoặc dropout.",
+        selected_concept="Overfitting",
+        kg_nodes=nodes,
+        embedder=embedder,
+        min_sim=0.45,
+        margin=0.02,
+    )
+    assert ok == "overfitting"
+
+    # 2. Nhãn LLM chọn sai ('Deadlock' cho câu hỏi về thrashing) -> sim thấp & xa hạng 1 -> trả None
+    rejected = await bkt_service.verify_bkt_concept_label_with_embedding(
+        question_text="Hiện tượng thrashing bộ nhớ là gì?",
+        answer_text="Hoán đổi trang liên tục khi vượt quá RAM.",
+        selected_concept="Deadlock",
+        kg_nodes=nodes,
+        embedder=embedder,
+        min_sim=0.45,
+        margin=0.02,
+    )
+    assert rejected is None
+
+    # 3. Dữ liệu cũ concept=None -> trả None không lỗi
+    old_none = await bkt_service.verify_bkt_concept_label_with_embedding(
+        question_text="Câu hỏi cũ",
+        answer_text="Đáp án cũ",
+        selected_concept=None,
+        kg_nodes=nodes,
+        embedder=embedder,
+    )
+    assert old_none is None
+
+    # 4. Lỗi embedding -> trả None an toàn, không làm hỏng luồng sinh Quiz/Flashcard
+    err_res = await bkt_service.verify_bkt_concept_label_with_embedding(
+        question_text="Làm sao tránh Overfitting?",
+        answer_text="Dùng L2.",
+        selected_concept="Overfitting",
+        kg_nodes=nodes,
+        embedder=_MockEmbedder(fail=True),
+    )
+    assert err_res is None

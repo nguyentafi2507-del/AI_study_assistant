@@ -85,6 +85,20 @@ async def generate_flashcards(
             )
             for it in items[:num_cards]
         ]
+        if kg_labels and any(c.concept for c in cards):
+            from app.config import settings as app_settings
+
+            if app_settings.BKT_ENABLED:
+                node_emb_cache: Dict[str, List[float]] = {}
+                for c in cards:
+                    if c.concept:
+                        c.concept = await bkt_service.verify_bkt_concept_label_with_embedding(
+                            question_text=c.front,
+                            answer_text=c.back,
+                            selected_concept=c.concept,
+                            kg_nodes=kg_labels,
+                            node_embeddings=node_emb_cache,
+                        )
     except (ValueError, KeyError, TypeError, AttributeError) as e:
         raise HTTPException(status_code=502, detail=f"AI trả về định dạng không hợp lệ, hãy thử lại. ({str(e)[:100]})")
 
@@ -376,6 +390,20 @@ async def generate_flashcards_from_context(
             )
             for it in items[:num_cards]
         ]
+        if kg_labels and any(c.concept for c in cards):
+            from app.config import settings as app_settings
+
+            if app_settings.BKT_ENABLED:
+                node_emb_cache: Dict[str, List[float]] = {}
+                for c in cards:
+                    if c.concept:
+                        c.concept = await bkt_service.verify_bkt_concept_label_with_embedding(
+                            question_text=c.front,
+                            answer_text=c.back,
+                            selected_concept=c.concept,
+                            kg_nodes=kg_labels,
+                            node_embeddings=node_emb_cache,
+                        )
     except (ValueError, KeyError, TypeError, AttributeError) as e:
         raise HTTPException(status_code=502, detail=f"AI trả về định dạng không hợp lệ, hãy thử lại. ({str(e)[:100]})")
     if not cards:

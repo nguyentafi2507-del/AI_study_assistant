@@ -130,6 +130,20 @@ async def generate_quiz(
             q = _normalize_question(it, allowed_kg_labels=kg_labels)
             if q:
                 questions.append(q)
+        if kg_labels and any(q.concept for q in questions):
+            from app.config import settings as app_settings
+
+            if app_settings.BKT_ENABLED:
+                node_emb_cache: Dict[str, List[float]] = {}
+                for q in questions:
+                    if q.concept:
+                        q.concept = await bkt_service.verify_bkt_concept_label_with_embedding(
+                            question_text=q.question_text,
+                            answer_text=q.correct_answer,
+                            selected_concept=q.concept,
+                            kg_nodes=kg_labels,
+                            node_embeddings=node_emb_cache,
+                        )
     except (ValueError, KeyError, TypeError, AttributeError) as e:
         logger.warning("Raw LLM output (parse lỗi): %s", raw[:1500])
         raise HTTPException(status_code=502, detail=f"AI trả về định dạng không hợp lệ, hãy thử lại. ({str(e)[:100]})")
