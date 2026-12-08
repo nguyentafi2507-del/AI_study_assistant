@@ -17,6 +17,7 @@ export interface StreamingState {
   planSteps: string[];
   pendingActions: AgentPendingAction[];
   evaluation: AgentEvalSummary | null;
+  groundingNote: string | null;
   startedAt: string;
 }
 
@@ -31,6 +32,7 @@ interface StreamState {
   setPlan: (steps: string[]) => void;
   setPendingActions: (actions: AgentPendingAction[]) => void;
   setEvaluation: (ev: AgentEvalSummary) => void;
+  setGroundingNote: (note: string | null) => void;
   end: () => void;
 }
 
@@ -49,6 +51,7 @@ export const useStreamStore = create<StreamState>()((set) => ({
         planSteps: [],
         pendingActions: [],
         evaluation: null,
+        groundingNote: null,
         startedAt: new Date().toISOString(),
       },
     }),
@@ -83,6 +86,8 @@ export const useStreamStore = create<StreamState>()((set) => ({
   setPendingActions: (pendingActions) =>
     set((s) => (s.active ? { active: { ...s.active, pendingActions } } : s)),
   setEvaluation: (evaluation) => set((s) => (s.active ? { active: { ...s.active, evaluation } } : s)),
+  setGroundingNote: (groundingNote) =>
+    set((s) => (s.active ? { active: { ...s.active, groundingNote } } : s)),
 
   end: () => set({ active: null }),
 }));

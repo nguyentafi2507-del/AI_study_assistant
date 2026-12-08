@@ -20,6 +20,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.agent import AgentContext, build_agent_context, run_study_agent, stream_study_agent
+from app.ai.grounding_check import safe_check_grounding
+from app.config import settings
 from app.core.database import get_db
 from app.dependencies import get_current_active_user
 from app.models.user import User
@@ -376,6 +378,7 @@ async def _agent_event_stream(data: ChatRequest, db: AsyncSession, current_user:
     for attempt in range(max_attempts):
         used_key = None
         streamed_any = False
+        collected_tokens: List[str] = []
         try:
             if provider_name != "ollama":
                 used_key = acquire_api_key(provider_name, model=model_name)
@@ -394,11 +397,30 @@ async def _agent_event_stream(data: ChatRequest, db: AsyncSession, current_user:
                 kind = evt.get("type")
                 if kind == "token":
                     streamed_any = True
+                    if settings.SELF_RAG_GROUNDING_CHECK:
+                        collected_tokens.append(str(evt.get("text") or ""))
                 if kind == "sources_raw":
                     sources = _build_sources(evt["items"])
                     yield _sse({"type": "sources", "sources": [s.model_dump() for s in sources]})
                 else:
                     yield _sse(evt)
+            if settings.SELF_RAG_GROUNDING_CHECK and not data.allow_external and ctx.collected_sources:
+                chunk_texts = [str(it.get("content") or "") for it in ctx.collected_sources if it.get("content")]
+                note = safe_check_grounding(
+                    query=data.message,
+                    answer="".join(collected_tokens),
+                    chunks=chunk_texts,
+                    allow_external=data.allow_external,
+                )
+                if note and note.get("has_unsupported_claims"):
+                    yield _sse(
+                        {
+                            "type": "grounding_note",
+                            "message": note["message"],
+                            "unsupported_claims": note["unsupported_claims"],
+                            "support_score": note["support_score"],
+                        }
+                    )
             yield _sse({"type": "done"})
             return
         except asyncio.CancelledError:
@@ -455,9 +477,28 @@ async def chat_stream(
 
     async def rag_event_stream():
         yield _sse({"type": "sources", "sources": [s.model_dump() for s in sources]})
+        collected_tokens: List[str] = []
         try:
             async for piece in ai.stream_with_context(CHAT_PROMPT, chunks, question=data.message, focus=focus):
+                if settings.SELF_RAG_GROUNDING_CHECK:
+                    collected_tokens.append(piece)
                 yield _sse({"type": "token", "text": piece})
+            if settings.SELF_RAG_GROUNDING_CHECK and not data.allow_external and chunks:
+                note = safe_check_grounding(
+                    query=data.message,
+                    answer="".join(collected_tokens),
+                    chunks=chunks,
+                    allow_external=data.allow_external,
+                )
+                if note and note.get("has_unsupported_claims"):
+                    yield _sse(
+                        {
+                            "type": "grounding_note",
+                            "message": note["message"],
+                            "unsupported_claims": note["unsupported_claims"],
+                            "support_score": note["support_score"],
+                        }
+                    )
             yield _sse({"type": "done"})
         except asyncio.CancelledError:
             raise
