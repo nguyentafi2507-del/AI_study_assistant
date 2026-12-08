@@ -1,0 +1,191 @@
+{
+  "note": "Chạy trên 10 câu từ Benchmark v3 (chưa có benchmarks/real_docs/ & real_questions.json).",
+  "summary": {
+    "prod_agent_top8_corpus_v3": {
+      "total": 10,
+      "avg_prompt_tokens": 3628.2,
+      "truncated_at_4096_count": 0,
+      "truncated_at_4096_ids": [],
+      "truncated_at_8192_count": 0,
+      "truncated_at_8192_ids": [],
+      "fixed_by_8192_ids": []
+    },
+    "prod_agent_top8_800char_chunks": {
+      "total": 10,
+      "avg_prompt_tokens": 5113.4,
+      "truncated_at_4096_count": 10,
+      "truncated_at_4096_ids": [
+        "ml_01",
+        "ml_05",
+        "ml_v3_01",
+        "ml_v3_09",
+        "math_01",
+        "math_05",
+        "math_v3_01",
+        "sys_01",
+        "sys_06",
+        "sys_v3_01"
+      ],
+      "truncated_at_8192_count": 0,
+      "truncated_at_8192_ids": [],
+      "fixed_by_8192_ids": [
+        "ml_01",
+        "ml_05",
+        "ml_v3_01",
+        "ml_v3_09",
+        "math_01",
+        "math_05",
+        "math_v3_01",
+        "sys_01",
+        "sys_06",
+        "sys_v3_01"
+      ]
+    }
+  },
+  "scenarios": {
+    "prod_agent_top8_corpus_v3": [
+      {
+        "id": "ml_01",
+        "prompt_tokens": 3657,
+        "token_count_method": "estimate_chars_div_3.2",
+        "truncated_at_4096": false,
+        "truncated_at_8192": false
+      },
+      {
+        "id": "ml_05",
+        "prompt_tokens": 3631,
+        "token_count_method": "estimate_chars_div_3.2",
+        "truncated_at_4096": false,
+        "truncated_at_8192": false
+      },
+      {
+        "id": "ml_v3_01",
+        "prompt_tokens": 3696,
+        "token_count_method": "estimate_chars_div_3.2",
+        "truncated_at_4096": false,
+        "truncated_at_8192": false
+      },
+      {
+        "id": "ml_v3_09",
+        "prompt_tokens": 3591,
+        "token_count_method": "estimate_chars_div_3.2",
+        "truncated_at_4096": false,
+        "truncated_at_8192": false
+      },
+      {
+        "id": "math_01",
+        "prompt_tokens": 3570,
+        "token_count_method": "estimate_chars_div_3.2",
+        "truncated_at_4096": false,
+        "truncated_at_8192": false
+      },
+      {
+        "id": "math_05",
+        "prompt_tokens": 3607,
+        "token_count_method": "estimate_chars_div_3.2",
+        "truncated_at_4096": false,
+        "truncated_at_8192": false
+      },
+      {
+        "id": "math_v3_01",
+        "prompt_tokens": 3698,
+        "token_count_method": "estimate_chars_div_3.2",
+        "truncated_at_4096": false,
+        "truncated_at_8192": false
+      },
+      {
+        "id": "sys_01",
+        "prompt_tokens": 3584,
+        "token_count_method": "estimate_chars_div_3.2",
+        "truncated_at_4096": false,
+        "truncated_at_8192": false
+      },
+      {
+        "id": "sys_06",
+        "prompt_tokens": 3589,
+        "token_count_method": "estimate_chars_div_3.2",
+        "truncated_at_4096": false,
+        "truncated_at_8192": false
+      },
+      {
+        "id": "sys_v3_01",
+        "prompt_tokens": 3659,
+        "token_count_method": "estimate_chars_div_3.2",
+        "truncated_at_4096": false,
+        "truncated_at_8192": false
+      }
+    ],
+    "prod_agent_top8_800char_chunks": [
+      {
+        "id": "ml_01",
+        "prompt_tokens": 5109,
+        "token_count_method": "estimate_chars_div_3.2",
+        "truncated_at_4096": true,
+        "truncated_at_8192": false
+      },
+      {
+        "id": "ml_05",
+        "prompt_tokens": 5104,
+        "token_count_method": "estimate_chars_div_3.2",
+        "truncated_at_4096": true,
+        "truncated_at_8192": false
+      },
+      {
+        "id": "ml_v3_01",
+        "prompt_tokens": 5133,
+        "token_count_method": "estimate_chars_div_3.2",
+        "truncated_at_4096": true,
+        "truncated_at_8192": false
+      },
+      {
+        "id": "ml_v3_09",
+        "prompt_tokens": 5108,
+        "token_count_method": "estimate_chars_div_3.2",
+        "truncated_at_4096": true,
+        "truncated_at_8192": false
+      },
+      {
+        "id": "math_01",
+        "prompt_tokens": 5091,
+        "token_count_method": "estimate_chars_div_3.2",
+        "truncated_at_4096": true,
+        "truncated_at_8192": false
+      },
+      {
+        "id": "math_05",
+        "prompt_tokens": 5102,
+        "token_count_method": "estimate_chars_div_3.2",
+        "truncated_at_4096": true,
+        "truncated_at_8192": false
+      },
+      {
+        "id": "math_v3_01",
+        "prompt_tokens": 5142,
+        "token_count_method": "estimate_chars_div_3.2",
+        "truncated_at_4096": true,
+        "truncated_at_8192": false
+      },
+      {
+        "id": "sys_01",
+        "prompt_tokens": 5118,
+        "token_count_method": "estimate_chars_div_3.2",
+        "truncated_at_4096": true,
+        "truncated_at_8192": false
+      },
+      {
+        "id": "sys_06",
+        "prompt_tokens": 5089,
+        "token_count_method": "estimate_chars_div_3.2",
+        "truncated_at_4096": true,
+        "truncated_at_8192": false
+      },
+      {
+        "id": "sys_v3_01",
+        "prompt_tokens": 5138,
+        "token_count_method": "estimate_chars_div_3.2",
+        "truncated_at_4096": true,
+        "truncated_at_8192": false
+      }
+    ]
+  }
+}

@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.agent import AgentContext, build_agent_context, run_study_agent, stream_study_agent
 from app.ai.grounding_check import safe_check_grounding
+from app.ai.prompt_stats import safe_inspect_prompt_stats
 from app.config import settings
 from app.core.database import get_db
 from app.dependencies import get_current_active_user
@@ -404,6 +405,22 @@ async def _agent_event_stream(data: ChatRequest, db: AsyncSession, current_user:
                     yield _sse({"type": "sources", "sources": [s.model_dump() for s in sources]})
                 else:
                     yield _sse(evt)
+            if (settings.RAG_LOG_PROMPT_STATS or settings.RAG_WARN_PROMPT_TRUNCATION) and ctx.collected_sources:
+                combined_ctx = "\n\n".join(str(it.get("content") or "") for it in ctx.collected_sources)
+                pstats = safe_inspect_prompt_stats(
+                    prompt_text=f"{data.message}\n{combined_ctx}",
+                    chunk_count=len(ctx.collected_sources),
+                    provider_name=provider_name,
+                )
+                if pstats and pstats.get("truncated") and settings.RAG_WARN_PROMPT_TRUNCATION:
+                    yield _sse(
+                        {
+                            "type": "prompt_truncation_warning",
+                            "prompt_tokens": pstats["prompt_tokens"],
+                            "effective_num_ctx": pstats["effective_num_ctx"],
+                            "message": "Ngữ cảnh tài liệu vượt quá giới hạn num_ctx hiện tại và có thể bị cắt bớt.",
+                        }
+                    )
             if settings.SELF_RAG_GROUNDING_CHECK and not data.allow_external and ctx.collected_sources:
                 chunk_texts = [str(it.get("content") or "") for it in ctx.collected_sources if it.get("content")]
                 note = safe_check_grounding(
@@ -477,6 +494,24 @@ async def chat_stream(
 
     async def rag_event_stream():
         yield _sse({"type": "sources", "sources": [s.model_dump() for s in sources]})
+        if settings.RAG_LOG_PROMPT_STATS or settings.RAG_WARN_PROMPT_TRUNCATION:
+            pstats = safe_inspect_prompt_stats(
+                prompt_text=CHAT_PROMPT.format(
+                    focus=focus,
+                    context="\n\n---\n\n".join(chunks),
+                    question=data.message,
+                ),
+                chunk_count=len(chunks),
+            )
+            if pstats and pstats.get("truncated") and settings.RAG_WARN_PROMPT_TRUNCATION:
+                yield _sse(
+                    {
+                        "type": "prompt_truncation_warning",
+                        "prompt_tokens": pstats["prompt_tokens"],
+                        "effective_num_ctx": pstats["effective_num_ctx"],
+                        "message": "Ngữ cảnh tài liệu vượt quá giới hạn num_ctx hiện tại và có thể bị cắt bớt.",
+                    }
+                )
         collected_tokens: List[str] = []
         try:
             async for piece in ai.stream_with_context(CHAT_PROMPT, chunks, question=data.message, focus=focus):

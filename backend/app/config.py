@@ -94,6 +94,10 @@ class Settings(BaseSettings):
     SELF_RAG_RELEVANCE_GRADING: bool = False
     SELF_RAG_GROUNDING_CHECK: bool = False
     GRAPHRAG_LITE_ENABLED: bool = False
+    # Real-Doc Quality / Prompt Observability Flags (mặc định TẮT / rỗng để giữ nguyên hành vi hiện tại)
+    RAG_LOG_PROMPT_STATS: bool = False
+    OLLAMA_NUM_CTX: Optional[int] = None
+    RAG_WARN_PROMPT_TRUNCATION: bool = False
 
     # BKT Default Parameters (giá trị khởi đầu, chưa hiệu chỉnh theo dữ liệu thật)
     BKT_P_INIT: float = 0.2
