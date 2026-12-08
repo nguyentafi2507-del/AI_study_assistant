@@ -1,0 +1,556 @@
+{
+  "summary": {
+    "total_global_questions": 12,
+    "normal_rag_topic_coverage": 0.5119,
+    "graphrag_lite_topic_coverage": 0.6905,
+    "coverage_delta_pp": 17.86,
+    "normal_rag_avg_llm_calls": 1.0,
+    "graphrag_lite_avg_llm_calls": 2.75,
+    "normal_rag_p50_ms": 36780.994,
+    "normal_rag_p95_ms": 54526.974,
+    "graphrag_lite_p50_ms": 98564.076,
+    "graphrag_lite_p95_ms": 133449.105,
+    "gate_passed_coverage_20pp": false
+  },
+  "workspace_kgs": {
+    "ws_ml": {
+      "nodes_count": 20,
+      "edges_count": 18
+    },
+    "ws_math": {
+      "nodes_count": 12,
+      "edges_count": 16
+    },
+    "ws_sys": {
+      "nodes_count": 30,
+      "edges_count": 27
+    }
+  },
+  "normal_rag": [
+    {
+      "id": "global_ws_ml_g1",
+      "workspace_id": "ws_ml",
+      "latency_ms": 49585.93,
+      "llm_calls": 1,
+      "coverage": 0.5714,
+      "matched_count": 4,
+      "total_topics": 7,
+      "matched_ids": [
+        "t_ml_opt",
+        "t_ml_reg",
+        "t_ml_unsup",
+        "t_ml_trans"
+      ],
+      "missed_ids": [
+        "t_ml_tree",
+        "t_ml_dl",
+        "t_ml_eval"
+      ],
+      "answer": "Dưới đây là tóm tắt toàn bộ các **chủ đề chính** và **thuật ngữ quan trọng** có trong không gian học liên quan đến **Học máy (Machine Learning)** và **Deep Learning**, dựa trên các tài liệu được cung cấp:\n\n---\n\n### 🔹 **1. Học có giám sát (Supervised Learning)**\n- **Chủ đề chính:**\n  - Học có giám sát sử dụng dữ liệu có nhãn $(x_i, y_i)$ để học hàm ánh xạ $f: X \\to Y$.\n  - Hai bài toán phổ biến: **Hồi quy (Regression)** (đầu ra liên tục) và **Phân loại (Classification)** (đầu ra rời rạc).\n- **Thuật ngữ quan trọng:**\n  - Hàm mất mát (Loss Function)\n  - Tốc độ học (Learning Rate)\n  - Gradient Descent\n  - Đồ thị hàm mất mát theo số vòng lặp\n\n---\n\n### 🔹 **2. Học không giám sát (Unsupervised Learning)**\n- **Chủ đề chính:**\n  - Phân tích thành phần chính (PCA): Giảm chiều dữ liệu không giám sát bằng cách chiếu dữ liệu lên các phương có phương sai lớn nhất.\n  - K-Means Clustering: Thuật toán phân hoạch dữ liệu thành $K$ cụm bằng cách tối thiểu hóa tổng bình phương khoảng cách trong cụm (WCSS / Inertia).\n- **Thuật ngữ quan trọng:**\n  - PCA (Principal Component Analysis)\n  - K-Means Clustering\n  - WCSS (Within-Cluster Sum of Squares)\n  - Inertia\n\n---\n\n### 🔹 **3. Kỹ thuật Regularization**\n- **Chủ đề chính:**\n  - Dropout: Kỹ thuật regularization cho mạng nơ-ron bằng cách ngẫu nhiên tắt các neuron với xác suất $p$ trong lúc huấn luyện.\n- **Thuật ngữ quan trọng:**\n  - Dropout\n  - Inverted Dropout\n  - Xác suất $p$\n\n---\n\n### 🔹 **4. Đánh giá mô hình**\n- **Chủ đề chính:**\n  - Hiểu vai trò của hàm mất mát.\n  - Biết đọc và phân tích đồ thị **train/validation loss**.\n  - Nắm cách đánh giá mô hình phân loại.\n- **Thuật ngữ quan trọng:**\n  - Hàm mất mát (Loss Function)\n  - Đồ thị train/validation loss\n  - Đánh giá mô hình phân loại\n\n---\n\n### 🔹 **5. Deep Learning và kiến trúc mạng nơ-ron**\n- **Chủ đề chính:**\n  - Hiểu sự phối hợp giữa các thành phần: hàm kích hoạt, chuẩn hóa, kết nối tắt, tối ưu hóa thích ứng và cơ chế chú ý.\n  - Multi-Head Attention: Cho phép mô hình chú ý đến thông tin từ nhiều không gian biểu diễn và nhiều vị trí khác nhau.\n- **Thuật ngữ quan trọng:**\n  - Hàm kích hoạt (Activation Function)\n  - Chuẩn hóa (Normalization)\n  - Kết nối tắt (Skip Connection)\n  - Tối ưu hóa thích ứng (Adaptive Optimization)\n  - Cơ chế chú ý (Attention Mechanism)\n  - Multi-Head Attention\n  - Q, K, V (Query, Key, Value)\n\n---\n\n### 🔹 **6. Tổng hợp các chủ đề quan trọng trong ôn thi**\n- **Chủ đề chính:**\n  - Phân biệt học có giám sát và không giám sát.\n  - Hiểu vai trò của hàm mất mát.\n  - Biết đọc đồ thị train/validation loss.\n  - Nắm cách đánh giá mô hình phân loại.\n- **Thuật ngữ quan trọng:**\n  - Học có giám sát vs không giám sát\n  - Hàm mất mát\n  - Đồ thị train/validation loss\n  - Đánh giá mô hình phân loại\n\n---\n\n### ✅ **Tóm tắt các chủ đề chính trong không gian học:**\n1. **Học có giám sát** (Supervised Learning)\n2. **Học không giám sát** (Unsupervised Learning)\n3. **Kỹ thuật Regularization** (Dropout)\n4. **Đánh giá mô hình**\n5. **Deep Learning và kiến trúc mạng nơ-ron**\n6. **Tổng hợp ôn thi giữa kỳ**\n\n---\n\n### 🔑 **Thuật ngữ quan trọng cần nắm:**\n- PCA, K-Means, Dropout, WCSS, Inertia, Gradient Descent, Learning Rate, Hàm mất mát, Train/Validation Loss, Multi-Head Attention, Attention Mechanism, Activation Function, Normalization, Skip Connection, Adaptive Optimization\n\n--- \n\nNếu bạn cần tóm tắt theo từng chương hoặc phần cụ thể hơn, mình có thể hỗ trợ thêm!"
+    },
+    {
+      "id": "global_ws_ml_g2",
+      "workspace_id": "ws_ml",
+      "latency_ms": 34887.2,
+      "llm_calls": 1,
+      "coverage": 0.4286,
+      "matched_count": 3,
+      "total_topics": 7,
+      "matched_ids": [
+        "t_ml_opt",
+        "t_ml_unsup",
+        "t_ml_trans"
+      ],
+      "missed_ids": [
+        "t_ml_reg",
+        "t_ml_tree",
+        "t_ml_dl",
+        "t_ml_eval"
+      ],
+      "answer": "Các chương và nhóm khái niệm trong toàn bộ tài liệu của workspace liên hệ và bổ trợ cho nhau theo các chủ đề và thuật ngữ quan trọng sau:\n\n---\n\n### **1. Học máy (Machine Learning)**\n- **Học có giám sát (Supervised Learning)**: Sử dụng tập dữ liệu có nhãn $(x_i, y_i)$ để học hàm ánh xạ $f: X \\to Y$. Hai bài toán phổ biến là **hồi quy (Regression)** (đầu ra liên tục) và **phân loại (Classification)** (đầu ra rời rạc).\n- **Học không giám sát (Unsupervised Learning)**: Phân cụm K-Means là một ví dụ, không sử dụng nhãn để phân nhóm dữ liệu.\n\n---\n\n### **2. Mạng nơ-ron và học sâu (Deep Learning)**\n- **Transformer**: Kiến trúc nền tảng trong học sâu, bao gồm các thành phần như:\n  - **Tự chú ý (Self-Attention)**: Xử lý song song các token, nhưng cần bổ sung thứ tự từ trong đầu vào. Độ phức tạp tính toán là $O(n^2)$, dẫn đến các nghiên cứu tối ưu như **FlashAttention** và **Sparse Attention**.\n  - **Multi-Head Attention**: Tách $Q, K, V$ sang $h$ không gian con khác nhau, cho phép mô hình chú ý đến nhiều không gian và vị trí khác nhau.\n  - **Cross-Attention**: Trong bộ giải mã (Decoder), lấy Q từ Decoder, K và V từ Encoder để căn chỉnh hai chuỗi nguồn và đích.\n  - **Feed-Forward Network (FFN)**: Mỗi token đi qua hai lớp tuyến tính với hàm kích hoạt phi tuyến, tăng dung lượng biểu diễn.\n\n---\n\n### **3. Tối ưu hóa và huấn luyện mô hình**\n- **Tốc độ học (Learning Rate)**: Ảnh hưởng lớn đến quá trình huấn luyện trong Gradient Descent. Các giá trị như 0.001, 0.01 và 0.5 sẽ dẫn đến các kết quả huấn luyện khác nhau, được khảo sát trong bài tập chương 1.\n\n---\n\n### **4. Mối liên hệ giữa các chương và khái niệm**\n- **Học có giám sát (Supervised Learning)** và **học không giám sát (Unsupervised Learning)** là hai nhóm chính trong học máy, có thể được bổ trợ bởi các mô hình học sâu như Transformer.\n- **Transformer** là một công cụ mạnh mẽ trong học sâu, có thể được áp dụng trong cả **học có giám sát** (ví dụ: phân loại, hồi quy) và **học không giám sát** (ví dụ: phân cụm).\n- **Tối ưu hóa** (như Gradient Descent, tốc độ học) là nền tảng cho việc huấn luyện các mô hình học sâu như Transformer.\n- **Các kỹ thuật tối ưu** như FlashAttention và Sparse Attention giúp giảm độ phức tạp tính toán của Self-Attention, làm cho mô hình Transformer hiệu quả hơn trong thực tế.\n\n---\n\n### **Kết luận**\nTài liệu liên kết các khái niệm từ **học máy cơ bản** đến **học sâu**, từ **mô hình đơn giản** như K-Means đến **kiến trúc phức tạp** như Transformer. Các thuật ngữ quan trọng bao gồm: **hồi quy, phân loại, học có giám sát, học không giám sát, Self-Attention, Multi-Head Attention, Cross-Attention, Feed-Forward Network, tốc độ học, Gradient Descent, FlashAttention, Sparse Attention**. Tất cả tạo thành một hệ thống kiến thức liên kết chặt chẽ, hỗ trợ lẫn nhau trong việc xây dựng và hiểu rõ các mô hình học máy hiện đại."
+    },
+    {
+      "id": "global_ws_ml_g3",
+      "workspace_id": "ws_ml",
+      "latency_ms": 36862.65,
+      "llm_calls": 1,
+      "coverage": 0.5714,
+      "matched_count": 4,
+      "total_topics": 7,
+      "matched_ids": [
+        "t_ml_opt",
+        "t_ml_reg",
+        "t_ml_unsup",
+        "t_ml_eval"
+      ],
+      "missed_ids": [
+        "t_ml_tree",
+        "t_ml_dl",
+        "t_ml_trans"
+      ],
+      "answer": "Để lập kế hoạch ôn tập tổng hợp toàn diện cho workspace Machine Learning từ đầu đến cuối, bạn cần nắm vững các mảng kiến thức cốt lõi sau, được phân loại theo các chủ đề và thuật ngữ quan trọng:\n\n---\n\n### 1. **Học có giám sát (Supervised Learning)**\n- **Chủ đề chính**: Học có giám sát sử dụng dữ liệu có nhãn (x, y) để học hàm ánh xạ $ f: X \\to Y $.\n- **Thuật ngữ quan trọng**:\n  - Hồi quy (Regression): Dự đoán giá trị liên tục.\n  - Phân loại (Classification): Dự đoán nhãn rời rạc.\n  - Hàm mất mát (Loss Function): Đo lường sai số giữa dự đoán và giá trị thực.\n  - Chuẩn hóa dữ liệu (StandardScaler): Tăng tốc hội tụ mô hình.\n  - Tối ưu hóa: Cập nhật trọng số mô hình (ví dụ: gradient descent), chọn bước nhảy học (step size) hợp lý.\n\n---\n\n### 2. **Học không giám sát (Unsupervised Learning)**\n- **Chủ đề chính**: Phân tích dữ liệu không có nhãn, tìm cấu trúc ẩn trong dữ liệu.\n- **Thuật ngữ quan trọng**:\n  - K-Means Clustering: Thuật toán phân cụm bằng cách tối thiểu hóa tổng bình phương khoảng cách (WCSS / Inertia).\n  - Phân cụm (Clustering): Phân chia dữ liệu thành các nhóm dựa trên tính tương đồng.\n  - Phân phối của tâm cụm ($\\mu_k$): Tọa độ trung tâm của từng cụm.\n  - Lặp hai bước: Gán điểm vào cụm gần nhất và cập nhật tâm cụm.\n\n---\n\n### 3. **Giảm chiều dữ liệu (Dimensionality Reduction)**\n- **Chủ đề chính**: Giảm số lượng đặc trưng để tăng hiệu suất mô hình và dễ hiểu dữ liệu.\n- **Thuật ngữ quan trọng**:\n  - PCA (Principal Component Analysis): Phương pháp giảm chiều bằng cách giữ lại phương sai lớn nhất.\n  - Tỷ lệ phương sai giải thích được (Explained Variance Ratio): Đo lường phần trăm phương sai được giữ lại sau khi rút gọn chiều.\n  - Thành phần chính (Principal Component): Hướng chính của dữ liệu.\n  - Chọn số thành phần $k$: Thường chọn $k$ nhỏ nhất để tổng phương sai tích lũy đạt từ 90% đến 95%.\n\n---\n\n### 4. **Tối ưu hóa và Huấn luyện Mô hình**\n- **Chủ đề chính**: Cập nhật trọng số mô hình, tránh hiện tượng quá khớp (overfitting) và hội tụ chậm.\n- **Thuật ngữ quan trọng**:\n  - Bước nhảy học (Step Size): Ảnh hưởng đến tốc độ và độ ổn định của quá trình huấn luyện.\n  - Quá trình cập nhật trọng số: Dao động mạnh quanh cực tiểu nếu bước nhảy quá lớn, hội tụ chậm nếu bước nhảy quá nhỏ.\n  - Đánh giá mô hình: Đọc đồ thị train/validation loss, kiểm tra độ phức tạp mô hình, kích thước mẫu, và điều chỉnh mô hình.\n\n---\n\n### 5. **Kiểm định và Đánh giá Mô hình**\n- **Chủ đề chính**: Đảm bảo mô hình có khả năng tổng quát tốt trên dữ liệu mới.\n- **Thuật ngữ quan trọng**:\n  - Tập huấn luyện (Training Set) và tập kiểm định (Test Set): Phân chia dữ liệu để đánh giá hiệu năng mô hình.\n  - Quá khớp (Overfitting): Mô hình học quá tốt trên tập huấn luyện nhưng kém trên tập kiểm định.\n  - Kiểm định mô hình: Kiểm tra độ phức tạp mô hình, kích thước mẫu, và các biện pháp điều chuẩn (regularization, cross-validation).\n\n---\n\n### 6. **Kiến thức tổng quát và Checklist Ôn Thi**\n- **Chủ đề chính**: Hiểu rõ các khái niệm cơ bản và khả năng áp dụng thực tế.\n- **Thuật ngữ quan trọng**:\n  - Phân biệt học có giám sát và không giám sát.\n  - Đọc và phân tích đồ thị train/validation loss.\n  - Hiểu vai trò của hàm mất mát trong quá trình tối ưu hóa.\n  - Chuẩn hóa dữ liệu trước khi huấn luyện mô hình.\n\n---\n\n### ✅ Kết luận:\nĐể ôn tập toàn diện, bạn cần nắm vững các mảng kiến thức sau:\n1. Học có giám sát (Regression, Classification, Loss Function, StandardScaler, Gradient Descent).\n2. Học không giám sát (K-Means, Clustering, WCSS, PCA).\n3. Giảm chiều dữ liệu (Explained Variance Ratio, Principal Component).\n4. Tối ưu hóa (Step Size, Overfitting, Convergence).\n5. Kiểm định và đánh giá mô hình (Train/Test Split, Overfitting, Regularization).\n6. Kiến thức tổng quát (Phân biệt học có/giám sát, Đồ thị loss, Hàm mất mát).\n\nChúc bạn ôn tập hiệu quả và đạt kết quả tốt! 🚀"
+    },
+    {
+      "id": "global_ws_ml_g4",
+      "workspace_id": "ws_ml",
+      "latency_ms": 59628.43,
+      "llm_calls": 1,
+      "coverage": 0.7143,
+      "matched_count": 5,
+      "total_topics": 7,
+      "matched_ids": [
+        "t_ml_opt",
+        "t_ml_reg",
+        "t_ml_unsup",
+        "t_ml_trans",
+        "t_ml_eval"
+      ],
+      "missed_ids": [
+        "t_ml_tree",
+        "t_ml_dl"
+      ],
+      "answer": "Dựa vào các tài liệu cung cấp, dưới đây là hệ thống hóa và so sánh các phương pháp, định lý hoặc cơ chế quan trọng nhất xuyên suốt các tài liệu trong workspace, được trình bày theo các chủ đề chính và thuật ngữ quan trọng:\n\n---\n\n### 🔹 **1. Giảm chiều dữ liệu (Dimensionality Reduction)**\n\n#### ✅ **Phân tích thành phần chính (PCA)**\n- **Định nghĩa**: Là phương pháp giảm chiều tuyến tính, không giám sát, bằng cách chiếu dữ liệu lên các phương có phương sai lớn nhất.\n- **Cơ chế**: Tìm các vector riêng của ma trận hiệp phương sai $\\Sigma$, tương ứng với các hướng chính (principal components).\n- **Mục tiêu**: Giảm nhiễu, tiết kiệm bộ nhớ, và giữ lại thông tin quan trọng nhất.\n- **Thuật ngữ quan trọng**: Vector riêng, ma trận hiệp phương covariace, phương sai, chiều dữ liệu.\n\n---\n\n### 🔹 **2. Học không giám sát (Unsupervised Learning)**\n\n#### ✅ **K-Means Clustering**\n- **Định nghĩa**: Thuật toán phân hoạch dữ liệu thành $K$ cụm, tối thiểu hóa tổng bình phương khoảng cách trong cụm (WCSS / Inertia).\n- **Công thức**: $J = \\sum_{k=1}^{K} \\sum_{x_i \\in C_k} \\|x_i - \\mu_k\\|^2$.\n- **Mục tiêu**: Phân nhóm dữ liệu dựa trên độ tương đồng.\n- **Thuật ngữ quan trọng**: Cụm (cluster), WCSS (Within-Cluster Sum of Squares), inertia, trọng tâm (centroid).\n\n---\n\n### 🔹 **3. Tối ưu hóa (Optimization)**\n\n#### ✅ **Bước nhảy học (Step Size / Learning Rate)**\n- **Định nghĩa**: Là tham số điều chỉnh tốc độ cập nhật trọng số trong quá trình huấn luyện mô hình.\n- **Tác động**:\n  - **Quá lớn**: Gây dao động mạnh quanh điểm cực tiểu, có thể không hội tụ.\n  - **Quá nhỏ**: Quá trình cập nhật chậm, mất nhiều thời gian để hội tụ.\n- **Thuật ngữ quan trọng**: Học viên, bước nhảy học, cực tiểu, hội tụ, cập nhật trọng số.\n\n---\n\n### 🔹 **4. Hồi quy và ước lượng (Regression & Estimation)**\n\n#### ✅ **Phương pháp bình phương tối thiểu (Least Squares)**\n- **Định nghĩa**: Là phương pháp ước lượng tham số mô hình bằng cách tìm trọng số làm nhỏ nhất tổng bình phương sai số.\n- **Lịch sử**: Được Legendre và Gauss công bố từ đầu thế kỷ 19, ứng dụng trong ước lượng quỹ đạo thiên thể từ dữ liệu nhiễu.\n- **Thuật ngữ quan trọng**: Bình phương tối thiểu, ước lượng, sai số, quỹ đạo thiên thể.\n\n---\n\n### 🔹 **5. Xử lý dữ liệu mất cân bằng (Class Imbalance)**\n\n#### ✅ **Kỹ thuật lấy mẫu lại và gán trọng số**\n- **Định nghĩa**: Khi dữ liệu mất cân bằng cực đoan, các kỹ thuật như SMOTE (Synthetic Minority Over-sampling Technique) hoặc gán trọng số lớp được sử dụng để cân bằng dữ liệu.\n- **Mục tiêu**: Cải thiện hiệu suất mô hình, đặc biệt là trong các bài toán như phát hiện gian lận.\n- **Thuật ngữ quan trọng**: Mất cân bằng, SMOTE, trọng số lớp, phát hiện gian lận.\n\n---\n\n### 🔹 **6. Hồi quy tuyến tính và các phương pháp phạt (Regularization)**\n\n#### ✅ **L1 (Lasso) và L2 (Ridge)**\n- **L1 (Lasso)**:\n  - **Đặc điểm**: Tạo nghiệm thưa, đưa nhiều trọng số về 0.\n  - **Mục tiêu**: Chọn đặc trưng quan trọng, giảm độ phức tạp mô hình.\n- **L2 (Ridge)**:\n  - **Đặc điểm**: Thu nhỏ đồng đều độ lớn trọng số, không đưa trọng số về 0.\n  - **Mục tiêu**: Tránh overfitting, cải thiện độ ổn định của mô hình.\n- **Thuật ngữ quan trọng**: Phạt L1, phạt L2, thưa (sparsity), overfitting, chọn đặc trưng.\n\n---\n\n### 🔹 **7. Học sâu và các cơ chế trong mạng nơ-ron**\n\n#### ✅ **Deep Learning & Transformer**\n- **Định nghĩa**: Là lĩnh vực học máy sử dụng mạng nơ-ron sâu để xử lý dữ liệu phức tạp, như văn bản, hình ảnh, âm thanh.\n- **Cơ chế quan trọng**:\n  - **Hàm kích hoạt (Activation Function)**: Tạo tính phi tuyến cho mô hình.\n  - **Chuẩn hóa (Normalization)**: Giúp mô hình hội tụ nhanh hơn.\n  - **Kết nối tắt (Skip Connection)**: Giúp truyền thông tin qua nhiều lớp.\n  - **Tối ưu hóa thích ứng (Adaptive Optimization)**: Như Adam, giúp điều chỉnh tốc độ học theo trọng số.\n  - **Cơ chế chú ý (Attention Mechanism)**: Cho phép mô hình tập trung vào các phần quan trọng của dữ liệu.\n- **Thuật ngữ quan trọng**: Hàm kích hoạt, chuẩn hóa, kết nối tắt, tối ưu hóa thích ứng, cơ chế chú ý, Transformer.\n\n---\n\n### 🔹 **8. Tóm tắt các chủ đề xuyên suốt**\n\n| Chủ đề | Phương pháp/Định lý | Thuật ngữ quan trọng |\n|--------|----------------------|-----------------------|\n| Giảm chiều | PCA | Vector riêng, hiệp phương covariace, phương sai |\n| Học không giám sát | K-Means | Cụm, WCSS, inertia, trọng tâm |\n| Tối ưu hóa | Bước nhảy học | Học viên, cực tiểu, hội tụ |\n| Hồi quy | Bình phương tối thiểu | Ước lượng, sai số, quỹ đạo thiên thể |\n| Dữ liệu mất cân bằng | SMOTE, trọng số lớp | Mất cân bằng, phát hiện gian lận |\n| Hồi quy tuyến tính | L1, L2 | Thưa, phạt, overfitting |\n| Học sâu | Transformer, Attention | Hàm kích hoạt, chuẩn hóa, kết nối tắt, tối ưu hóa thích ứng |\n\n---\n\n### ✅ **Kết luận**\nCác tài liệu đều xoay quanh các chủ đề cốt lõi trong học máy và học sâu như: **giảm chiều, học không giám sát, tối ưu hóa, hồi quy, xử lý dữ liệu mất cân bằng, và các kỹ thuật trong học sâu**. Các thuật ngữ quan trọng liên quan đến **phương pháp giảm chiều, hàm kích hoạt, phạt, cơ chế chú ý, và tối ưu hóa** là nền tảng để xây dựng và gỡ lỗi mô hình hiệu quả."
+    },
+    {
+      "id": "global_ws_math_g1",
+      "workspace_id": "ws_math",
+      "latency_ms": 36699.34,
+      "llm_calls": 1,
+      "coverage": 0.4286,
+      "matched_count": 3,
+      "total_topics": 7,
+      "matched_ids": [
+        "t_math_calc",
+        "t_math_linalg",
+        "t_math_decomp"
+      ],
+      "missed_ids": [
+        "t_math_series",
+        "t_math_opt",
+        "t_math_ode",
+        "t_math_prob"
+      ],
+      "answer": "Dựa vào các tài liệu được cung cấp, dưới đây là tóm tắt các **chủ đề chính** và **thuật ngữ quan trọng** trong không gian học (đại số tuyến tính và giải tích 1):\n\n---\n\n### **I. Đại số tuyến tính**\n\n#### **1. Không gian vector**\n- **Khái niệm**: Không gian vector $ V $ trên trường $ \\mathbb{R} $ gồm tập các vector cùng hai phép toán: cộng vector và nhân vô hướng.\n- **Điều kiện**: Thỏa mãn 8 tiên đề của không gian vector.\n- **Cơ sở (Basis)**: Một tập sinh độc lập tuyến tính của không gian vector.\n\n#### **2. Ánh xạ tuyến tính**\n- **Hạt nhân (Kernel / Null Space)**: Tập hợp các vector bị ánh xạ về vector không.\n- **Ảnh (Image / Range)**: Tập hợp các đầu ra đạt được từ ánh xạ tuyến tính.\n- **Định lý Hạng-Số khuyết (Rank-Nullity Theorem)**: Với ánh xạ tuyến tính $ T: V \\to W $, ta có:  \n  $$\n  \\text{rank}(T) + \\text{nullity}(T) = \\dim(V)\n  $$\n\n#### **3. Bất đẳng thức Cauchy-Schwarz**\n- Phát biểu: $ |\\langle u, v \\rangle| \\le \\|u\\| \\|v\\| $ với mọi vector $ u, v $.\n- Dấu bằng xảy ra khi và chỉ khi $ u $ và $ v $ phụ thuộc tuyến tính.\n\n#### **4. Phân tích ma trận**\n- **Phân tích LU, QR, Chéo hóa, SVD**: Các phương pháp phân tích ma trận khác nhau, với ý nghĩa hình học của phép chiếu.\n\n#### **5. Không gian tích trong**\n- **Tích trong (Inner Product)**: Là cơ sở để định nghĩa độ dài và góc giữa các vector.\n- **Độ dài vector (Norm)**: $ \\|u\\| = \\sqrt{\\langle u, u \\rangle} $\n- **Góc giữa hai vector**: Dựa vào tích vô hướng và độ dài.\n\n---\n\n### **II. Giải tích 1**\n\n#### **1. Tích phân xác định**\n- **Ứng dụng trong hình học**:\n  - Tính diện tích miền phẳng giới hạn bởi hai đường cong.\n  - Tính thể tích vật thể tròn xoay bằng phương pháp đĩa/vòng đệm.\n  - Tính độ dài cung phẳng.\n\n#### **2. Đạo hàm và tích phân**\n- **Mối liên hệ**: Đạo hàm là phép toán ngược của tích phân (định lý cơ bản của giải tích).\n- **Ứng dụng**: Tính diện tích, thể tích, độ dài cung, và giải các bài toán tối ưu.\n\n#### **3. Chuỗi số và bài toán cực trị**\n- **Kiểm tra hội tụ chuỗi**: Các tiêu chuẩn như tiêu chuẩn so sánh, tiêu chuẩn D’Alembert, tiêu chuẩn Cauchy.\n- **Bài toán cực trị có điều kiện biên**: Sử dụng phương pháp nhân tử Lagrange.\n\n#### **4. Dạng vô định**\n- Thành thạo các dạng vô định như $ \\frac{0}{0} $, $ \\frac{\\infty}{\\infty} $, $ 0 \\cdot \\infty $, $ \\infty - \\infty $, $ 1^\\infty $, $ 0^0 $, $ \\infty^0 $, và cách giải chúng.\n\n---\n\n### **III. Các thuật ngữ quan trọng**\n\n| Chủ đề | Thuật ngữ quan trọng |\n|--------|----------------------|\n| Đại số tuyến tính | Không gian vector, cơ sở, ánh xạ tuyến tính, hạt nhân, ảnh, định lý Hạng-Số khuyết, tích trong, bất đẳng thức Cauchy-Schwarz, phân tích LU/QR/Chéo hóa/SVD |\n| Giải tích 1 | Tích phân xác định, diện tích, thể tích, độ dài cung, đạo hàm, tích phân, chuỗi số, dạng vô định, bài toán cực trị có điều kiện |\n\n---\n\n### **IV. Checklist ôn tập**\n- **Đại số tuyến tính**:\n  - Thành thạo khử Gauss.\n  - Hiểu không gian con cơ bản của ma trận.\n  - Phân biệt các phép phân tích LU/QR/Chéo hóa/SVD.\n  - Hiểu ý nghĩa hình học của phép chiếu.\n\n- **Giải tích 1**:\n  - Thành thạo các dạng vô định.\n  - Nắm vững mối liên hệ giữa đạo hàm và tích phân.\n  - Kiểm tra hội tụ chuỗi.\n  - Giải bài toán cực trị có điều kiện biên.\n\n---\n\nNếu bạn cần tóm tắt theo từng phần hoặc có câu hỏi cụ thể hơn, mình có thể hỗ trợ thêm!"
+    },
+    {
+      "id": "global_ws_math_g2",
+      "workspace_id": "ws_math",
+      "latency_ms": 25760.02,
+      "llm_calls": 1,
+      "coverage": 0.5714,
+      "matched_count": 4,
+      "total_topics": 7,
+      "matched_ids": [
+        "t_math_calc",
+        "t_math_linalg",
+        "t_math_opt",
+        "t_math_ode"
+      ],
+      "missed_ids": [
+        "t_math_series",
+        "t_math_decomp",
+        "t_math_prob"
+      ],
+      "answer": "Dựa vào các tài liệu được cung cấp, các chương và nhóm khái niệm trong toàn bộ tài liệu của workspace liên hệ và bổ trợ cho nhau theo các cách sau:\n\n---\n\n### 🔹 **1. Giải tích 1 – Đạo hàm và Tích phân**\n- **Chủ đề chính**: Đạo hàm, tích phân, tích phân từng phần, dạng vô định, mối liên hệ giữa đạo hàm và tích phân, bài toán cực trị có điều kiện biên.\n- **Thuật ngữ quan trọng**: Đạo hàm riêng, vector gradient, tích phân từng phần, công thức $\\int u \\, dv = uv - \\int v \\, du$, dạng vô định, cực trị có điều kiện biên.\n- **Liên hệ với các chương khác**:\n  - **Đại số tuyến tính**: Đạo hàm riêng và vector gradient liên quan đến việc phân tích sự thay đổi của hàm số trong không gian nhiều chiều, có thể kết hợp với khái niệm không gian Euclid và tích vô hướng.\n  - **Đại số tuyến tính**: Tích phân từng phần có thể liên hệ với các kỹ thuật giải hệ phương trình tuyến tính hoặc tìm nghiệm của phương trình vi phân.\n\n---\n\n### 🔹 **2. Đại số tuyến tính – Không gian vector và ánh xạ tuyến tính**\n- **Chủ đề chính**: Không gian vector, ánh xạ tuyến tính, hạt nhân (kernel), ảnh (image), tập sinh, cơ sở, độc lập tuyến tính.\n- **Thuật ngữ quan trọng**: Không gian vector, ánh xạ tuyến tính, hạt nhân (kernel), ảnh (image), cơ sở (basis), độc lập tuyến tính, tập sinh.\n- **Liên hệ với các chương khác**:\n  - **Giải tích 1**: Không gian Euclid và tích vô hướng là nền tảng để hiểu các khái niệm như vector gradient và đạo hàm riêng.\n  - **Bất đẳng thức Cauchy-Schwarz**: Là một công cụ quan trọng trong không gian tích trong, giúp chứng minh và phân tích các tính chất của tích vô hướng và độ dài vector, có thể được sử dụng trong các bài toán tối ưu hóa trong giải tích.\n\n---\n\n### 🔹 **3. Tích vô hướng và Bất đẳng thức trong không gian Euclid**\n- **Chủ đề chính**: Tích vô hướng, độ dài vector, góc giữa hai vector, trực giao, bất đẳng thức Cauchy-Schwarz.\n- **Thuật ngữ quan trọng**: Tích vô hướng, độ dài vector, góc $\\theta$, trực giao, bất đẳng thức Cauchy-Schwarz, phụ thuộc tuyến tính.\n- **Liên hệ với các chương khác**:\n  - **Đại số tuyến tính**: Tích vô hướng và bất đẳng thức Cauchy-Schwarz là công cụ quan trọng để phân tích tính chất của các vector và ánh xạ tuyến tính.\n  - **Giải tích 1**: Tích vô hướng và độ dài vector được sử dụng trong việc xác định vector gradient và hướng tăng nhanh nhất của hàm số nhiều biến.\n\n---\n\n### 🔹 **4. Mối liên hệ tổng thể giữa các chương**\n- **Đại số tuyến tính** cung cấp nền tảng lý thuyết cho **giải tích 1**, đặc biệt là trong việc hiểu các khái niệm như không gian Euclid, tích vô hướng, và các tính chất của vector.\n- **Giải tích 1** mở rộng các khái niệm này sang không gian nhiều chiều, sử dụng các công cụ như đạo hàm riêng, tích phân từng phần, và các bài toán tối ưu hóa.\n- **Bất đẳng thức Cauchy-Schwarz** và các tính chất của tích vô hướng là công cụ chung cho cả hai lĩnh vực, giúp chứng minh tính chất của các hàm số, vector, và ánh xạ tuyến tính.\n\n---\n\n### ✅ **Kết luận:**\nCác chương và nhóm khái niệm trong tài liệu liên hệ và bổ trợ cho nhau thông qua:\n- **Cơ sở lý thuyết chung**: Không gian vector, tích vô hướng, ánh xạ tuyến tính.\n- **Công cụ toán học chung**: Bất đẳng thức Cauchy-Schwarz, tích phân từng phần, đạo hàm riêng.\n- **Ứng dụng trong các bài toán tối ưu hóa và phân tích hàm số nhiều biến**.\n\nCác khái niệm này không tách biệt mà là một hệ thống liên kết chặt chẽ, hỗ trợ lẫn nhau trong việc phát triển tư duy toán học và giải quyết các bài toán phức tạp."
+    },
+    {
+      "id": "global_ws_math_g3",
+      "workspace_id": "ws_math",
+      "latency_ms": 39479.18,
+      "llm_calls": 1,
+      "coverage": 0.2857,
+      "matched_count": 2,
+      "total_topics": 7,
+      "matched_ids": [
+        "t_math_calc",
+        "t_math_linalg"
+      ],
+      "missed_ids": [
+        "t_math_series",
+        "t_math_decomp",
+        "t_math_opt",
+        "t_math_ode",
+        "t_math_prob"
+      ],
+      "answer": "Dựa vào các tài liệu được cung cấp, để lập kế hoạch ôn tập tổng hợp toàn diện cho môn **Giải tích 1** và **Đại số tuyến tính**, bạn cần nắm vững các mảng kiến thức cốt lõi sau:\n\n---\n\n### 🔹 **I. Giải tích 1**\n\n#### 1. **Đạo hàm (Derivative)**\n- **Chủ đề chính**: Tính đạo hàm của các hàm số cơ bản như đa thức, hữu tỷ, lượng giác.\n- **Thuật ngữ quan trọng**:\n  - Quy tắc tổng, tích, thương.\n  - Ý nghĩa hình học của đạo hàm (độ dốc của đồ thị).\n  - Đạo hàm của hàm lượng giác cơ bản (sin, cos, tan).\n- **Bài tập luyện tập**: Tính đạo hàm của các hàm số cơ bản, kiểm tra bằng ý nghĩa hình học.\n\n#### 2. **Tích phân (Integral)**\n- **Chủ đề chính**: Tích phân bất định, tích phân xác định, tích phân từng phần, tích phân đổi biến.\n- **Thuật ngữ quan trọng**:\n  - Nguyên hàm cơ bản (hàm lũy thừa, mũ, 1/x, lượng giác).\n  - Công thức tích phân từng phần: $\\int u \\, dv = uv - \\int v \\, du$.\n  - Quy tắc chọn $u$ theo thứ tự LIATE (Log, Inverse trig, Algebraic, Trig, Exponential).\n- **Bài tập luyện tập**: Tính tích phân bằng phương pháp đổi biến và tích phân từng phần, so sánh khi nào nên dùng phương pháp nào.\n\n#### 3. **Các dạng vô định (Indeterminate Forms)**\n- **Chủ đề chính**: Nhận biết và giải các dạng vô định như $0/0$, $\\infty/\\infty$, $0 \\cdot \\infty$, $\\infty - \\infty$, $1^\\infty$, $0^0$, $\\infty^0$.\n- **Thuật ngữ quan trọng**:\n  - Quy tắc L’Hospital để giải các dạng vô định.\n- **Bài tập luyện tập**: Áp dụng các quy tắc để giải các dạng vô định trong giới hạn.\n\n#### 4. **Mối liên hệ giữa đạo hàm và tích phân (Fundamental Theorem of Calculus)**\n- **Chủ đề chính**: Hiểu rõ mối liên hệ giữa đạo hàm và tích phân thông qua định lý cơ bản của giải tích.\n- **Thuật ngữ quan trọng**:\n  - Định lý cơ bản của giải tích (FTC).\n- **Bài tập luyện tập**: Tính tích phân xác định bằng cách sử dụng nguyên hàm và FTC.\n\n#### 5. **Chuỗi vô hạn và chuỗi số (Infinite Series)**\n- **Chủ đề chính**: Kiểm tra sự hội tụ và phân kỳ của chuỗi số, chuỗi điều hòa, chuỗi $p$-series.\n- **Thuật ngữ quan trọng**:\n  - Chuỗi điều hòa $\\sum \\frac{1}{n}$ (phân kỳ).\n  - Chuỗi $p$-series $\\sum \\frac{1}{n^p}$ (hội tụ nếu $p > 1$).\n  - Điều kiện cần cho sự hội tụ: $\\lim_{n \\to \\infty} a_n = 0$.\n  - Chuỗi có công bội (geometric series): kiểm tra công bội $r$ để xác định hội tụ hay phân kỳ.\n- **Bài tập luyện tập**: Xác định sự hội tụ của chuỗi bằng các tiêu chuẩn như so sánh, giới hạn, và công bội.\n\n---\n\n### 🔹 **II. Đại số tuyến tính (Linear Algebra)**\n\n#### 1. **Không gian vector (Vector Space)**\n- **Chủ đề chính**: Hiểu khái niệm không gian vector, các phép toán cộng và nhân vô hướng.\n- **Thuật ngữ quan trọng**:\n  - Không gian vector $V$ trên trường $\\mathbb{R}$.\n  - 8 tiên đề của không gian vector.\n- **Bài tập luyện tập**: Xác định một tập hợp có phải là không gian vector hay không.\n\n#### 2. **Tập sinh và cơ sở (Span and Basis)**\n- **Chủ đề chính**: Hiểu khái niệm tập sinh và cơ sở của không gian vector.\n- **Thuật ngữ quan trọng**:\n  - Tập sinh độc lập tuyến tính.\n  - Cơ sở (basis): tập sinh độc lập tuyến tính và sinh ra toàn bộ không gian vector.\n- **Bài tập luyện tập**: Xác định cơ sở của không gian vector, kiểm tra tính độc lập tuyến tính.\n\n---\n\n### ✅ **Kết luận: Mảng kiến thức cốt lõi cần nắm**\n| Chủ đề | Nội dung cốt lõi |\n|--------|------------------|\n| **Đạo hàm** | Tính đạo hàm, quy tắc tổng, tích, thương, ý nghĩa hình học |\n| **Tích phân** | Nguyên hàm cơ bản, tích phân từng phần, đổi biến, quy tắc LIATE |\n| **Dạng vô định** | Nhận biết và giải các dạng vô định bằng quy tắc L’Hospital |\n| **Mối liên hệ đạo hàm - tích phân** | Định lý cơ bản của giải tích |\n| **Chuỗi vô hạn** | Kiểm tra hội tụ, phân kỳ, chuỗi điều hòa, $p$-series, công bội |\n| **Đại số tuyến tính** | Không gian vector, tập sinh, cơ sở, độc lập tuyến tính |\n\n---\n\n### 📌 **Lưu ý khi ôn tập**:\n- **Làm bài tập thường xuyên** để củng cố kiến thức.\n- **Tổng hợp các công thức quan trọng** và ghi chú lại.\n- **Phân tích các dạng bài tập** để hiểu rõ cách vận dụng lý thuyết vào thực tế.\n\nNếu bạn cần, mình có thể giúp bạn xây dựng **kế hoạch ôn tập chi tiết theo từng tuần** hoặc **bộ câu hỏi ôn tập**."
+    },
+    {
+      "id": "global_ws_math_g4",
+      "workspace_id": "ws_math",
+      "latency_ms": 50353.06,
+      "llm_calls": 1,
+      "coverage": 0.8571,
+      "matched_count": 6,
+      "total_topics": 7,
+      "matched_ids": [
+        "t_math_calc",
+        "t_math_series",
+        "t_math_linalg",
+        "t_math_decomp",
+        "t_math_opt",
+        "t_math_ode"
+      ],
+      "missed_ids": [
+        "t_math_prob"
+      ],
+      "answer": "Dưới đây là hệ thống hóa và so sánh các **phương pháp, định lý hoặc cơ chế quan trọng** xuyên suốt các tài liệu trong workspace, được nêu rõ theo các **chủ đề và thuật ngữ quan trọng**:\n\n---\n\n### ✅ **1. Đại số tuyến tính (Dai so Tuyen tinh Ung dung)**\n\n#### **Chủ đề chính:**\n- **Phép khử Gauss** (Gaussian Elimination): Dùng để giải hệ phương trình tuyến tính, tìm hạng ma trận, và tìm nghịch đảo ma trận.\n- **Không gian con (Subspace)**: Tập hợp con của không gian vector thỏa mãn tính đóng dưới phép cộng và phép nhân với số thực.\n- **Phân tích ma trận**:\n  - **LU**: Phân tích thành tích của ma trận tam giác dưới (L) và tam giác trên (U), dùng để giải hệ phương trình.\n  - **QR**: Phân tích thành tích của ma trận trực giao (Q) và tam giác trên (R), dùng trong giải hệ phương trình và phân tích giá trị riêng.\n  - **Chéo hóa (Diagonalization)**: Biến đổi ma trận thành ma trận chéo, giúp đơn giản hóa các phép tính như lũy thừa ma trận.\n  - **SVD (Singular Value Decomposition)**: Phân tích ma trận thành tích của ba ma trận, dùng trong nén ảnh và xử lý dữ liệu.\n- **Trị riêng và vector riêng**:\n  - **Tổng trị riêng** = **Vết ma trận (Trace)**: Tổng các phần tử trên đường chéo chính.\n  - **Tích trị riêng** = **Định thức (Determinant)**: Dùng để kiểm tra khả nghịch của ma trận.\n- **Ứng dụng**:\n  - **Nén ảnh**: Sử dụng phân tích SVD, giữ lại các thành phần lớn nhất để tạo xấp xỉ hạng thấp tối ưu theo chuẩn Frobenius (Định lý Eckart-Young).\n  - **Hệ gợi ý**: Dùng phân tích SVD để giảm chiều dữ liệu và tìm các mối liên hệ giữa các yếu tố.\n\n---\n\n### ✅ **2. Giải tích 1 (Giai tich 1 Dao ham Tich phan)**\n\n#### **Chủ đề chính:**\n- **Dạng vô định** (Indeterminate Forms): Các dạng như $0/0$, $\\infty/\\infty$, $0 \\cdot \\infty$, $\\infty - \\infty$, $1^\\infty$, $0^0$, $\\infty^0$ cần được xử lý bằng quy tắc L’Hospital hoặc các phương pháp khác.\n- **Mối liên hệ giữa đạo hàm và tích phân**:\n  - Đạo hàm là phép toán ngược của tích phân (theo định lý cơ bản của giải tích).\n  - Tích phân xác định là diện tích dưới đường cong, tích phân không xác định là tập hợp các nguyên hàm.\n- **Chuỗi số và hội tụ**:\n  - Kiểm tra hội tụ của chuỗi bằng các tiêu chuẩn như tiêu chuẩn so sánh, tiêu chuẩn D’Alembert, tiêu chuẩn Cauchy, tiêu chuẩn Leibniz (cho chuỗi đan dấu).\n- **Cực trị có điều kiện biên**:\n  - Dùng phương pháp nhân tử Lagrange để tìm cực trị của hàm số với điều kiện ràng buộc.\n- **Tích phân từng phần (Integration by Parts)**:\n  - Công thức: $\\int u \\, dv = u v - \\int v \\, du$.\n  - Ưu tiên chọn $u$ theo quy tắc **LIATE** (Log, Inverse trig, Algebraic, Trig, Exponential).\n- **Phép đổi biến số**:\n  - Dùng khi tích phân có dạng phức tạp, có thể đơn giản hóa bằng cách thay đổi biến số.\n\n---\n\n### ✅ **3. Xác suất, Thống kê, Tối ưu lồi & Phương trình vi phân**\n\n#### **Chủ đề chính:**\n- **Hướng dẫn trình bày bài giải tự luận**:\n  - Kiểm tra điều kiện khả vi trước khi áp dụng định lý.\n  - Ghi rõ miền hội tụ của các chuỗi hoặc hàm số.\n  - Kiểm chứng kết quả bằng ví dụ số cụ thể.\n- **Phương pháp tối ưu lồi**:\n  - Dùng các thuật toán như gradient descent, Newton-Raphson để tìm cực trị của hàm lồi.\n- **Phương trình vi phân**:\n  - Dùng để mô tả các hệ thống thay đổi theo thời gian, có thể giải bằng phương pháp tách biến, phương pháp biến đổi Laplace, hoặc phương pháp số.\n\n---\n\n### 🔍 **So sánh các phương pháp xuyên suốt các tài liệu:**\n\n| **Phương pháp/Định lý** | **Đại số tuyến tính** | **Giải tích 1** | **Xác suất, Thống kê, Tối ưu lồi & Phương trình vi phân** |\n|--------------------------|------------------------|------------------|-------------------------------------------------------------|\n| **Phép khử Gauss**       | ✅                     | ❌               | ❌                                                             |\n| **Tích phân từng phần**  | ❌                     | ✅               | ❌                                                             |\n| **Phân tích ma trận**    | ✅ (LU, QR, Chéo hóa, SVD) | ❌               | ❌                                                             |\n| **Dạng vô định**         | ❌                     | ✅               | ❌                                                             |\n| **Định lý cơ bản giải tích** | ❌                   | ✅               | ❌                                                             |\n| **Kiểm tra hội tụ chuỗi** | ❌                     | ✅               | ❌                                                             |\n| **Tối ưu lồi**           | ❌                     | ❌               | ✅                                                             |\n| **Hướng dẫn trình bày bài giải** | ❌             | ❌               | ✅                                                             |\n| **Kiểm tra điều kiện khả vi** | ❌               | ❌               | ✅                                                             |\n| **Quy tắc LIATE**        | ❌                     | ✅               | ❌                                                             |\n\n---\n\n### 📌 **Thuật ngữ quan trọng xuyên suốt:**\n- **Tích phân từng phần** (Integration by Parts)\n- **Dạng vô định** (Indeterminate Forms)\n- **Định lý cơ bản giải tích** (Fundamental Theorem of Calculus)\n- **Phân tích ma trận** (LU, QR, Chéo hóa, SVD)\n- **Tổng và tích trị riêng** (Trace, Determinant)\n- **Kiểm tra hội tụ chuỗi** (Convergence of Series)\n- **Hướng dẫn trình bày bài giải tự luận** (Guidelines for Written Solutions)\n- **Kiểm tra điều kiện khả vi** (Check Differentiability Conditions)\n- **Quy tắc LIATE** (Log, Inverse trig, Algebraic, Trig, Exponential)\n\n---\n\n### ✅ **Kết luận:**\nCác tài liệu đều nhấn mạnh vào việc **thành thạo các kỹ thuật cơ bản**, **hiểu rõ ý nghĩa hình học và ứng dụng thực tế**, và **trình bày bài giải rõ ràng, có kiểm chứng bằng ví dụ số**. Các chủ đề xuyên suốt bao gồm: **tích phân từng phần**, **dạng vô định**, **phân tích ma trận**, và **kiểm tra điều kiện khả vi**. Các thuật ngữ quan trọng như **LIATE**, **Trace**, **Determinant**, và **SVD** đóng vai trò then chốt trong việc hiểu sâu hơn về các khái niệm toán học."
+    },
+    {
+      "id": "global_ws_sys_g1",
+      "workspace_id": "ws_sys",
+      "latency_ms": 26553.71,
+      "llm_calls": 1,
+      "coverage": 0.5714,
+      "matched_count": 4,
+      "total_topics": 7,
+      "matched_ids": [
+        "t_sys_net",
+        "t_sys_os",
+        "t_sys_mem",
+        "t_sys_db"
+      ],
+      "missed_ids": [
+        "t_sys_dist",
+        "t_sys_sec",
+        "t_sys_virt"
+      ],
+      "answer": "Dưới đây là tóm tắt các **chủ đề chính** và **thuật ngữ quan trọng** có trong không gian học được trích dẫn từ các tài liệu:\n\n---\n\n### **1. Cấu trúc và quản lý tiến trình (Process & Thread)**\n- **Chủ đề chính**:  \n  - Tiến trình (Process): Là chương trình đang thực thi với không gian địa chỉ bộ nhớ độc lập.  \n  - Luồng (Thread): Là đơn vị thực thi nhẹ hơn bên trong tiến trình, chia sẻ vùng nhớ code, data và heap nhưng có stack và tập thanh ghi riêng.  \n- **Thuật ngữ quan trọng**:  \n  - Process, Thread, không gian địa chỉ bộ nhớ, stack, thanh ghi.\n\n---\n\n### **2. Quản lý bộ nhớ (Memory Management)**\n- **Chủ đề chính**:  \n  - Phân trang (Paging): Chia bộ nhớ vật lý thành khung (frame), bộ nhớ logic thành trang (page), loại bỏ phân mảnh ngoài (external fragmentation).  \n  - Bộ nhớ đệm CPU (CPU Cache): L1, L2, L3, RAM, tính cục bộ không gian (spatial locality) và cục bộ thời gian (temporal locality).  \n- **Thuật ngữ quan trọng**:  \n  - Paging, Frame, Page, External Fragmentation, CPU Cache, L1, L2, L3, RAM, Spatial Locality, Temporal Locality.\n\n---\n\n### **3. Quản lý thiết bị và truy cập ổ đĩa**\n- **Chủ đề chính**:  \n  - Lập lịch đọc ghi đĩa cứng (SCAN, C-SCAN, LOOK): Giảm thời gian di chuyển đầu đọc cơ học.  \n  - Ổ đĩa cứng (HDD) và ổ SSD: SSD không có bộ phận cơ khí, độ trễ truy cập ngẫu nhiên thấp hơn.  \n- **Thuật ngữ quan trọng**:  \n  - SCAN, C-SCAN, LOOK, HDD, SSD, độ trễ truy cập ngẫu nhiên.\n\n---\n\n### **4. Giao thức mạng và địa chỉ mạng**\n- **Chủ đề chính**:  \n  - Địa chỉ MAC: 48 bit, cố định trên card mạng, chỉ có ý nghĩa trong mạng cục bộ.  \n  - Địa chỉ IP: Mang tính phân cấp toàn cầu.  \n  - Bản ghi DNS: A, AAAA, CNAME, MX, NS.  \n- **Thuật ngữ quan trọng**:  \n  - MAC, IP, A, AAAA, CNAME, MX, NS, địa chỉ phân cấp, địa chỉ cục bộ.\n\n---\n\n### **5. Cơ sở dữ liệu và giao dịch (ACID)**\n- **Chủ đề chính**:  \n  - Giao dịch cơ sở dữ liệu (ACID): Atomicity, Consistency, Isolation, Durability.  \n- **Thuật ngữ quan trọng**:  \n  - ACID, Atomicity, Consistency, Isolation, Durability, Write-Ahead Logging (WAL).\n\n---\n\n### **6. Ôn tập tổng hợp Hệ điều hành**\n- **Chủ đề chính**:  \n  - Vòng đời tiến trình, thuật toán lập lịch CPU, phân tích Deadlock, dịch địa chỉ ảo/vật lý, đồng bộ hóa tiến trình.  \n- **Thuật ngữ quan trọng**:  \n  - Vòng đời tiến trình, Lập lịch CPU, Deadlock, Dịch địa chỉ ảo/vật lý, Đồng bộ hóa.\n\n---\n\n### **Tóm tắt các chủ đề chính:**\n1. **Tiến trình và luồng (Process & Thread)**\n2. **Quản lý bộ nhớ (Memory Management)**\n3. **Quản lý thiết bị và ổ đĩa**\n4. **Giao thức mạng và địa chỉ mạng**\n5. **Cơ sở dữ liệu và giao dịch (ACID)**\n6. **Ôn tập tổng hợp Hệ điều hành**\n\n### **Thuật ngữ quan trọng:**\n- Process, Thread, Paging, Frame, Page, CPU Cache, L1, L2, L3, RAM, MAC, IP, A, AAAA, CNAME, MX, NS, ACID, Atomicity, Consistency, Isolation, Durability, Deadlock, Lập lịch CPU, Đồng bộ hóa.\n\n--- \n\nNếu bạn cần tóm tắt theo từng chủ đề chi tiết hơn hoặc cần giải thích các thuật ngữ, mình có thể hỗ trợ thêm."
+    },
+    {
+      "id": "global_ws_sys_g2",
+      "workspace_id": "ws_sys",
+      "latency_ms": 27424.66,
+      "llm_calls": 1,
+      "coverage": 0.4286,
+      "matched_count": 3,
+      "total_topics": 7,
+      "matched_ids": [
+        "t_sys_os",
+        "t_sys_mem",
+        "t_sys_db"
+      ],
+      "missed_ids": [
+        "t_sys_net",
+        "t_sys_dist",
+        "t_sys_sec",
+        "t_sys_virt"
+      ],
+      "answer": "Các chương và nhóm khái niệm trong toàn bộ tài liệu của workspace liên hệ và bổ trợ cho nhau thông qua các chủ đề chung như **quản lý bộ nhớ**, **cơ chế đồng bộ hóa**, **cơ sở dữ liệu**, và **hệ điều hành**. Dưới đây là phân tích chi tiết theo các chủ đề và thuật ngữ quan trọng:\n\n---\n\n### 🔹 1. **Quản lý bộ nhớ (Memory Management)**\n\n#### ✅ **Chủ đề liên quan:**\n- **Phân trang (Paging)**: Chia bộ nhớ vật lý thành các **khung (frame)** và bộ nhớ logic thành các **trang (page)**, giúp loại bỏ **phân mảnh ngoài (external fragmentation)**.\n- **Phân đoạn (Segmentation)**: Chia chương trình theo góc nhìn logic (code, stack, heap), nhưng dễ gây **phân mảnh ngoài** do kích thước đoạn thay đổi.\n- **Copy-on-Write (CoW)**: Giúp tiết kiệm tài nguyên khi tạo tiến trình con bằng cách chia sẻ bộ nhớ chỉ đọc, chỉ sao chép khi có thay đổi.\n\n#### ✅ **Thuật ngữ quan trọng:**\n- Khung (Frame), Trang (Page), Phân mảnh ngoài (External Fragmentation), Phân đoạn (Segmentation), Copy-on-Write (CoW).\n\n---\n\n### 🔹 2. **Lập trình đồng thời (Concurrency Programming)**\n\n#### ✅ **Chủ đề liên quan:**\n- **Tiến trình (Process)**: Là đơn vị thực thi độc lập với không gian địa chỉ riêng.\n- **Luồng (Thread)**: Là đơn vị thực thi nhẹ hơn trong cùng tiến trình, chia sẻ vùng nhớ nhưng có stack riêng.\n- **So sánh tiến trình và luồng**: Tạo luồng nhanh hơn, nhưng cần cơ chế đồng bộ chặt do dùng chung bộ nhớ.\n\n#### ✅ **Thuật ngữ quan trọng:**\n- Tiến trình (Process), Luồng (Thread), Đồng bộ hóa (Synchronization), Chia sẻ bộ nhớ (Shared Memory).\n\n---\n\n### 🔹 3. **Cơ sở dữ liệu (Database)**\n\n#### ✅ **Chủ đề liên quan:**\n- **Giao dịch cơ sở dữ liệu (ACID)**: Đảm bảo tính toàn vẹn, nhất quán, cô lập và bền vững của giao dịch.\n- **Chỉ mục B-Tree (B+ Tree)**: Hỗ trợ truy vấn nhanh với độ phức tạp $O(\\log N)$, hỗ trợ các thao tác như tìm kiếm, sắp xếp, và khoảng.\n\n#### ✅ **Thuật ngữ quan trọng:**\n- Giao dịch (Transaction), ACID (Atomicity, Consistency, Isolation, Durability), B-Tree, B+ Tree, Write-Ahead Logging (WAL).\n\n---\n\n### 🔹 4. **Hệ thống tệp (File System)**\n\n#### ✅ **Chủ đề liên quan:**\n- Tổ chức dữ liệu trên đĩa bằng **inode**, lưu siêu dữ liệu và con trỏ đến các khối dữ liệu vật lý.\n\n#### ✅ **Thuật ngữ quan trọng:**\n- inode, Siêu dữ liệu (Metadata), Khối dữ liệu (Data Block), Con trỏ trực tiếp/gián tiếp.\n\n---\n\n### 🔹 5. **Tương tác giữa các chủ đề**\n\n- **Hệ điều hành (Operating System)**: Quản lý bộ nhớ (Paging, Segmentation, CoW), hỗ trợ lập trình đồng thời (Process, Thread), và quản lý hệ thống tệp (inode).\n- **Cơ sở dữ liệu**: Sử dụng các cơ chế quản lý bộ nhớ và đồng bộ hóa để đảm bảo tính nhất quán và hiệu suất.\n- **Lập trình đồng thời**: Tương tác với hệ điều hành để quản lý tài nguyên bộ nhớ và đồng bộ hóa giữa các luồng/tiến trình.\n\n---\n\n### ✅ **Kết luận:**\n\nCác chương và nhóm khái niệm trong tài liệu liên hệ chặt chẽ với nhau thông qua các chủ đề như **quản lý bộ nhớ**, **lập trình đồng thời**, **cơ sở dữ liệu**, và **hệ thống tệp**. Các thuật ngữ quan trọng như **Paging**, **Segmentation**, **ACID**, **B+ Tree**, **Thread**, **Process**, và **inode** là nền tảng cho việc hiểu sâu hơn về cách hệ điều hành, cơ sở dữ liệu, và các ứng dụng lập trình đồng thời hoạt động hiệu quả."
+    },
+    {
+      "id": "global_ws_sys_g3",
+      "workspace_id": "ws_sys",
+      "latency_ms": 27764.94,
+      "llm_calls": 1,
+      "coverage": 0.4286,
+      "matched_count": 3,
+      "total_topics": 7,
+      "matched_ids": [
+        "t_sys_net",
+        "t_sys_os",
+        "t_sys_mem"
+      ],
+      "missed_ids": [
+        "t_sys_db",
+        "t_sys_dist",
+        "t_sys_sec",
+        "t_sys_virt"
+      ],
+      "answer": "Để lập kế hoạch ôn tập tổng hợp toàn diện cho workspace này, bạn cần nắm vững các mảng kiến thức cốt lõi sau, được phân theo các chủ đề quan trọng và thuật ngữ liên quan:\n\n---\n\n### **1. Hệ điều hành (Operating System)**\n#### **Chủ đề chính:**\n- **Vòng đời tiến trình (Process Lifecycle):** Tạo tiến trình, chạy, chờ, kết thúc, và các trạng thái trung gian.\n- **Lập lịch CPU (CPU Scheduling):**\n  - **Thuật toán lập lịch:** FCFS (First-Come-First-Served), SJF (Shortest Job First), Round-Robin (RR).\n  - **Lát thời gian (Time Quantum $q$):** Ảnh hưởng đến hiệu suất và độ phản hồi của thuật toán Round-Robin.\n  - **Chi phí chuyển ngữ cảnh (Context Switch Overhead):** Tăng khi lát thời gian quá nhỏ.\n- **Deadlock (Chết đói):**\n  - **Điều kiện xảy ra deadlock:** 4 điều kiện (chia sẻ tài nguyên, chờ lẫn nhau, không bao giờ chờ, không lấy tài nguyên lại).\n  - **Đồ thị cấp phát tài nguyên (Resource Allocation Graph):** Dùng để phân tích deadlock.\n  - **Chu trình (Cycle):** Chỉ là điều kiện đủ khi mỗi loại tài nguyên có đúng 1 thực thể.\n- **Bộ nhớ ảo (Virtual Memory):**\n  - **Mô hình tập làm việc (Working Set):** Theo Denning, theo dõi trang được truy cập trong cửa sổ thời gian gần nhất.\n  - **Thuật toán thay thế trang (Page Replacement):**\n    - FIFO (First-In-First-Out)\n    - LRU (Least Recently Used)\n    - Optimal (được dùng để phân tích lý thuyết)\n  - **Hiệu ứng lỗi trang (Page Fault):** Ảnh hưởng đến hiệu suất hệ thống.\n- **Đồng bộ hóa tiến trình (Process Synchronization):**\n  - **Cơ chế đồng bộ hóa:** Mutex, Semaphore, Monitor, và các nguyên tắc như Critical Section, Mutual Exclusion, Progress, Bounded Waiting.\n\n#### **Thuật ngữ quan trọng:**\n- Process, Thread, Context Switch, Time Quantum, FCFS, SJF, RR, Deadlock, Resource Allocation Graph, Working Set, Page Fault, Page Replacement, FIFO, LRU, Optimal, Mutex, Semaphore.\n\n---\n\n### **2. Mạng máy tính (Computer Networks)**\n#### **Chủ đề chính:**\n- **Mô hình OSI và TCP/IP:**\n  - **Tầng OSI:** Tầng vật lý, liên kết, mạng, vận chuyển, phiên, trình bày, ứng dụng.\n  - **Tầng TCP/IP:** Tầng ứng dụng, giao vận, mạng, vật lý.\n  - **Phân biệt giao thức tầng vận chuyển:** TCP (chuyên dụng, có kết nối), UDP (không kết nối, nhanh).\n- **Định tuyến (Routing):**\n  - **Định tuyến nội miền (Intra-domain):** Dùng trong cùng một mạng (như OSPF, RIP).\n  - **Định tuyến ngoại miền (Inter-domain):** Giữa các mạng khác nhau (như BGP).\n- **CIDR (Classless Inter-Domain Routing):**\n  - Cách tính subnet, xác định địa chỉ mạng, broadcast, và các địa chỉ hợp lệ.\n- **Giao thức mạng:** IP, ARP, ICMP, TCP, UDP, DNS, HTTP, FTP, SMTP, etc.\n\n#### **Thuật ngữ quan trọng:**\n- OSI Model, TCP/IP Model, Layer, Subnet, CIDR, Routing, Intra-domain, Inter-domain, IP Address, ARP, ICMP, TCP, UDP, DNS, HTTP, FTP, SMTP, Gateway, Router, Switch, Hub.\n\n---\n\n### **3. Tổng hợp kiến thức cốt lõi cần ôn tập**\n| Chủ đề | Nội dung cốt lõi |\n|--------|------------------|\n| **Hệ điều hành** | Vòng đời tiến trình, lập lịch CPU (FCFS, SJF, RR), Deadlock, Bộ nhớ ảo, Đồng bộ hóa |\n| **Mạng máy tính** | Mô hình OSI/TCP-IP, Giao thức tầng vận chuyển, CIDR, Định tuyến nội/ngoại miền |\n\n---\n\n### **Kết luận:**\nĐể ôn tập toàn diện, bạn cần tập trung vào **Hệ điều hành** và **Mạng máy tính**, nắm vững các **thuật toán lập lịch**, **phân tích deadlock**, **cơ chế bộ nhớ ảo**, **mô hình OSI/TCP-IP**, và **cách tính CIDR**. Đồng thời, hãy làm quen với các **thuật ngữ chuyên ngành** và **các bài tập thực hành** như vẽ đồ thị cấp phát tài nguyên, so sánh thuật toán thay thế trang, và phân tích subnet."
+    },
+    {
+      "id": "global_ws_sys_g4",
+      "workspace_id": "ws_sys",
+      "latency_ms": 39499.12,
+      "llm_calls": 1,
+      "coverage": 0.2857,
+      "matched_count": 2,
+      "total_topics": 7,
+      "matched_ids": [
+        "t_sys_os",
+        "t_sys_mem"
+      ],
+      "missed_ids": [
+        "t_sys_net",
+        "t_sys_db",
+        "t_sys_dist",
+        "t_sys_sec",
+        "t_sys_virt"
+      ],
+      "answer": "Dựa trên các tài liệu được cung cấp, dưới đây là hệ thống hóa và so sánh các **phương pháp, định lý hoặc cơ chế quan trọng nhất** xuyên suốt các tài liệu trong workspace, được phân loại theo **chủ đề chính** và **thuật ngữ quan trọng**:\n\n---\n\n## ✅ **1. Quản lý tiến trình và đồng bộ hóa**\n\n### **Chủ đề chính:**\n- Vòng đời tiến trình\n- Luồng (Thread) và tiến trình (Process)\n- Đồng bộ hóa tiến trình\n- Cơ chế đồng bộ hóa cao cấp (Monitor)\n\n### **Thuật ngữ quan trọng:**\n- **Vòng đời tiến trình**: Tạo tiến trình, chạy, chờ, đợi, kết thúc.\n- **Luồng (Thread)**: Đơn vị thực thi nhỏ hơn tiến trình, chia sẻ bộ nhớ với cùng tiến trình.\n- **Đồng bộ hóa**: Đảm bảo tính nhất quán dữ liệu khi nhiều tiến trình/luồng truy cập chung.\n- **Monitor**: Cấu trúc đồng bộ mức cao, bao gồm dữ liệu dùng chung và biến điều kiện (Condition Variable), giúp tránh lỗi do quản lý lock thủ công.\n\n### **So sánh:**\n- **Tiến trình vs Luồng**: Luồng nhanh hơn trong việc tạo và chuyển ngữ cảnh, nhưng cần cơ chế đồng bộ chặt chẽ do dùng chung bộ nhớ.\n- **Monitor vs Lock/Unlock**: Monitor giúp giảm sai sót trong việc đồng bộ hóa, tránh lỗi do quản lý lock thủ công.\n\n---\n\n## ✅ **2. Lập lịch CPU và Deadlock**\n\n### **Chủ đề chính:**\n- Các thuật toán lập lịch CPU\n- Phân tích và xử lý Deadlock\n\n### **Thuật ngữ quan trọng:**\n- **Thuật toán lập lịch CPU**: FCFS, SJF, RR, Priority, và các thuật toán đẩy trang (Page Replacement).\n- **Deadlock**: Tình trạng deadlock xảy ra khi 4 điều kiện được thỏa mãn: **chia sẻ tài nguyên**, **chờ tài nguyên**, **không lấy tài nguyên từ tiến trình khác**, và **không thể từ chối yêu cầu tài nguyên**.\n- **Phòng ngừa, Tránh, Phát hiện & Khôi phục, Bỏ qua**: Các chiến lược xử lý deadlock.\n\n### **So sánh:**\n- **Phòng ngừa** (Prevention): Phá vỡ ít nhất 1 điều kiện để ngăn deadlock.\n- **Tránh** (Avoidance): Kiểm tra trạng thái an toàn trước khi cấp phát tài nguyên.\n- **Phát hiện & Khôi phục** (Detection & Recovery): Dùng đồ thị cấp phát tài nguyên để phát hiện deadlock và khôi phục.\n- **Bỏ qua** (Ignore): Không xử lý deadlock, nhưng có thể dẫn đến hệ thống không ổn định.\n\n---\n\n## ✅ **3. Bộ nhớ ảo và quản lý bộ nhớ**\n\n### **Chủ đề chính:**\n- Phân trang (Paging)\n- Bộ nhớ ảo (Virtual Memory)\n- Mô hình tập làm việc (Working Set)\n- Thuật toán đẩy trang (Page Replacement)\n\n### **Thuật ngữ quan trọng:**\n- **Phân trang (Paging)**: Chia bộ nhớ vật lý thành khung (frame), bộ nhớ logic thành trang (page), loại bỏ phân mảnh ngoài.\n- **Bộ nhớ ảo**: Kết hợp bộ nhớ vật lý và bộ nhớ ngoài (đĩa), cho phép chạy các chương trình lớn hơn bộ nhớ vật lý.\n- **Mô hình tập làm việc (Working Set)**: Theo dõi các trang được truy cập trong cửa sổ thời gian gần nhất để cấp phát khung trang hợp lý.\n- **Thuật toán đẩy trang**: FIFO, LRU, Optimal, và các thuật toán khác.\n\n### **So sánh:**\n- **FIFO vs LRU**: FIFO có thể dẫn đến lỗi trang cao hơn do không ưu tiên trang ít dùng nhất, trong khi LRU dựa trên lịch sử truy cập gần nhất.\n- **Mô hình tập làm việc (Working Set)** giúp tối ưu hóa việc cấp phát khung trang, tránh hệ thống rơi vào trạng thái quá tải đĩa.\n\n---\n\n## ✅ **4. Hệ thống tệp (File System)**\n\n### **Chủ đề chính:**\n- Tổ chức dữ liệu trên đĩa\n- Cấu trúc inode\n\n### **Thuật ngữ quan trọng:**\n- **Hệ thống tệp (File System)**: Tổ chức dữ liệu trên đĩa, quản lý tệp và thư mục.\n- **Inode**: Cấu trúc lưu siêu dữ liệu (metadata) của tệp, bao gồm thông tin như quyền truy cập, kích thước, thời gian tạo, và con trỏ đến các khối dữ liệu.\n\n### **So sánh:**\n- **Inode** giúp quản lý tệp hiệu quả, lưu trữ thông tin siêu dữ liệu và chỉ dẫn đến các khối dữ liệu vật lý, giúp tăng tốc độ truy cập và quản lý tệp.\n\n---\n\n## ✅ **5. Bài tập thực hành và phân tích**\n\n### **Chủ đề chính:**\n- So sánh hành vi của các thuật toán đẩy trang\n- Phân tích sự thay đổi số lỗi trang khi thay đổi số khung nhớ\n\n### **Thuật ngữ quan trọng:**\n- **Số lỗi trang (Page Fault)**: Khi chương trình truy cập một trang không có trong bộ nhớ vật lý.\n- **Thuật toán đẩy trang**: FIFO, LRU, Optimal.\n\n### **So sánh:**\n- **FIFO** có thể dẫn đến **thời gian chờ trang cao** do không ưu tiên trang ít dùng nhất.\n- **LRU** ưu tiên trang ít dùng nhất, giúp giảm lỗi trang hơn so với FIFO.\n- Khi tăng số khung nhớ, số lỗi trang sẽ giảm do có nhiều khung hơn để chứa trang đang dùng.\n\n---\n\n## ✅ **Tổng kết các chủ đề và thuật ngữ quan trọng xuyên suốt tài liệu:**\n\n| Chủ đề | Thuật ngữ quan trọng | Cơ chế/Phương pháp |\n|--------|----------------------|--------------------|\n| Quản lý tiến trình | Vòng đời tiến trình, Luồng, Đồng bộ hóa | Monitor, Lock/Unlock |\n| Lập lịch CPU & Deadlock | Thuật toán lập lịch, Deadlock, 4 chiến lược xử lý | Prevention, Avoidance, Detection & Recovery, Ignore |\n| Bộ nhớ ảo & quản lý bộ nhớ | Phân trang, Bộ nhớ ảo, Mô hình tập làm việc | FIFO, LRU, Working Set |\n| Hệ thống tệp | Inode, File System | Cấu trúc inode, quản lý siêu dữ liệu |\n| Bài tập thực hành | Số lỗi trang, Thuật toán đẩy trang | FIFO, LRU, Optimal |\n\n---\n\n## ✅ **Kết luận:**\n\nCác tài liệu đều xoay quanh **quản lý tài nguyên hệ thống**, bao gồm **tiến trình, bộ nhớ, tệp, và deadlock**, với các **thuật toán và cơ chế** như **lập lịch CPU, phân trang, đồng bộ hóa, và xử lý deadlock**. Việc hiểu rõ các **chủ đề và thuật ngữ quan trọng** sẽ giúp người học nắm bắt được **cấu trúc và hoạt động của hệ điều hành** một cách toàn diện."
+    }
+  ],
+  "graphrag_lite": [
+    {
+      "id": "global_ws_ml_g1",
+      "workspace_id": "ws_ml",
+      "ok": true,
+      "communities_count": 6,
+      "latency_ms": 119491.63,
+      "llm_calls": 3,
+      "coverage": 1.0,
+      "matched_count": 7,
+      "total_topics": 7,
+      "matched_ids": [
+        "t_ml_opt",
+        "t_ml_reg",
+        "t_ml_tree",
+        "t_ml_unsup",
+        "t_ml_dl",
+        "t_ml_trans",
+        "t_ml_eval"
+      ],
+      "missed_ids": [],
+      "answer": "Dưới đây là **tóm tắt toàn bộ các chủ đề chính** có trong không gian học này, được tổng hợp một cách mạch lạc, có cấu trúc rõ ràng bằng tiếng Việt, bao quát **đầy đủ** tất cả các mảng kiến thức, giữ nguyên tên thuật ngữ/định lý quan trọng và nêu rõ **mối liên hệ giữa các chủ đề**:\n\n---\n\n### **1. Tối ưu hóa và Huấn luyện Mô hình**\n- **Gradient Descent**: Là thuật toán cơ bản để cập nhật trọng số mô hình dựa trên gradient hàm mất mát, giúp tối ưu hóa mô hình.\n- **Batch Normalization**: Kỹ thuật chuẩn hóa đầu ra của mỗi mini-batch theo trung bình $\\mu_B$ và phương sai $\\sigma_B^2$, giúp ổn định quá trình huấn luyện, cho phép sử dụng learning rate lớn hơn và tăng tốc độ hội tụ.\n- **Early Stopping**: Kỹ thuật dừng huấn luyện khi validation loss không cải thiện trong một số epoch liên tiếp để tránh overfitting.\n- **Overfitting**: Là hiện tượng mô hình học quá khớp nhiễu trên tập huấn luyện, dẫn đến sai số train thấp nhưng sai số validation cao. Các kỹ thuật giảm overfitting bao gồm: **L1/L2 Regularization**, **Dropout**, **Early Stopping**, và **Data Augmentation**.\n\n---\n\n### **2. Xử lý Dữ liệu và Chuẩn hóa**\n- **PCA (Principal Component Analysis)**: Là phương pháp giảm chiều dữ liệu không giám sát bằng cách giữ phương sai lớn nhất, giúp giảm độ phức tạp và cải thiện hiệu suất mô hình.\n- **Feature Scaling**: Kỹ thuật chuẩn hóa dữ liệu để cải thiện hiệu quả của các thuật toán dựa trên khoảng cách như KNN, SVM, hoặc các mạng neural.\n- **SMOTE**: Kỹ thuật tăng mẫu lớp thiểu số bằng nội suy giữa các điểm gần nhất của lớp thiểu số, giúp cân bằng dữ liệu và giảm hiện tượng bias.\n- **Data Augmentation**: Kỹ thuật tăng cường dữ liệu bằng cách biến đổi ngẫu nhiên để cải thiện khả năng tổng quát hóa của mô hình và giảm overfitting.\n\n---\n\n### **3. Kiến trúc Mạng Neural và Cơ chế Mạng**\n- **Transformer**: Kiến trúc mạng neural sử dụng cơ chế **tự chú ý (Self-Attention)** để xử lý dữ liệu chuỗi, giúp mô hình nắm bắt mối quan hệ giữa các từ trong câu.\n- **Residual Connection (Kết nối phần dư)**: Kết nối phần dư $y = F(x) + x$ kết hợp với **Layer Normalization** giúp truyền gradient qua các tầng sâu trong mạng, tránh suy giảm hiệu năng khi tăng số tầng.\n\n---\n\n### **4. Học Máy Có Giám Sát**\n- **Học Có Giám Sát (Supervised Learning)**: Là phương pháp học sử dụng dữ liệu có nhãn $(x_i, y_i)$ để xây dựng mô hình ánh xạ đầu vào sang đầu ra.\n- **Hồi Quy (Regression)**: Bài toán học có giám sát với đầu ra liên tục, thường dùng trong dự đoán giá trị số.\n- **Phân Loại (Classification)**: Bài toán học có giám sát với đầu ra rời rạc, thường dùng trong nhận diện đối tượng.\n- **Hồi Quy Logistic (Logistic Regression)**: Dùng hàm **sigmoid $\\sigma(z) = \\frac{1}{1 + e^{-z}}$** để ánh xạ đầu ra vào khoảng $(0, 1)$ biểu diễn xác suất. Hàm mất mát chuẩn cho phân loại nhị phân là **Binary Cross-Entropy**:\n  $$\n  L = -\\frac{1}{N}\\sum [y_i \\log(\\hat{y}_i) + (1-y_i)\\log(1-\\hat{y}_i)]\n  $$\n\n---\n\n### **5. Các Phương pháp và Mô hình Học Máy**\n- **Random Forest**: Là phương pháp **Bagging** kết hợp nhiều cây quyết định, giúp giảm phương sai mà không làm tăng đáng kể độ chệch.\n- **LSTM**: Là mạng hồi quy cải tiến, xử lý phụ thuộc xa trong chuỗi dữ liệu, thường dùng trong xử lý ngôn ngữ tự nhiên (NLP) và dự đoán chuỗi thời gian.\n- **Transfer Learning**: Là kỹ thuật tận dụng trọng số tiền huấn luyện từ mô hình đã được huấn luyện trước để giảm nhu cầu dữ liệu gán nhãn.\n- **K-Means**: Là thuật toán phân cụm không giám sát, tối thiểu hóa tổng bình phương khoảng cách trong cụm (WCSS / Inertia), thường dùng trong phân nhóm dữ liệu.\n\n---\n\n### **6. Các Thuật toán và Kỹ thuật Học Máy**\n- **SVM (Support Vector Machine)**: Là thuật toán tìm **siêu phẳng tối ưu** phân tách các lớp, có thể mở rộng cho dữ liệu phi tuyến bằng **Kernel Trick** (RBF, Polynomial).\n- **PCA (Principal Component Analysis)**: Là phương pháp giảm chiều dữ liệu không giám sát, giữ phương sai lớn nhất, thường dùng trong tiền xử lý dữ liệu.\n\n---\n\n### **Mối liên hệ giữa các chủ đề**\n- **Tối ưu hóa và Huấn luyện Mô hình** liên quan trực tiếp đến việc huấn luyện các mô hình học máy, bao gồm cả các kỹ thuật giảm overfitting như **Regularization**, **Dropout**, và **Early Stopping**.\n- **Xử lý Dữ liệu và Chuẩn hóa** là bước tiền xử lý quan trọng để chuẩn bị dữ liệu đầu vào cho các mô hình, đảm bảo tính hiệu quả và độ chính xác.\n- **Kiến trúc Mạng Neural và Cơ chế Mạng** là nền tảng cho các mô hình học sâu, hỗ trợ các thuật toán như **Transformer**, **LSTM**, và **Residual Connection**.\n- **Học Máy Có Giám Sát** là phương pháp chính để xây dựng các mô hình phân loại và hồi quy, sử dụng các kỹ thuật như **Binary Cross-Entropy**, **Logistic Regression**, và các thuật toán như **SVM**, **K-Means**, **Random Forest**.\n- **Các Phương pháp và Mô hình Học Máy** bao gồm cả học có giám sát và không giám sát, hỗ trợ các bài toán như phân loại, hồi quy, và phân cụm.\n\n---\n\n### **Kết luận**\nKhông gian học này bao quát đầy đủ các mảng kiến thức từ **tối ưu hóa mô hình**, **xử lý dữ liệu**, **kiến trúc mạng neural**, **học máy có giám sát**, **phương pháp học máy**, và **thuật toán học máy**, với các thuật ngữ và định lý cốt lõi được giữ nguyên tên gọi. Các chủ đề này có mối liên hệ chặt chẽ, tạo thành hệ thống kiến thức toàn diện cho việc phát triển và áp dụng các mô hình học máy hiệu quả."
+    },
+    {
+      "id": "global_ws_ml_g2",
+      "workspace_id": "ws_ml",
+      "ok": true,
+      "communities_count": 6,
+      "latency_ms": 71012.09,
+      "llm_calls": 3,
+      "coverage": 1.0,
+      "matched_count": 7,
+      "total_topics": 7,
+      "matched_ids": [
+        "t_ml_opt",
+        "t_ml_reg",
+        "t_ml_tree",
+        "t_ml_unsup",
+        "t_ml_dl",
+        "t_ml_trans",
+        "t_ml_eval"
+      ],
+      "missed_ids": [],
+      "answer": "Các chương và nhóm khái niệm trong toàn bộ tài liệu của workspace có mối liên hệ và bổ trợ lẫn nhau một cách chặt chẽ, tạo thành một hệ thống kiến thức toàn diện trong lĩnh vực học máy và học sâu, từ các khái niệm cơ bản đến các mô hình nâng cao. Cụ thể:\n\n- **Mô hình học và kỹ thuật giảm overfitting** (Cụm chủ đề 1) là nền tảng cho việc xây dựng và đánh giá mô hình. Các khái niệm như **Overfitting**, **Regularization**, **Random Forest**, **Cross-Validation** giúp hiểu rõ nguyên nhân và cách khắc phục sai số mô hình, từ đó hỗ trợ các phương pháp học sâu và học không giám sát hiệu quả hơn.\n\n- **Học sâu và kỹ thuật tăng cường dữ liệu** (Cụm chủ đề 3) mở rộng các khái niệm từ học máy cơ bản. **Data Augmentation** giúp cải thiện khả năng tổng quát hóa, liên quan trực tiếp đến việc giảm overfitting. **LSTM** và **Transfer Learning** là các kỹ thuật nâng cao trong xử lý chuỗi thời gian và tận dụng dữ liệu lớn, bổ trợ cho các mô hình phức tạp hơn.\n\n- **Phân tích dữ liệu và giảm chiều** (Cụm chủ đề 5) cung cấp công cụ để xử lý dữ liệu hiệu quả trước khi huấn luyện mô hình. **SVM** và **PCA** là các phương pháp quan trọng trong phân loại và giảm chiều, hỗ trợ các mô hình học máy và học sâu trong việc tối ưu hóa hiệu suất và khả năng tổng quát.\n\n- **Tối ưu hóa & Huấn luyện mô hình** (Cụm chủ đề 2) là nền tảng cho việc cập nhật trọng số trong quá trình huấn luyện. **Gradient Descent**, **Batch Normalization**, **Residual Connection**, **Layer Normalization**, và **Transformer** là các kỹ thuật quan trọng giúp cải thiện hiệu quả và ổn định của quá trình huấn luyện, đặc biệt trong các mô hình sâu như **Transformer**.\n\n- **Xử lý dữ liệu & Giảm overfitting** (Cụm chủ đề 4) bao gồm các kỹ thuật như **SMOTE**, **Early Stopping**, và **Feature Scaling**, đều nhằm mục đích giảm overfitting và cải thiện chất lượng mô hình. **Overfitting** là vấn đề phổ biến trong cả học có giám sát và học sâu, vì vậy các kỹ thuật này có thể được áp dụng trong nhiều tình huống khác nhau.\n\n- **Học có giám sát & Các bài toán cụ thể** (Cụm chủ đề 6) là phương pháp sử dụng dữ liệu có nhãn để xây dựng mô hình ánh xạ đầu vào sang đầu ra. **Hồi quy**, **Phân loại**, và **Hồi quy Logistic** là các bài toán phổ biến, trong đó **Binary Cross-Entropy** và **Logistic Regression** là các công cụ thiết yếu trong phân loại nhị phân, có thể được tích hợp vào các mô hình sâu như **Transformer** hoặc các mạng neural khác.\n\nTóm lại, **tất cả các khái niệm và cụm chủ đề đều liên kết chặt chẽ, tạo thành một hệ thống kiến thức toàn diện về học máy và học sâu**, từ cơ bản đến nâng cao, giúp người học có thể hiểu rõ nguyên lý hoạt động và cách áp dụng các thuật toán trong thực tế."
+    },
+    {
+      "id": "global_ws_ml_g3",
+      "workspace_id": "ws_ml",
+      "ok": true,
+      "communities_count": 6,
+      "latency_ms": 120468.27,
+      "llm_calls": 3,
+      "coverage": 1.0,
+      "matched_count": 7,
+      "total_topics": 7,
+      "matched_ids": [
+        "t_ml_opt",
+        "t_ml_reg",
+        "t_ml_tree",
+        "t_ml_unsup",
+        "t_ml_dl",
+        "t_ml_trans",
+        "t_ml_eval"
+      ],
+      "missed_ids": [],
+      "answer": "Để lập kế hoạch ôn tập tổng hợp toàn diện từ đầu đến cuối cho workspace này, bạn cần nắm vững các mảng kiến thức cốt lõi sau, được phân chia theo các chủ đề chính và có mối liên hệ chặt chẽ với nhau:\n\n---\n\n### **1. Cơ sở học máy (Machine Learning Basics)**\n- **Học có giám sát (Supervised Learning)**: Bao gồm **hồi quy (Regression)** và **phân loại (Classification)**, sử dụng **hàm mất mát (Loss Function)** như **Binary Cross-Entropy** hoặc **Mean Squared Error (MSE)** để đánh giá hiệu năng mô hình.\n- **Học không giám sát (Unsupervised Learning)**: Tập trung vào **phân cụm (Clustering)** như **K-Means Clustering**, và **giảm chiều (Dimensionality Reduction)** như **PCA (Principal Component Analysis)**.\n- **Học tăng cường (Reinforcement Learning)**: Mặc dù không được đề cập trong phần tóm tắt, nhưng đây là một mảng quan trọng nếu bạn muốn mở rộng kiến thức.\n\n---\n\n### **2. Xử lý dữ liệu và cải thiện mô hình**\n- **Chuẩn hóa dữ liệu (Feature Scaling)**: Là bước quan trọng để chuẩn bị dữ liệu cho các thuật toán như **KNN**, **SVM**, hoặc **Neural Networks**.\n- **Tăng cường dữ liệu (Data Augmentation)**: Giúp mô hình tổng quát hóa tốt hơn, đặc biệt trong các bài toán như **nhận diện hình ảnh** hoặc **phân tích văn bản**.\n- **Xử lý dữ liệu mất cân bằng (Imbalanced Data)**: Sử dụng **SMOTE**, **Oversampling**, **Undersampling**, hoặc **Class Weight** để cân bằng các lớp trong dữ liệu.\n- **Giảm overfitting**: Bao gồm **Regularization (L1/L2)**, **Dropout**, **Early Stopping**, và **Data Augmentation**.\n\n---\n\n### **3. Mạng nơ-ron và học sâu (Deep Learning)**\n- **Mạng nơ-ron đơn giản (Feedforward Neural Networks)**: Là nền tảng cho các mô hình phức tạp hơn.\n- **Mạng hồi quy (RNN)** và **LSTM**: Dùng để xử lý dữ liệu chuỗi, đặc biệt là **dữ liệu thời gian** hoặc **văn bản**.\n- **Transformer**: Kiến trúc hiện đại sử dụng **Self-Attention** để xử lý dữ liệu chuỗi hiệu quả, đặc biệt trong **Natural Language Processing (NLP)**.\n- **Residual Connection (Kết nối phần dư)** và **Layer Normalization**: Giúp mô hình học sâu hiệu quả hơn, tránh hiện tượng **vanishing gradient**.\n\n---\n\n### **4. Các kỹ thuật tối ưu hóa và huấn luyện mô hình**\n- **Gradient Descent**: Là phương pháp cơ bản để tối ưu hóa tham số mô hình, có các biến thể như **Mini-batch Gradient Descent** và **Batch Gradient Descent**.\n- **Batch Normalization**: Giúp ổn định quá trình huấn luyện, đặc biệt trong các mô hình sâu.\n- **Early Stopping**: Dừng huấn luyện khi mô hình không cải thiện trên tập kiểm định, tránh overfitting.\n- **Hyperparameter Tuning**: Điều chỉnh các tham số siêu (hyperparameters) như **learning rate**, **batch size**, **number of layers**, để tối ưu hiệu năng mô hình.\n\n---\n\n### **5. Phân loại và mô hình học**\n- **Support Vector Machine (SVM)**: Dùng để phân loại, có thể xử lý dữ liệu phi tuyến bằng **Kernel Trick (RBF, Polynomial)**.\n- **Phân loại nhị phân và đa lớp**: Áp dụng các thuật toán như **Logistic Regression**, **SVM**, **Random Forest**, và **Neural Networks**.\n- **Cross-Validation**: Dùng để đánh giá hiệu năng mô hình, đặc biệt trong các tình huống dữ liệu hạn chế.\n\n---\n\n### **6. Các khái niệm cơ bản và mối liên hệ giữa các chủ đề**\n- **Bias-Variance Trade-off**: Là khái niệm cốt lõi giúp bạn cân bằng giữa **độ chệch (Bias)** và **phương sai (Variance)** của mô hình.\n- **Validation Set / Test Set**: Là các tập dữ liệu quan trọng để đánh giá hiệu năng mô hình, tránh **overfitting** và **underfitting**.\n- **Loss Function / Cost Function**: Là cơ sở để tối ưu hóa mô hình, liên kết chặt chẽ với các thuật toán như **Gradient Descent** và **Regularization**.\n\n---\n\n### **Kết luận: Tổng hợp kiến thức cốt lõi cần ôn tập**\nĐể ôn tập toàn diện, bạn cần nắm vững:\n- **Cơ sở lý thuyết học máy**: Học có giám sát, không giám sát, hàm mất mát.\n- **Xử lý dữ liệu**: Chuẩn hóa, tăng cường, xử lý mất cân bằng.\n- **Mô hình học máy và học sâu**: SVM, Random Forest, Neural Networks, Transformer.\n- **Kỹ thuật tối ưu hóa**: Gradient Descent, Batch Normalization, Early Stopping.\n- **Phân tích và đánh giá mô hình**: Cross-Validation, Bias-Variance Trade-off, Validation/Test Set.\n\nViệc hiểu rõ mối liên hệ giữa các chủ đề sẽ giúp bạn xây dựng một hệ thống kiến thức vững chắc, linh hoạt và ứng dụng được vào các bài toán thực tế. Chúc bạn ôn tập hiệu quả!"
+    },
+    {
+      "id": "global_ws_ml_g4",
+      "workspace_id": "ws_ml",
+      "ok": false,
+      "communities_count": 6,
+      "latency_ms": 115445.77,
+      "llm_calls": 1,
+      "coverage": 0.0,
+      "matched_count": 0,
+      "total_topics": 7,
+      "matched_ids": [],
+      "missed_ids": [
+        "t_ml_opt",
+        "t_ml_reg",
+        "t_ml_tree",
+        "t_ml_unsup",
+        "t_ml_dl",
+        "t_ml_trans",
+        "t_ml_eval"
+      ],
+      "answer": ""
+    },
+    {
+      "id": "global_ws_math_g1",
+      "workspace_id": "ws_math",
+      "ok": true,
+      "communities_count": 4,
+      "latency_ms": 105242.0,
+      "llm_calls": 3,
+      "coverage": 0.7143,
+      "matched_count": 5,
+      "total_topics": 7,
+      "matched_ids": [
+        "t_math_calc",
+        "t_math_linalg",
+        "t_math_decomp",
+        "t_math_opt",
+        "t_math_ode"
+      ],
+      "missed_ids": [
+        "t_math_series",
+        "t_math_prob"
+      ],
+      "answer": "Dưới đây là **tóm tắt toàn bộ các chủ đề chính có trong không gian học**, được trình bày **mạch lạc, có cấu trúc rõ ràng bằng tiếng Việt**, bao quát **đầy đủ** tất cả các mảng kiến thức, **giữ nguyên tên thuật ngữ/định lý quan trọng**, và **nêu rõ mối liên hệ giữa các chủ đề**:\n\n---\n\n### **1. Đạo hàm và Tích phân**\n\n- **Đạo hàm** là đại lượng đo tốc độ thay đổi của hàm số tại một điểm, dùng để xác định độ dốc của đồ thị hàm số.  \n- **Quy tắc L’Hôpital** là phương pháp tính giới hạn dạng vô định bằng cách lấy đạo hàm tử số và mẫu số.  \n- **Định lý cơ bản Giải tích** liên hệ giữa đạo hàm và tích phân, cho phép tính tích phân xác định bằng cách sử dụng nguyên hàm.  \n- **Kỹ thuật đổi biến số trong tích phân (Substitution Rule)** là phép đảo ngược của quy tắc đạo hàm hàm hợp, giúp đưa tích phân phức tạp về dạng nguyên hàm bảng cơ bản.  \n- **Tích phân xác định** là công cụ tính diện tích dưới đường cong hoặc tổng các phần nhỏ.  \n- **Tích phân từng phần** là phương pháp giải tích phân bằng cách chia tích phân thành hai phần, thường áp dụng cho tích phân tích của các hàm phức tạp.  \n- **Tích phân bội hai** là công cụ tính thể tích dưới mặt cong hoặc khối lượng bản phẳng có mật độ biến thiên, được tính bằng tích phân lặp theo định lý Fubini.  \n- **Ứng dụng tích phân xác định trong hình học** bao gồm:  \n  - Tính diện tích miền phẳng giới hạn bởi hai đường cong.  \n  - Tính thể tích vật thể tròn xoay bằng phương pháp đĩa/vòng đệm.  \n  - Tính độ dài cung phẳng.\n\n---\n\n### **2. Phương trình vi phân và Cực trị**\n\n- **Phương trình vi phân** là phương trình chứa đạo hàm của hàm số, mô tả sự thay đổi theo thời gian hoặc không gian.  \n- **Cực trị** là điểm mà hàm số đạt giá trị lớn nhất hoặc nhỏ nhất trong một khoảng.  \n- **Tích phân** là công cụ tính diện tích dưới đường cong hoặc tổng các phần nhỏ, có vai trò quan trọng trong việc xác định cực trị (ví dụ: qua phương pháp đạo hàm và tích phân trong bài toán tối ưu hóa).  \n- **Chuỗi vô hạn** là dãy số vô hạn có thể hội tụ hoặc phân kỳ. Trong trường hợp chuỗi có tỷ số giữa hai số hạng liên tiếp không đổi, cần kiểm tra điều kiện độ lớn công bội để kết luận tổng có giá trị hữu hạn hay phân kỳ.\n\n---\n\n### **3. Chuỗi số và Định thức**\n\n- **Chuỗi số** là dãy số vô hạn có thể hội tụ hoặc phân kỳ.  \n- **Định thức** là đại lượng đặc trưng của ma trận, dùng để xác định xem ma trận có khả nghịch hay không.  \n- **Định thức** có mối liên hệ với các phép toán ma trận như phép khử Gauss, phân tích LU/QR/Chéo hóa/SVD, và là công cụ quan trọng trong giải hệ phương trình tuyến tính.\n\n---\n\n### **4. Hàm lồi và Không gian vector**\n\n- **Hàm lồi** là hàm có tính chất đặc biệt trong tối ưu hóa, đảm bảo cực trị địa phương là toàn cục.  \n- **Không gian vector** là tập hợp các vector với hai phép toán cộng và nhân vô hướng, thỏa mãn 8 tiên đề.  \n- **Cơ sở (basis)** là tập sinh độc lập tuyến tính trong không gian vector.  \n- **Phân tích SVD** là phương pháp phân rã ma trận thành ba thành phần trực giao và đường chéo, có ý nghĩa hình học trong việc phân tích cấu trúc và tính chất của ma trận.  \n- **Phép chiếu và ý nghĩa hình học** liên quan đến các phép phân tích như LU, QR, Chéo hóa, SVD, và có vai trò trong việc mô tả sự thay đổi của các vector trong không gian vector.\n\n---\n\n### **Mối liên hệ giữa các chủ đề**\n\n- **Đạo hàm và tích phân** là hai khái niệm cơ bản của Giải tích, có mối liên hệ chặt chẽ qua **Định lý cơ bản Giải tích**, và là nền tảng cho việc nghiên cứu **phương trình vi phân**, **cực trị**, và **tích phân từng phần**.  \n- **Tích phân** không chỉ là công cụ tính diện tích, thể tích, độ dài cung mà còn là công cụ hỗ trợ trong việc xác định **cực trị** và nghiên cứu **chuỗi số**.  \n- **Chuỗi số** và **chuỗi vô hạn** là công cụ để nghiên cứu tính chất của các dãy số và tổng các số hạng, có ứng dụng trong **tối ưu hóa** và **phân tích SVD**.  \n- **Định thức** và **phân tích SVD** là các công cụ quan trọng trong Đại số tuyến tính, có vai trò trong việc xác định khả nghịch của ma trận, giải hệ phương trình, và phân tích cấu trúc dữ liệu.  \n- **Hàm lồi** và **không gian vector** là hai khái niệm cốt lõi trong Tối ưu hóa và Đại số tuyến tính, có mối liên hệ chặt chẽ với **phép chiếu**, **phân tích SVD**, và **cơ sở** của không gian vector.\n\n---\n\n### **Kết luận**\n\nKhông gian học này bao gồm các chủ đề chính thuộc **Giải tích**, **Đại số tuyến tính**, và **Tối ưu hóa**, với các khái niệm cốt lõi như **đạo hàm**, **tích phân**, **chuỗi số**, **định thức**, **hàm lồi**, **không gian vector**, và **phân tích SVD**. Các chủ đề này có mối liên hệ chặt chẽ và bổ trợ lẫn nhau, tạo nền tảng cho việc nghiên cứu và ứng dụng trong nhiều lĩnh vực như khoa học dữ liệu, vật lý, kỹ thuật, và kinh tế."
+    },
+    {
+      "id": "global_ws_math_g2",
+      "workspace_id": "ws_math",
+      "ok": true,
+      "communities_count": 4,
+      "latency_ms": 57603.9,
+      "llm_calls": 3,
+      "coverage": 0.7143,
+      "matched_count": 5,
+      "total_topics": 7,
+      "matched_ids": [
+        "t_math_calc",
+        "t_math_linalg",
+        "t_math_decomp",
+        "t_math_opt",
+        "t_math_ode"
+      ],
+      "missed_ids": [
+        "t_math_series",
+        "t_math_prob"
+      ],
+      "answer": "Các chương và nhóm khái niệm trong toàn bộ tài liệu của workspace liên hệ và bổ trợ cho nhau một cách chặt chẽ, thể hiện sự thống nhất và mối quan hệ sâu sắc giữa các lĩnh vực toán học như Giải tích và Đại số tuyến tính. \n\nĐầu tiên, **đạo hàm và tích phân** là hai khái niệm cơ bản, đối lập nhưng liên quan mật thiết thông qua **Định lý cơ bản Giải tích**, thể hiện mối quan hệ ngược nhau giữa hai khái niệm này. Đạo hàm giúp tính tốc độ thay đổi của hàm số, trong khi tích phân giúp tính tổng quát hóa sự thay đổi, từ đó mở ra các ứng dụng trong hình học, vật lý và các bài toán thực tiễn như tính thể tích, diện tích, độ dài cung phẳng. Các kỹ thuật như **quy tắc L'Hôpital**, **kỹ thuật đổi biến số (Substitution Rule)** và **tích phân từng phần** là các phương pháp hỗ trợ tính toán phức tạp, thể hiện sự liên kết giữa đạo hàm và tích phân trong việc giải quyết các bài toán cụ thể.\n\nTiếp theo, **phương trình vi phân** và **tích phân** từ Giải tích 1 cung cấp công cụ để mô tả và tính toán sự thay đổi của hàm số theo thời gian hoặc không gian, đồng thời có thể được ứng dụng trong các bài toán tối ưu hóa, đặc biệt là trong **phân tích SVD** (từ Đại số tuyến tính), nơi các phép biến đổi và phân rã ma trận giúp tối ưu hóa các hệ phương trình phức tạp. **Cực trị** (từ Giải tích 1) liên quan trực tiếp đến **hàm lồi** (từ Đại số tuyến tính), vì hàm lồi đảm bảo rằng mọi cực trị địa phương cũng là cực trị toàn cục – điều quan trọng trong các bài toán tối ưu hóa.\n\nTrong Đại số tuyến tính, **không gian vector** là nền tảng cho các khái niệm như **cơ sở**, **tập sinh độc lập tuyến tính**, và **phân tích SVD**, hỗ trợ trong việc mô tả và phân tích cấu trúc của các không gian số học, từ đó giúp hiểu rõ hơn về các phép chiếu và phân rã ma trận. **Phân tích SVD** là một công cụ mạnh mẽ trong xử lý dữ liệu và tối ưu hóa, có thể được kết hợp với các khái niệm từ Giải tích 1 như **tích phân** và **cực trị** để giải quyết các bài toán thực tiễn như phân tích dữ liệu, nén tín hiệu, hoặc tối ưu hóa hàm số.\n\nCuối cùng, các **trích đoạn nguồn**, **bài giảng**, **bài tập hình học giải tích**, và **checklist ôn tập Đại số tuyến tính** cho thấy mối liên hệ giữa lý thuyết và thực hành. Những bài tập này giúp củng cố và áp dụng các khái niệm như **tích phân**, **cực trị**, **không gian vector**, và **phân tích SVD** vào các tình huống cụ thể, từ đó tăng cường khả năng hiểu và vận dụng kiến thức.\n\nTóm lại, các khái niệm cốt lõi như **phương trình vi phân**, **tích phân**, **cực trị**, **hàm lồi**, **không gian vector**, và **phân tích SVD** đều có vai trò quan trọng trong việc mô tả, phân tích và tối ưu hóa các hệ thống toán học. Chúng bổ trợ lẫn nhau trong việc xây dựng nền tảng lý thuyết và ứng dụng thực tiễn cho nhiều lĩnh vực như khoa học dữ liệu, kỹ thuật, kinh tế, và vật lý."
+    },
+    {
+      "id": "global_ws_math_g3",
+      "workspace_id": "ws_math",
+      "ok": true,
+      "communities_count": 4,
+      "latency_ms": 72207.77,
+      "llm_calls": 3,
+      "coverage": 0.7143,
+      "matched_count": 5,
+      "total_topics": 7,
+      "matched_ids": [
+        "t_math_calc",
+        "t_math_linalg",
+        "t_math_decomp",
+        "t_math_opt",
+        "t_math_ode"
+      ],
+      "missed_ids": [
+        "t_math_series",
+        "t_math_prob"
+      ],
+      "answer": "Để lập kế hoạch ôn tập tổng hợp toàn diện từ đầu đến cuối cho workspace này, bạn cần nắm vững các mảng kiến thức cốt lõi sau:\n\n---\n\n### **1. Giải tích 1 – Đạo hàm và Tích phân**\n- **Đạo hàm**: Đại lượng đo tốc độ thay đổi của hàm số tại một điểm, có ứng dụng trong việc xác định độ dốc đồ thị, tìm cực trị và phân tích tính đơn điệu của hàm số.\n- **Quy tắc L'Hôpital**: Phương pháp tính giới hạn dạng vô định bằng cách sử dụng đạo hàm.\n- **Quy tắc đạo hàm hàm hợp**: Cơ sở cho kỹ thuật đổi biến số trong tích phân.\n- **Tích phân xác định**: Liên hệ với diện tích, thể tích, độ dài cung, và là nền tảng cho định lý cơ bản giải tích.\n- **Tích phân từng phần**: Phương pháp giải tích phân bằng cách chia thành hai phần.\n- **Kỹ thuật đổi biến số (Substitution Rule)**: Phép đảo ngược của quy tắc đạo hàm hàm hợp, giúp đưa tích phân phức tạp về dạng nguyên hàm cơ bản.\n- **Tích phân bội hai**: Tính thể tích dưới mặt cong hoặc khối lượng bản phẳng có mật độ biến thiên, dựa trên định lý Fubini.\n- **Phương pháp đĩa/vòng đệm**: Tính thể tích vật thể tròn xoay.\n- **Độ dài cung phẳng**: Ứng dụng tích phân trong hình học.\n\n---\n\n### **2. Đại số tuyến tính – Không gian vector và phân tích ma trận**\n- **Không gian vector**: Tập hợp các vector với hai phép toán cộng và nhân vô hướng, thỏa mãn 8 tiên đề.\n- **Cơ sở (basis)**: Tập sinh độc lập tuyến tính của không gian vector.\n- **Định thức**: Đại lượng đặc trưng của ma trận, dùng để xác định khả nghịch của ma trận.\n- **Phân tích SVD**: Phân rã ma trận thành ba thành phần trực giao và đường chéo.\n- **Phân tích LU, QR, Chéo hóa**: Các phương pháp phân tích ma trận, có ý nghĩa hình học trong phép chiếu.\n- **Khử Gauss**: Phương pháp giải hệ phương trình tuyến tính.\n\n---\n\n### **3. Tối ưu hóa – Hàm lồi và cực trị**\n- **Hàm lồi**: Hàm có tính chất đặc biệt trong tối ưu hóa, đảm bảo cực trị địa phương là toàn cục.\n- **Cực trị**: Điểm mà hàm số đạt giá trị lớn nhất hoặc nhỏ nhất trong một khoảng, được xác định bằng đạo hàm và điều kiện thứ hai.\n- **Phương trình vi phân**: Phương trình chứa đạo hàm của hàm số, mô tả sự thay đổi theo thời gian hoặc không gian.\n- **Chuỗi vô hạn**: Tổng vô hạn các số hạng có tỷ số giữa hai số hạng liên tiếp không đổi; cần kiểm tra điều kiện độ lớn công bội để xác định tổng có giá trị hữu hạn hay phân kỳ.\n\n---\n\n### **4. Liên hệ giữa các mảng kiến thức**\n- **Định lý cơ bản giải tích**: Liên hệ giữa đạo hàm và tích phân, là nền tảng cho việc tính tích phân xác định và giải phương trình vi phân.\n- **Quy tắc đạo hàm hàm hợp và kỹ thuật đổi biến số**: Hai khái niệm có mối liên hệ chặt chẽ, hỗ trợ lẫn nhau trong việc giải tích phân và đạo hàm.\n- **Đạo hàm và tích phân từng phần**: Hai kỹ thuật giải tích quan trọng, có thể sử dụng song song trong các bài toán phức tạp.\n- **Đại số tuyến tính và giải tích**: Hai lĩnh vực có mối liên hệ sâu sắc, đặc biệt trong các bài toán tối ưu hóa, phân tích dữ liệu và mô hình hóa toán học.\n\n---\n\n### **Kết luận:**\nĐể ôn tập toàn diện, bạn cần hệ thống hóa kiến thức từ **giải tích 1**, **đại số tuyến tính**, và **tối ưu hóa**, tập trung vào các khái niệm cốt lõi như **phương trình vi phân**, **tích phân**, **không gian vector**, **phân tích SVD**, và **hàm lồi**. Đồng thời, cần nắm vững các phương pháp giải toán như **khử Gauss**, **phân tích chuỗi vô hạn**, và **phân tích ma trận**. Việc hiểu rõ mối liên hệ giữa các chủ đề sẽ giúp bạn xây dựng một kế hoạch ôn tập hiệu quả và hệ thống, từ cơ bản đến nâng cao."
+    },
+    {
+      "id": "global_ws_math_g4",
+      "workspace_id": "ws_math",
+      "ok": true,
+      "communities_count": 4,
+      "latency_ms": 112788.78,
+      "llm_calls": 3,
+      "coverage": 0.7143,
+      "matched_count": 5,
+      "total_topics": 7,
+      "matched_ids": [
+        "t_math_calc",
+        "t_math_linalg",
+        "t_math_decomp",
+        "t_math_opt",
+        "t_math_ode"
+      ],
+      "missed_ids": [
+        "t_math_series",
+        "t_math_prob"
+      ],
+      "answer": "Dựa trên các bản tóm tắt theo cụm chủ đề và hệ thống hóa so sánh các phương pháp, định lý quan trọng xuyên suốt tài liệu, dưới đây là câu trả lời mạch lạc, có cấu trúc rõ ràng bằng tiếng Việt, bao quát đầy đủ tất cả các mảng kiến thức, giữ nguyên tên thuật ngữ/định lý quan trọng và nêu rõ mối liên hệ giữa các chủ đề:\n\n---\n\n### ✅ **Tổng hợp kiến thức xuyên suốt các chủ đề**\n\nTrong toàn bộ không gian học, các phương pháp và định lý quan trọng nhất xoay quanh hai khái niệm cốt lõi: **đạo hàm** và **tích phân**, đồng thời có sự liên kết chặt chẽ với các lĩnh vực như **đại số tuyến tính**, **giải tích**, và **phân tích dữ liệu**. Các khái niệm này không chỉ có vai trò nền tảng trong toán học mà còn được ứng dụng rộng rãi trong khoa học tự nhiên, kỹ thuật, và học máy.\n\n#### **1. Đạo hàm và Tích phân – Cốt lõi của Giải tích**\n- **Đạo hàm**: Là đại lượng đo tốc độ thay đổi của hàm số tại một điểm, được sử dụng để xác định độ dốc của đồ thị, tìm cực trị, và giải các bài toán tối ưu.\n- **Tích phân**: Là công cụ tính diện tích dưới đường cong, thể tích vật thể, hoặc tổng các phần nhỏ. Tích phân là phép ngược của đạo hàm, được thể hiện qua **Định lý cơ bản Giải tích**.\n- **Quy tắc L'Hôpital**: Là phương pháp tính giới hạn dạng vô định (0/0 hoặc ∞/∞) bằng cách lấy đạo hàm tử số và mẫu số.\n- **Kỹ thuật đổi biến số (Substitution Rule)**: Là phép đảo ngược của quy tắc đạo hàm hàm hợp, giúp đơn giản hóa tích phân phức tạp thành dạng tích phân cơ bản.\n- **Tích phân từng phần**: Là phương pháp giải tích phân của tích hai hàm, thường dùng cho tích phân của logarit, mũ, và lượng giác.\n- **Tích phân xác định**: Có nhiều ứng dụng trong hình học như tính diện tích, thể tích vật thể tròn xoay, và độ dài cung phẳng.\n\n#### **2. Đại số tuyến tính – Cơ sở cho xử lý dữ liệu và mô hình hóa**\n- **Không gian vector**: Là tập hợp các vector với hai phép toán cộng và nhân vô hướng, thỏa mãn 8 tiên đề. Một tập sinh độc lập tuyến tính được gọi là **cơ sở (basis)** của không gian vector.\n- **Định thức**: Là đại lượng đặc trưng của ma trận, dùng để xác định tính khả nghịch của ma trận và tính thể tích khối đa diện.\n- **Phân tích SVD (Singular Value Decomposition)**: Là phương pháp phân rã ma trận thành ba thành phần trực giao và đường chéo, được ứng dụng trong giảm chiều dữ liệu và phân tích dữ liệu.\n- **Hàm lồi**: Là hàm có tính chất đặc biệt trong tối ưu hóa, đảm bảo cực trị địa phương là toàn cục, quan trọng trong các bài toán tối ưu hóa.\n- **Khử Gauss**: Là phương pháp giải hệ phương trình tuyến tính, cơ sở cho nhiều thuật toán trong đại số tuyến tính.\n\n#### **3. Mối liên hệ giữa các chủ đề**\n- **Đạo hàm và tích phân** là hai khái niệm đối lập nhưng liên kết chặt chẽ qua **Định lý cơ bản Giải tích**, tạo nền tảng cho các phương pháp tích phân như **đổi biến số**, **tích phân từng phần**, và **tích phân xác định**.\n- **Đại số tuyến tính** cung cấp công cụ để mô hình hóa và xử lý dữ liệu phức tạp, với các khái niệm như **không gian vector**, **định thức**, và **phân tích SVD**.\n- **Tích phân xác định** có nhiều ứng dụng trong hình học và là nền tảng cho các phương pháp tích phân phức tạp.\n- **Quy tắc L'Hôpital** là một công cụ hữu ích trong việc tính giới hạn, đặc biệt khi có dạng vô định, và liên quan trực tiếp đến đạo hàm.\n- **Hàm lồi** và **cực trị** đều liên quan đến tối ưu hóa, nhưng với góc nhìn khác nhau: một là từ góc độ hàm số, một là từ góc độ cấu trúc dữ liệu.\n\n#### **4. So sánh và liên kết xuyên suốt tài liệu**\n- **Giải tích (đạo hàm, tích phân)** và **Đại số tuyến tính (không gian vector, phân tích SVD)** cùng đóng vai trò nền tảng trong nhiều lĩnh vực như khoa học dữ liệu, học máy, vật lý, và kỹ thuật.\n- **Đạo hàm và tích phân** mô tả sự thay đổi và tích lũy, trong khi **không gian vector và phân tích SVD** mô tả và xử lý dữ liệu phức tạp.\n- **Cực trị** trong giải tích và **hàm lồi** trong đại số tuyến tính đều liên quan đến tối ưu hóa, nhưng với góc nhìn khác nhau: một là từ góc độ hàm số, một là từ góc độ cấu trúc dữ liệu.\n- **Phân tích SVD** và **chuỗi vô hạn** đều là các phương pháp phân rã dữ liệu hoặc mô hình hóa, nhưng ở cấp độ khác nhau: một là phân rã ma trận, một là phân tích dãy số.\n\n---\n\n### ✅ **Kết luận**\nCác phương pháp và định lý trong tài liệu đều xoay quanh hai khái niệm cốt lõi: **đạo hàm** và **tích phân**, đồng thời có sự liên kết chặt chẽ với các lĩnh vực như **đại số tuyến tính** và **phân tích dữ liệu**. Chúng không chỉ có vai trò nền tảng trong toán học mà còn được ứng dụng rộng rãi trong khoa học tự nhiên, kỹ thuật, và học máy. Mỗi phương pháp có vai trò riêng nhưng đều hỗ trợ lẫn nhau trong việc mô hình hóa, phân tích và tối ưu hóa các hệ thống phức tạp."
+    },
+    {
+      "id": "global_ws_sys_g1",
+      "workspace_id": "ws_sys",
+      "ok": true,
+      "communities_count": 6,
+      "latency_ms": 91886.15,
+      "llm_calls": 3,
+      "coverage": 0.8571,
+      "matched_count": 6,
+      "total_topics": 7,
+      "matched_ids": [
+        "t_sys_net",
+        "t_sys_os",
+        "t_sys_mem",
+        "t_sys_db",
+        "t_sys_dist",
+        "t_sys_sec"
+      ],
+      "missed_ids": [
+        "t_sys_virt"
+      ],
+      "answer": "**Tóm tắt toàn bộ các chủ đề chính có trong không gian học này:**\n\nKhông gian học này bao gồm các lĩnh vực chính sau, được phân chia thành các cụm chủ đề có liên hệ chặt chẽ với nhau:\n\n---\n\n### **1. Mạng và Giao thức Truyền thông**\n- **MAC Address**: Địa chỉ vật lý 48 bit trên card mạng, dùng để định địa chỉ tại tầng Data Link.\n- **IP Fragmentation**: Phân mảnh gói tin khi vượt quá MTU (Maximum Transmission Unit) để truyền qua mạng.\n- **ARP (Address Resolution Protocol)**: Giao thức ánh xạ địa chỉ IP sang địa chỉ MAC trong cùng mạng LAN bằng gói tin broadcast ARP Request.\n- **BGP (Border Gateway Protocol)**: Giao thức định tuyến giữa các hệ thống tự trị (AS) trong Internet.\n- **TLS (Transport Layer Security)**: Giao thức bảo mật truyền thông bằng mã hóa SSL/TLS.\n- **Wireshark**: Công cụ phân tích gói tin mạng để kiểm tra và debug giao thức.\n- **iperf3**: Công cụ đo băng thông mạng giữa các máy chủ.\n- **htop**: Công cụ giám sát tài nguyên hệ thống (CPU, RAM) trong thời gian thực.\n\n---\n\n### **2. Hệ thống và Quản lý Tài nguyên**\n- **CPU Cache**: Bộ nhớ đệm CPU với cấp độ L1, L2, L3, có tốc độ truy cập khác nhau (từ ~1 ns đến ~100 ns).\n- **Deadlock**: Trạng thái chờ vô tận do tài nguyên bị chiếm giữ bởi các tiến trình.\n- **Journalctl**: Công cụ kiểm tra log hệ thống Linux, hỗ trợ theo dõi hoạt động hệ thống.\n- **htop**: Công cụ giám sát tài nguyên hệ thống như CPU và RAM.\n\n---\n\n### **3. Cơ sở Dữ liệu và Quản lý Đồng thời**\n- **ACID**: Tính chất của giao dịch cơ sở dữ liệu (Atomicity, Consistency, Isolation, Durability).\n- **MVCC (Multi-Version Concurrency Control)**: Kiểm soát đồng thời bằng cách sử dụng nhiều phiên bản dữ liệu.\n- **Inode**: Lưu siêu dữ liệu tệp trong hệ thống tệp Unix/Linux (không lưu tên tệp, chỉ lưu thông tin như quyền truy cập, kích thước, con trỏ đến khối dữ liệu).\n- **Replication**: Sao chép cơ sở dữ liệu để mở rộng khả năng đọc và đảm bảo tính sẵn sàng.\n- **Circuit Breaker**: Cơ chế ngắt kết nối khi dịch vụ gặp lỗi để tránh hiện tượng domino (lỗi lan truyền).\n\n---\n\n### **4. Hệ thống Phân tán và Thực hành Thực nghiệm**\n- **Load Balancer**: Thiết bị hoặc phần mềm phân phối tải giữa các máy chủ để tối ưu hiệu suất và độ tin cậy.\n- **Phân tích thực hành**: Bao gồm các bài lab như đo băng thông bằng iperf3, phân tích gói tin bằng Wireshark, kiểm tra log bằng journalctl và giám sát tài nguyên bằng htop.\n\n---\n\n### **5. Quản lý Tiến trình và Bộ nhớ**\n- **Process (Tiến trình)**: Là chương trình đang thực thi với không gian địa chỉ bộ nhớ riêng.\n- **Thread (Luồng)**: Là đơn vị thực thi nhẹ hơn trong tiến trình, chia sẻ vùng nhớ code, data và heap nhưng có stack và tập thanh ghi riêng.\n- **Paging (Phân trang)**: Là cơ chế phân chia bộ nhớ vật lý và logic thành các trang nhỏ để quản lý bộ nhớ hiệu quả.\n- **System Call (Lời gọi hệ thống)**: Là giao diện cho phép chương trình ở User Mode yêu cầu dịch vụ đặc quyền từ Kernel Mode thông qua cơ chế ngắt mềm (trap).\n\n---\n\n### **6. Bảo mật Hệ thống**\n- **Rate Limiting (Giới hạn tốc độ truy cập)**: Cơ chế kiểm soát số lượng yêu cầu đến hệ thống trong một khoảng thời gian nhất định. Hai cơ chế phổ biến là Token Bucket và Sliding Window Log/Counter.\n- **Digital Signature (Chữ ký số)**: Phương pháp xác thực và bảo mật thông điệp bằng cách băm thông điệp rồi mã hóa giá trị băm bằng khóa bí mật (private key) của người gửi. Người nhận giải mã bằng khóa công khai (public key) để xác minh tính toàn vẹn và chống chối bỏ.\n- **Race Condition (Hiện tượng xung đột)**: Tình trạng xung đột xảy ra khi nhiều tiến trình hoặc luồng truy cập cùng lúc vào tài nguyên chung mà không có cơ chế đồng bộ hóa.\n- **QUIC (Giao thức truyền dữ liệu)**: Giao thức truyền dữ liệu dựa trên UDP với hỗ trợ TLS 1.3, mang lại tốc độ và độ tin cậy cao.\n- **CSRF (Tan công giả mạo yêu cầu từ trình duyệt)**: Hình thức tấn công giả mạo các yêu cầu từ trình duyệt người dùng để thực hiện hành động không mong muốn mà không cần xác thực.\n\n---\n\n### **7. Mô hình Mạng và Giao thức Truyền thông**\n- **Mô hình OSI (Open Systems Interconnection)**: Mô hình gồm 7 tầng từ vật lý đến ứng dụng: Physical, Data Link, Network, Transport, Session, Presentation, Application.\n- **Mô hình TCP/IP**: Mô hình thực tế gồm 4 tầng: Link, Internet, Transport, Application.\n- **TCP (Transmission Control Protocol)**: Giao thức tầng vận chuyển đảm bảo truyền dữ liệu đáng tin cậy, có kiểm soát lỗi và điều phối luồng dữ liệu.\n- **HTTP/2**: Phiên bản cải tiến của HTTP/1.1, mang lại hiệu năng cao hơn nhờ ghép kênh (Multiplexing), nén tiêu đề HPACK và truyền khung nhị phân, giúp giảm lỗi Head-of-Line blocking.\n- **CIDR (Classless Inter-Domain Routing)**: Cách biểu diễn dải IP dưới dạng `a.b.c.d/x`, giúp quản lý địa chỉ IP hiệu quả hơn.\n\n---\n\n### **Mối liên hệ giữa các chủ đề:**\n- **Mạng và giao thức truyền thông** liên quan trực tiếp đến **mô hình mạng và giao thức truyền thông**, cung cấp nền tảng cho việc truyền dữ liệu giữa các thiết bị.\n- **Hệ thống và quản lý tài nguyên** hỗ trợ **quản lý tiến trình và bộ nhớ**, đảm bảo hiệu suất và ổn định của hệ thống.\n- **Cơ sở dữ liệu và quản lý đồng thời** kết hợp với **bảo mật hệ thống** để đảm bảo tính toàn vẹn, bảo mật và hiệu quả trong xử lý dữ liệu.\n- **Hệ thống phân tán và thực hành thực nghiệm** sử dụng các công cụ như **Wireshark**, **iperf3**, **journalctl**, và **htop** để thực hiện các bài lab và phân tích mạng, hệ thống, và tài nguyên.\n\n---\n\n**Tóm lại**, không gian học này bao quát toàn bộ kiến thức từ **mạng và giao thức truyền thông**, **hệ thống và quản lý tài nguyên**, **cơ sở dữ liệu và quản lý đồng thời**, **hệ thống phân tán**, **quản lý tiến trình và bộ nhớ**, **bảo mật hệ thống**, và **mô hình mạng**, giúp người học có cái nhìn toàn diện và hệ thống về các lĩnh vực liên quan đến công nghệ thông tin và mạng."
+    },
+    {
+      "id": "global_ws_sys_g2",
+      "workspace_id": "ws_sys",
+      "ok": true,
+      "communities_count": 6,
+      "latency_ms": 70981.67,
+      "llm_calls": 3,
+      "coverage": 0.7143,
+      "matched_count": 5,
+      "total_topics": 7,
+      "matched_ids": [
+        "t_sys_net",
+        "t_sys_os",
+        "t_sys_mem",
+        "t_sys_db",
+        "t_sys_dist"
+      ],
+      "missed_ids": [
+        "t_sys_sec",
+        "t_sys_virt"
+      ],
+      "answer": "Các chương và nhóm khái niệm trong toàn bộ tài liệu của workspace có mối liên hệ và bổ trợ lẫn nhau thông qua nhiều khía cạnh, bao gồm cả lý thuyết và thực hành, giữa các lĩnh vực như mạng, hệ thống, bảo mật, cơ sở dữ liệu, và hiệu năng. Cụ thể:\n\n1. **Liên hệ giữa các khái niệm mạng và hệ thống**:\n   - **MAC Address và ARP** giúp ánh xạ địa chỉ vật lý với địa chỉ IP, hỗ trợ giao tiếp trong mạng LAN.\n   - **IP Fragmentation và MTU** liên quan đến việc truyền gói tin qua mạng, đảm bảo gói tin không vượt quá kích thước tối đa cho phép.\n   - **BGP** là giao thức định tuyến quan trọng trong Internet, kết nối các hệ thống tự trị (AS), hỗ trợ cấu trúc mạng lớn.\n   - **Wireshark và iperf3** là các công cụ hỗ trợ phân tích và đo lường hiệu năng mạng, được sử dụng trong các bài lab để kiểm tra hoạt động thực tế.\n\n2. **Liên hệ giữa hệ thống và bảo mật**:\n   - **TLS** đảm bảo an toàn truyền thông, trong khi **htop và journalctl** hỗ trợ giám sát và phân tích hoạt động hệ thống, giúp phát hiện và xử lý các sự cố bảo mật.\n\n3. **Liên hệ giữa cơ sở dữ liệu và hệ thống**:\n   - **ACID và MVCC** đảm bảo tính nhất quán và hiệu suất trong cơ sở dữ liệu, trong khi **Inode** là khái niệm cơ bản trong quản lý tệp, hỗ trợ cấu trúc hệ thống tệp Unix/Linux.\n\n4. **Liên hệ giữa kiến trúc hệ thống và hiệu năng**:\n   - **CPU Cache** ảnh hưởng trực tiếp đến hiệu suất xử lý dữ liệu, trong khi **Load Balancer** giúp phân phối tải và mở rộng hệ thống.\n\n5. **Liên hệ giữa các bài lab và thực hành**:\n   - **iperf3, Wireshark, htop, journalctl** là các công cụ quan trọng trong việc thực hành và kiểm tra các khái niệm lý thuyết, hỗ trợ người học hiểu rõ hơn về hoạt động thực tế của hệ thống.\n\n6. **Liên hệ giữa các khái niệm về lỗi và bảo trì hệ thống**:\n   - **Deadlock và Circuit Breaker** là hai cơ chế quan trọng trong việc xử lý lỗi và bảo trì hệ thống, giúp tránh hiện tượng trục trặc lan rộng.\n\n---\n\n### **Tổng kết mối liên hệ giữa các chủ đề:**\n\n- **Hệ điều hành (Cụm 2)** cung cấp nền tảng cơ bản cho việc quản lý tiến trình, bộ nhớ, và giao tiếp với hệ thống, hỗ trợ các giao thức mạng và bảo mật.\n- **Bảo mật (Cụm 4)** bổ trợ cho việc thiết kế giao thức mạng an toàn, tránh xung đột và đảm bảo tính toàn vẹn của dữ liệu.\n- **Mô hình mạng & giao thức (Cụm 6)** là cơ sở cho việc truyền dữ liệu hiệu quả và an toàn, đồng thời liên quan đến các khái niệm bảo mật và quản lý tài nguyên trong hệ điều hành.\n\n→ **Các chủ đề này bổ trợ lẫn nhau trong việc xây dựng hệ thống mạng an toàn, hiệu quả và dễ quản lý**, giúp người học hiểu sâu sắc hơn về cách các thành phần trong hệ thống hoạt động và tương tác với nhau."
+    },
+    {
+      "id": "global_ws_sys_g3",
+      "workspace_id": "ws_sys",
+      "ok": true,
+      "communities_count": 6,
+      "latency_ms": 80225.23,
+      "llm_calls": 3,
+      "coverage": 0.8571,
+      "matched_count": 6,
+      "total_topics": 7,
+      "matched_ids": [
+        "t_sys_net",
+        "t_sys_os",
+        "t_sys_mem",
+        "t_sys_db",
+        "t_sys_dist",
+        "t_sys_sec"
+      ],
+      "missed_ids": [
+        "t_sys_virt"
+      ],
+      "answer": "Để lập kế hoạch ôn tập tổng hợp toàn diện từ đầu đến cuối cho workspace này, bạn cần nắm vững các mảng kiến thức cốt lõi sau, được phân theo các chủ đề chính và có mối liên hệ chặt chẽ với nhau:\n\n---\n\n### 📌 **1. Mạng và Giao thức (Network & Protocols)**\n- **MAC Address**: Là địa chỉ vật lý 48 bit trên card mạng, dùng để định danh thiết bị trong cùng một mạng LAN.\n- **IP Fragmentation**: Là quá trình phân mảnh gói tin khi vượt quá kích thước MTU (Maximum Transmission Unit) của mạng.\n- **ARP**: Giao thức ánh xạ địa chỉ IP sang MAC trong cùng mạng LAN, hỗ trợ giao tiếp giữa các thiết bị.\n- **BGP**: Giao thức định tuyến giữa các hệ thống tự trị (AS), đóng vai trò quan trọng trong định tuyến Internet.\n- **Wireshark**: Công cụ phân tích gói tin mạng, giúp bạn hiểu rõ cách các giao thức hoạt động thực tế.\n- **iperf3**: Công cụ đo băng thông mạng, dùng để kiểm tra hiệu năng mạng.\n- **TLS**: Giao thức bảo mật truyền thông bằng mã hóa SSL/TLS, đảm bảo an toàn cho dữ liệu truyền qua mạng.\n- **TCP/IP**: Giao thức nền tảng cho giao tiếp mạng, bao gồm mô hình TCP/IP 4 tầng (Link, Internet, Transport, Application) và các giao thức như TCP, UDP, IP, ARP.\n\n---\n\n### 📌 **2. Hệ thống và Giám sát (System & Monitoring)**\n- **htop**: Công cụ giám sát tài nguyên hệ thống (CPU, RAM, tiến trình), giúp bạn theo dõi hoạt động của hệ thống trong thời gian thực.\n- **Journalctl**: Công cụ kiểm tra log hệ thống Linux, hỗ trợ phân tích sự cố và theo dõi hoạt động hệ thống.\n- **CPU Cache**: Bộ nhớ đệm CPU với cấp độ L1, L2, L3, đóng vai trò quan trọng trong hiệu suất xử lý dữ liệu.\n- **Spatial & Temporal Locality**: Nguyên lý thiết kế bộ nhớ đệm dựa trên tính cục bộ không gian và thời gian, giúp tối ưu hóa hiệu suất truy xuất dữ liệu.\n\n---\n\n### 📌 **3. Cơ sở dữ liệu và Tính toàn vẹn (Database & Transactions)**\n- **ACID**: Tính chất của giao dịch cơ sở dữ liệu (Atomicity, Consistency, Isolation, Durability), đảm bảo tính toàn vẹn và nhất quán dữ liệu.\n- **MVCC**: Kiểm soát đồng thời bằng nhiều phiên bản dữ liệu, giúp tăng hiệu suất trong hệ thống cơ sở dữ liệu phân tán.\n- **Inode**: Lưu siêu dữ liệu tệp trong hệ thống tệp Unix/Linux, không lưu tên tệp mà chỉ lưu thông tin về tệp như kích thước, quyền truy cập, thời gian tạo, v.v.\n\n---\n\n### 📌 **4. Hệ thống phân tán và Bảo mật (Distributed Systems & Security)**\n- **Deadlock**: Trạng thái chờ vô tận do tài nguyên bị chiếm giữ, thường xảy ra trong hệ thống phân tán.\n- **Load Balancer**: Phân phối tải giữa các máy chủ, giúp cân bằng tải và tăng khả năng mở rộng hệ thống.\n- **Replication**: Sao chép cơ sở dữ liệu để mở rộng khả năng đọc và đảm bảo tính sẵn sàng cao.\n- **Circuit Breaker**: Cơ chế ngắt kết nối khi dịch vụ gặp lỗi để tránh domino, đảm bảo hệ thống không bị sập do lỗi một thành phần.\n\n---\n\n### 📌 **5. Công cụ và Thực hành (Tools & Lab)**\n- **iperf3**, **Wireshark**, **htop**, **journalctl**: Là các công cụ quan trọng để thực hành và kiểm tra kiến thức về mạng, hệ thống, và giao thức.\n- **Lab thực hành**: Bao gồm các bài tập như đo băng thông, phân tích gói tin, giám sát tài nguyên, kiểm tra log, giúp bạn hiểu rõ cách các thành phần hoạt động trong thực tế.\n\n---\n\n### 🧠 **Mối liên hệ giữa các chủ đề:**\n- **Mạng & Giao thức** là nền tảng cho mọi giao tiếp trong hệ thống, từ đó ảnh hưởng đến **Hệ thống & Giám sát**, **Cơ sở dữ liệu**, và **Hệ thống phân tán**.\n- **Hệ thống & Giám sát** cung cấp công cụ để theo dõi và quản lý tài nguyên, hỗ trợ việc **phân tích mạng**, **kiểm tra log**, và **giám sát hoạt động hệ thống**.\n- **Cơ sở dữ liệu** cần được bảo vệ bằng các giao thức **TLS**, **ACID**, và **MVCC**, đồng thời được triển khai trong môi trường **phân tán** với **Replication** và **Circuit Breaker**.\n- **Công cụ & Thực hành** là cầu nối giữa lý thuyết và thực tế, giúp bạn áp dụng kiến thức vào các bài toán cụ thể như **Rate Limiting**, **Digital Signature**, **QUIC**, **CSRF**, **HTTP/2**, và **CIDR**.\n\n---\n\n### ✅ **Tóm tắt các mảng kiến thức cốt lõi cần ôn tập:**\n| Chủ đề | Nội dung chính |\n|--------|----------------|\n| Mạng & Giao thức | MAC, IP Fragmentation, ARP, BGP, Wireshark, iperf3, TLS, TCP/IP |\n| Hệ thống & Giám sát | htop, Journalctl, CPU Cache, Spatial & Temporal Locality |\n| Cơ sở dữ liệu | ACID, MVCC, Inode |\n| Hệ thống phân tán | Deadlock, Load Balancer, Replication, Circuit Breaker |\n| Công cụ & Thực hành | iperf3, Wireshark, htop, journalctl, Lab thực hành |\n\n---\n\n### 🧠 **Lưu ý quan trọng:**\n- **Kết hợp lý thuyết với thực hành**: Sử dụng các công cụ như Wireshark, iperf3, htop, journalctl để hiểu rõ cách các giao thức và hệ thống hoạt động.\n- **Hiểu rõ nguyên lý hoạt động**: Từ giao thức mạng đến cơ chế bảo mật, từ quản lý bộ nhớ đến kiểm soát đồng thời.\n- **Tập trung vào thuật ngữ chuyên ngành**: Như ACID, MVCC, CIDR, QUIC, CSRF, v.v., để nắm bắt sâu sắc kiến thức.\n- **Tổng hợp kiến thức**: Sử dụng sơ đồ tư duy, bảng so sánh, hoặc mô hình OSI/TCP/IP để hệ thống hóa kiến thức.\n\n---\n\n### 📌 **Gợi ý kế hoạch ôn tập:**\n1. **Xây dựng nền tảng kiến thức cơ bản về hệ điều hành, mạng và bảo mật.**\n2. **Tập trung vào các thuật ngữ và khái niệm cốt lõi trong từng chủ đề.**\n3. **Làm bài tập thực hành để hiểu rõ cách các thành phần hoạt động cùng nhau.**\n4. **Tổng hợp kiến thức thành sơ đồ tư duy hoặc bảng so sánh để dễ nhớ.**\n5. **Tham khảo tài liệu tham khảo để củng cố kiến thức và mở rộng hiểu biết.**\n\n---\n\nChúc bạn ôn tập hiệu quả và đạt được kết quả tốt trong workspace này! Nếu bạn cần, mình có thể giúp bạn xây dựng lộ trình ôn tập chi tiết theo từng chủ đề!"
+    },
+    {
+      "id": "global_ws_sys_g4",
+      "workspace_id": "ws_sys",
+      "ok": false,
+      "communities_count": 6,
+      "latency_ms": 149314.56,
+      "llm_calls": 2,
+      "coverage": 0.0,
+      "matched_count": 0,
+      "total_topics": 7,
+      "matched_ids": [],
+      "missed_ids": [
+        "t_sys_net",
+        "t_sys_os",
+        "t_sys_mem",
+        "t_sys_db",
+        "t_sys_dist",
+        "t_sys_sec",
+        "t_sys_virt"
+      ],
+      "answer": ""
+    }
+  ]
+}

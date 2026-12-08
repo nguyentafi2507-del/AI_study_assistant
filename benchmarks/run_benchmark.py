@@ -424,6 +424,17 @@ async def _run_single_pass(
         else:
             answer, abstained = _offline_generate_answer(query, prompt_chunks)
             llm_calls = 0
+        grounding_note_flagged = False
+        if flags.get("SELF_RAG_GROUNDING_CHECK"):
+            from app.ai.grounding_check import safe_check_grounding
+
+            g_note = safe_check_grounding(
+                query=query,
+                answer=answer,
+                chunks=[c.get("content", "") for c in prompt_chunks],
+                allow_external=False,
+            )
+            grounding_note_flagged = bool(g_note and g_note.get("has_unsupported_claims"))
         gen_ms = (time.perf_counter() - t_gen_start) * 1000.0
         tot_ms = ret_ms + gen_ms
 

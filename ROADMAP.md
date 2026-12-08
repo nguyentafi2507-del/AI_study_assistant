@@ -73,18 +73,22 @@
   - **Flashcards**: Tạo bằng AI hoặc thủ công, thêm/sửa/xóa từng thẻ inline, chế độ học (*Tất cả / Đến hạn / Xáo trộn*), **4 mức đánh giá Leitner SRS** (`forgot` / `hard` / `good` / `easy` → Box 1–5).
   - **Learning Path**: Tạo bằng AI hoặc thủ công, thêm/sửa/xóa chặng inline (tự đánh số lại, giữ nguyên lịch sử hoàn thành), nhãn trạng thái (*Hoàn thành / Đang học / Sắp tới*).
 - [x] **Account Profile Modal & Analytics Dashboard 6 phân khu (P0 + P1)**.
-- [x] **Bộ kiểm thử tự động Pytest (7 files · 31 tests)**: `test_workspace_architecture.py`, `test_document_classification.py`, `test_study_manual_and_srs.py`, `test_e2e_and_benchmark.py`, `test_research_flags_and_benchmark.py`, `test_lost_in_the_middle.py`, `test_bkt_mastery.py`.
-- [x] **Tích hợp nghiên cứu — Giai đoạn 0 & 0.5 (Nền tảng đo lường & Feature Flags)**: 6 cờ cấu hình mặc định TẮT, bộ benchmark v2.0 (199 chunks / 3 Workspace / 36 câu hỏi), `benchmarks/baseline.json` (offline) và `benchmarks/baseline_live.json` (live `ollama:qwen3:8b`, 3 runs).
-- [x] **Tích hợp nghiên cứu — Giai đoạn 1 (Lost in the Middle)**: Hàm thuần `reorder_lost_in_the_middle` trong `retrieval.py`, gắn cờ `RAG_CONTEXT_REORDER` & `RAG_CONTEXT_TOP_K` ở tầng build prompt (giữ nguyên `SourceOut`), ma trận 8 tổ hợp Offline + Live (`benchmarks/PHASE1_REPORT.md`); **giữ tắt mặc định** theo kết quả đo thực tế.
-- [x] **Tích hợp nghiên cứu — Giai đoạn 2 / 2.1 / 2.2 (BKT — Bayesian Knowledge Tracing)**: Migration `j0f7b4c28a96` đã kiểm chứng `upgrade/downgrade/upgrade` trên PostgreSQL 16, `bkt_service.py` (chống lặp 1 lần/mục/ngày, gắn nhãn ràng buộc theo KG giảm nhãn sai còn 1/36 = 2.8%, giữ lịch sử & đánh dấu `is_legacy_node` khi tạo lại KG, `hard=skip`, ngưỡng ≥3 lần thử), `parse_llm_json` chịu lỗi backslash LaTeX đơn, API `GET /api/v1/adaptive/concept-mastery`, gợi ý tạo KG trên trang Adaptive & tô màu node Knowledge Graph kèm ghi chú ước lượng (`benchmarks/PHASE2_REPORT.md`, `PHASE2_1_REPORT.md`, `PHASE2_2_REPORT.md`); mặc định `BKT_ENABLED=False`.
+- [x] **Bộ kiểm thử tự động Pytest (9 files · 40 tests)**: `test_workspace_architecture.py`, `test_document_classification.py`, `test_study_manual_and_srs.py`, `test_e2e_and_benchmark.py`, `test_research_flags_and_benchmark.py`, `test_lost_in_the_middle.py`, `test_bkt_mastery.py`, `test_model_selector_and_keys.py`, `test_grounding_check.py`.
+- [x] **Tích hợp nghiên cứu — Giai đoạn 0 & 0.5 & Benchmark v3 (`--real`)**: 7 cờ cấu hình mặc định TẮT, bộ benchmark v2.0 (199 chunks / 36 câu) và **Benchmark v3** (`benchmarks/dataset_v3.json`: **349 chunks** kèm nhiễu OCR giả lập, **66 câu RAG**, **24 câu leak set**, **12 câu global set** + 7 chủ đề chuẩn/WS), chạy trên pipeline **Qdrant + `qwen3-embedding:0.6b` thật** (`benchmarks/baseline_real.json`, `benchmarks/baseline_real_live.json`).
+- [x] **Lost in the Middle (Liu et al. 2023) — `DONE` (giữ cờ `RAG_CONTEXT_REORDER=False`):** Hàm thuần `reorder_lost_in_the_middle` trong `retrieval.py`, ma trận 8 tổ hợp Offline + Live (`benchmarks/PHASE1_REPORT.md`); **không phát hiện hiệu ứng** trên tập mẫu nên giữ tắt mặc định.
+- [x] **BKT — Bayesian Knowledge Tracing (Corbett & Anderson 1994) — `DONE` (giữ cờ `BKT_ENABLED=False`):** Migration `j0f7b4c28a96` đã kiểm chứng `upgrade/downgrade/upgrade` trên PostgreSQL 16; Bước 1 hoàn tất sửa tồn đọng (test âm parser LaTeX giữ nguyên `\n`/`\t` thật, loại node `legacy` khỏi đề xuất, sửa đúng 2 chiều cạnh tiên quyết, thêm mũi tên tiên quyết & nâng tương phản ghi chú ≥ 4.5:1 trong `KnowledgeGraphViewer.tsx`, đo lại gắn nhãn trên KG sinh tự động `qwen3:8b`: 14/30 đúng, 12/30 null, 4/30 sai, 6/6 ngoài phạm vi null).
+- [x] **Kiểm tra bám nguồn nhẹ (ý tưởng ISSUP của Self-RAG, Asai et al. 2023) — `DONE` (giữ cờ `SELF_RAG_GROUNDING_CHECK=False`):** Bộ kiểm tra phi-LLM `backend/app/ai/grounding_check.py` (0 lần gọi LLM, xử lý riêng công thức LaTeX & văn bản bỏ dấu cho chunk OCR), phát sự kiện SSE tương thích ngược `grounding_note` và hiện badge nhỏ trong `MessageBubble.tsx` (chỉ khi `allow_external=False`). Đạt cổng trên leak set 24 câu: phát hiện **9/12 (75.0% ≥ 70%)** ca leak, báo nhầm **0/12 (0.0% ≤ 10%)**, p95 thêm **3.08 ms** (≤ 100 ms).
 
-### 5. Các giai đoạn nghiên cứu TẠM DỪNG / KHÔNG LÀM (dựa trên số liệu thực tế)
-- **Giai đoạn 3 — Cross-encoder Re-ranking (Nogueira & Cho 2019): KHÔNG LÀM.**
-  - *Lý do bằng số liệu:* Trên bộ benchmark v2.0 (199 chunks có nhiễu gần nghĩa + 19/30 câu diễn đạt khác từ vựng), reranker luật hiện tại đã đạt **`Hit@8 = 96.7%` (29/30)** với độ trễ truy xuất chỉ **`1.86 ms` p50 / `2.21 ms` p95** (không cần tải model nặng ~1–2 GB hay tăng độ trễ CPU ~300–1500 ms/lượt).
-  - *Điều kiện xem lại:* Chỉ triển khai nếu khi mở rộng lên tài liệu thật dài hàng trăm trang/nhiều file trong 1 Workspace mà **`Hit@8 < 90%`** hoặc **`MRR < 0.60`** trên tập câu hỏi thật của người dùng.
-- **Giai đoạn 4 — Self-RAG bản mô phỏng (Asai 2023): KHÔNG LÀM.**
-  - *Lý do bằng số liệu:* Trên LLM thật `ollama:qwen3:8b` (`benchmarks/baseline_live.json`, 3 runs = 108 lượt), hệ thống hiện tại đã đạt **`100.0% ± 0.0%` từ chối bịa (6/6 câu ngoài tài liệu)** và **`97.2% ± 0.0%` bám nguồn** với đúng **`1.00` lượt gọi LLM/lượt** (`p95 = 3.77s`). Việc thêm 1–2 lượt gọi LLM chấm relevance/grounding sẽ đẩy p95 lên ~6–8s mà lợi ích biên rất nhỏ.
-  - *Điều kiện xem lại:* Chỉ triển khai nếu chuyển sang model LLM khác có tỷ lệ bịa đặt trên câu ngoài tài liệu **> 10%**, hoặc ghi nhận nhiều trường hợp rò rỉ kiến thức tiền huấn luyện (như `math_05` khi trượt truy xuất) trên dữ liệu sử dụng thật.
+### 5. Các bài báo `DECIDED-SKIP` / `DESIGN-ONLY` (dựa trên số liệu đo thật)
+- **Cross-encoder Re-ranking (Nogueira & Cho 2019) — `DECIDED-SKIP (số liệu)`:**
+  - *Lý do bằng số liệu:* Trên truy xuất **thật** Qdrant + `qwen3-embedding:0.6b` + BM25 + RRF + reranker luật (`benchmarks/baseline_real.json`, **349 chunks** có nhiễu OCR, 66 câu hỏi), hệ thống đạt **`Hit@8 = 98.3%`** (59/60, vượt ngưỡng 90%) và **`MRR = 0.7390`** (vượt ngưỡng 0.60) với p95 truy xuất chỉ **85.5 ms**.
+  - *Điều kiện xem lại:* Chỉ triển khai nếu trên tài liệu thật hàng trăm trang/nhiều file trong 1 Workspace mà **`Hit@8 < 90%`** hoặc **`MRR < 0.60`**.
+- **Chấm liên quan Self-RAG (Asai et al. 2023 — `SELF_RAG_RELEVANCE_GRADING`) — `DECIDED-SKIP (không làm)`:**
+  - *Lý do bằng số liệu:* Trên `ollama:qwen3:8b` (`benchmarks/baseline_live.json`), tỷ lệ từ chối bịa đã đạt **6/6 (100%)** với `1.00` lượt gọi LLM/lượt. Cờ `SELF_RAG_RELEVANCE_GRADING` giữ ở dạng no-op (`False`).
+  - *Điều kiện xem lại:* Chỉ xem xét nếu chuyển sang model LLM có tỷ lệ bịa đặt trên câu ngoài tài liệu **> 10%**.
+- **GraphRAG-lite (Edge et al. 2024 — `GRAPHRAG_LITE_ENABLED`) — `DECIDED-SKIP (số liệu)`:**
+  - *Lý do bằng số liệu:* Đã thử nghiệm prototype trên nhánh `paper/5-graphrag-lite` (`benchmarks/step5_graphrag_eval.json`, 12 câu hỏi tổng hợp toàn Workspace × 7 chủ đề chuẩn/WS, tái dùng KG tự sinh). Trên 10/12 câu chạy xong, độ phủ chủ đề tăng rõ (`82.9%` vs `51.4%`), **nhưng** có **2/12 câu bị timeout ở ngưỡng 60s** trên `ollama:qwen3:8b` (`global_ws_ml_g4`, `global_ws_sys_g4`) khiến độ phủ toàn bộ chỉ tăng **`+17.86 pp`** (`69.05%` vs `51.19%`, chưa đạt ngưỡng `+20 pp`), đồng thời độ trễ tăng vọt từ **p50 36.8s / p95 54.5s** lên **p50 98.6s / p95 133.4s** (2.75 lần gọi LLM/lượt) — không đạt ngân sách độ trễ tương tác. Nhánh thử nghiệm **không merge** vào `integration/papers-final`.
+  - *Điều kiện xem lại:* Xem lại khi triển khai trên LLM cloud tốc độ cao (< 5s/lượt, hỗ trợ gọi map song song) và Workspace chứa nhiều tài liệu dài.
 
 ---
 
@@ -101,11 +105,13 @@
 - [ ] **Audio Briefing**: Chuyển tài liệu / tóm tắt thành podcast ngắn 3–5 phút.
 - [ ] **Offline-first PWA**: Ôn Flashcards ngoại tuyến bằng IndexedDB và tự đồng bộ khi có mạng.
 - [ ] **Browser Extension (Chrome/Edge)**: Đẩy bài báo web / YouTube transcript thẳng vào Workspace Moon.
-- [ ] **GraphRAG-lite (chỉ triển khai khi có yêu cầu riêng)**: Nhóm khái niệm trong Knowledge Graph thành cụm, tóm tắt từng cụm, dùng cho câu hỏi tổng hợp toàn Workspace và cải thiện Learning Path/Mock Exam. *Điều kiện:* chỉ đáng khi Workspace có nhiều tài liệu; chi phí gọi LLM cao nên phải chạy theo yêu cầu người dùng và lưu cache kết quả.
-- [ ] **Semantic Cache / GPTCache (chỉ ghi thiết kế, chưa code)**: Ràng buộc bắt buộc nếu sau này triển khai:
-  - Khóa cache bắt buộc gồm `user_id`, `workspace_id`, phạm vi tài liệu, `tutor_mode`, ngôn ngữ, `allow_external`.
-  - **Tuyệt đối không dùng chung cache giữa các user.**
-  - Xóa/invalidate cache ngay khi tài liệu được thêm, gỡ, duyệt hoặc xóa.
-  - Không cache lượt có gọi tool, câu hỏi phụ thuộc Agent Memory cá nhân, hoặc nội dung cần tính ngẫu nhiên (Quiz/Flashcards/Exercises).
-  - Đặt ngưỡng độ giống cosine cao; đặc biệt cẩn trọng với câu hỏi chứa số liệu hoặc công thức toán học.
+- [ ] **GraphRAG-lite (Edge et al. 2024 — `DECIDED-SKIP`, xem mục 5)**: Prototype đã lưu trên nhánh `paper/5-graphrag-lite`; chỉ xem xét merge khi dùng LLM cloud tốc độ cao và Workspace có nhiều tài liệu dài.
+- [ ] **Semantic Cache / GPTCache (Bang et al. 2023 — `DESIGN-ONLY`, KHÔNG code)**:
+  - *Ràng buộc thiết kế bắt buộc:*
+    - Khóa cache bắt buộc gồm `user_id`, `workspace_id`, phạm vi tài liệu (`authorized_document_ids`), `tutor_mode`, ngôn ngữ, `allow_external`.
+    - **Tuyệt đối không dùng chung cache giữa các user.**
+    - Xóa/invalidate cache ngay khi tài liệu được thêm, gỡ, duyệt hoặc xóa.
+    - Không cache lượt có gọi tool, câu hỏi phụ thuộc Agent Memory cá nhân, hoặc nội dung cần tính ngẫu nhiên (Quiz/Flashcards/Exercises).
+    - Đặt ngưỡng độ giống cosine cao; đặc biệt cẩn trọng với câu hỏi chứa số liệu hoặc công thức toán học (tránh trả nhầm kết quả của bài toán gần giống).
+  - *Điều kiện kích hoạt triển khai:* Chỉ code khi có **dữ liệu sử dụng thật cho thấy tỷ lệ câu hỏi lặp lại đủ lớn (≥ 15% tổng số lượt)** VÀ đã có cơ chế xóa cache đồng bộ khi tài liệu thay đổi.
 - [ ] Triển khai Kubernetes & autoscaling.
