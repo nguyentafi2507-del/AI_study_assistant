@@ -231,10 +231,11 @@ async def _live_generate_answer(
     query: str,
     prompt_chunks: Sequence[Dict[str, Any]],
     temperature: Optional[float] = None,
-) -> tuple[str, bool, int]:
+    num_ctx: Optional[int] = None,
+) -> tuple[str, bool, int, Optional[int], Optional[int]]:
     """Gọi LLM provider thật từ cấu hình `.env` trên danh sách chunk đã sắp xếp cho prompt."""
     if not prompt_chunks:
-        return "Tài liệu trong phạm vi đã chọn không đề cập đến nội dung này.", True, 0
+        return "Tài liệu trong phạm vi đã chọn không đề cập đến nội dung này.", True, 0, None, None
 
     context = "\n\n---\n\n".join(
         f"[Nguồn: {c['title']}, trang {c['page']}]\n{c['content']}" for c in prompt_chunks
@@ -248,11 +249,16 @@ async def _live_generate_answer(
         "'Tài liệu trong phạm vi đã chọn không đề cập đến nội dung này.'\n\n"
         f"Tài liệu:\n{context}\n\nCâu hỏi: {query}"
     )
-    gen_kwargs = {"temperature": temperature} if temperature is not None else {}
+    gen_kwargs: Dict[str, Any] = {}
+    if temperature is not None:
+        gen_kwargs["temperature"] = temperature
+    if num_ctx is not None and int(num_ctx) > 0:
+        gen_kwargs["num_ctx"] = int(num_ctx)
     answer = await provider.generate(prompt, **gen_kwargs)
+    usage = getattr(provider, "last_usage", None) or {}
     ans_low = (answer or "").lower()
     abstained = any(p in ans_low for p in ABSTENTION_PHRASES)
-    return answer, abstained, 1
+    return answer, abstained, 1, usage.get("prompt_eval_count"), usage.get("eval_count")
 
 
 def resolve_flags(overrides: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -371,6 +377,7 @@ async def _run_single_pass(
     provider: Any = None,
     real_index: Optional[_RealQdrantIndex] = None,
     temperature: Optional[float] = None,
+    num_ctx: Optional[int] = None,
 ) -> Dict[str, Any]:
     top_k = int(flags["RAG_CONTEXT_TOP_K"])
     use_reorder = bool(flags["RAG_CONTEXT_REORDER"])
@@ -417,9 +424,11 @@ async def _run_single_pass(
 
         # 2. Sinh câu trả lời
         t_gen_start = time.perf_counter()
+        prompt_eval_count = None
+        eval_count = None
         if live:
-            answer, abstained, llm_calls = await _live_generate_answer(
-                provider, query, prompt_chunks, temperature=temperature
+            answer, abstained, llm_calls, prompt_eval_count, eval_count = await _live_generate_answer(
+                provider, query, prompt_chunks, temperature=temperature, num_ctx=num_ctx
             )
         else:
             answer, abstained = _offline_generate_answer(query, prompt_chunks)
@@ -522,6 +531,9 @@ async def _run_single_pass(
                 "retrieval_ms": round(ret_ms, 3),
                 "generation_ms": round(gen_ms, 3),
                 "llm_calls": llm_calls,
+                "num_ctx": num_ctx,
+                "prompt_eval_count": prompt_eval_count,
+                "eval_count": eval_count,
                 "answer": answer or "",
                 "answer_preview": (answer or "")[:240],
                 "top_retrieved": [
@@ -570,6 +582,7 @@ async def run_benchmark(
     runs: int = 1,
     real: bool = False,
     temperature: Optional[float] = None,
+    num_ctx: Optional[int] = None,
 ) -> Dict[str, Any]:
     with open(dataset_path, "r", encoding="utf-8") as f:
         dataset = json.load(f)
@@ -623,6 +636,7 @@ async def run_benchmark(
                 provider=provider,
                 real_index=real_index,
                 temperature=temperature,
+                num_ctx=num_ctx,
             )
             out["run_index"] = run_idx + 1
             run_outputs.append(out)
@@ -674,6 +688,7 @@ async def run_benchmark(
         "total_chunks": total_chunks,
         "retrieval_backend": f"qdrant+{real_index.embedding_model}" if real_index is not None else "tfidf_simulated",
         "temperature": temperature,
+        "num_ctx": num_ctx,
         "evaluation_mode": "live_end_to_end" if live else "offline_retrieval",
         "model_info": _active_model_info(live),
         "runs": num_runs,
@@ -849,6 +864,7 @@ def _parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     parser.add_argument("--live", action="store_true")
     parser.add_argument("--real", action="store_true", help="Dùng Qdrant + embedding thật của sản phẩm thay vì TF-IDF mô phỏng")
     parser.add_argument("--temperature", type=float, default=None, help="Nhiệt độ LLM khi chạy --live (ví dụ 0.3)")
+    parser.add_argument("--num-ctx", type=int, default=None, help="Truyền num_ctx cho Ollama khi chạy --live")
     parser.add_argument("--runs", type=int, default=1)
 
     parser.add_argument("--rag-context-reorder", action=argparse.BooleanOptionalAction, default=None)
@@ -887,6 +903,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             runs=args.runs,
             real=args.real,
             temperature=args.temperature,
+            num_ctx=args.num_ctx,
         )
     )
 

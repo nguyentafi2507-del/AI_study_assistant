@@ -305,14 +305,22 @@ def diagnose_prompt(
     num_ctx_source: str = "configured",
     use_reorder: bool = False,
     system_prefix: str = "",
+    prompt_eval_count: Optional[int] = None,
 ) -> Tuple[Dict[str, Any], str]:
-    """Tầng 4: đếm token prompt thực tế, so sánh với `num_ctx` hiệu lực và kiểm tra chunk đúng có bị cắt không."""
+    """Tầng 4: ưu tiên số token thật `prompt_eval_count` từ Ollama (ước lượng chỉ làm fallback) và kiểm tra cắt prompt."""
     prompt_chunks = reorder_lost_in_the_middle(retrieved_chunks) if use_reorder else list(retrieved_chunks)
     prompt_text = build_production_rag_prompt(query, prompt_chunks, system_prefix=system_prefix)
-    prompt_tokens, tok_method = estimate_tokens(prompt_text)
+    est_tokens, est_method = estimate_tokens(prompt_text)
 
-    # Khi vượt num_ctx, Ollama giữ lại phần đuôi (tối đa effective_num_ctx token cuối) và cắt phần đầu prompt!
-    truncated = prompt_tokens > effective_num_ctx
+    if isinstance(prompt_eval_count, int) and prompt_eval_count > 0:
+        prompt_tokens = prompt_eval_count
+        tok_method = "ollama_prompt_eval_count"
+        truncated = (prompt_eval_count >= effective_num_ctx - 8) or (est_tokens > effective_num_ctx)
+    else:
+        prompt_tokens = est_tokens
+        tok_method = est_method
+        truncated = est_tokens > effective_num_ctx
+
     gold_in_retained_window = True
     gold_prompt_pos: Optional[int] = None
 
@@ -322,7 +330,6 @@ def diagnose_prompt(
         if same_doc and int(ch.get("chunk_index", -1)) in idx_set:
             gold_prompt_pos = pos
             if truncated:
-                # Ước lượng vị trí kết thúc của chunk vàng tính từ cuối prompt
                 tail_chunks = prompt_chunks[pos - 1 :]
                 tail_text = "\n\n---\n\n".join(c.get("content", "") for c in tail_chunks) + "\n" + query
                 tail_tokens, _ = estimate_tokens(tail_text)
@@ -333,6 +340,8 @@ def diagnose_prompt(
     diag = {
         "prompt_chars": len(prompt_text),
         "prompt_tokens": prompt_tokens,
+        "prompt_eval_count": prompt_eval_count,
+        "estimated_tokens": est_tokens,
         "token_count_method": tok_method,
         "effective_num_ctx": effective_num_ctx,
         "num_ctx_source": num_ctx_source,

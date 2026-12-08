@@ -1,0 +1,635 @@
+{
+  "item3b_long_prompt_truncation_impact": {
+    "total": 12,
+    "acc_v3_4096": 0.75,
+    "acc_v3_8192": 1.0,
+    "wrong_to_right_4096_to_8192": [
+      "ml_v3_04",
+      "sys_v3_04",
+      "sys_v3_08"
+    ],
+    "right_to_wrong_4096_to_8192": [],
+    "rows": [
+      {
+        "id": "ml_01",
+        "pec_at_4096": 2050,
+        "pec_at_8192": 6687,
+        "score_v3_4096": 1.0,
+        "score_v3_8192": 1.0,
+        "answer_4096": "Khi bước nhảy học (learning rate) quá lớn hoặc quá nhỏ, việc cập nhật trọng số theo thuật toán **backpropagation** (chiều ngược đạo hàm) sẽ gặp một số vấn đề nghiêm trọng, ảnh hưởng đến hiệu suất và tốc độ hội tụ của mô hình. Dưới đây là phân tích chi tiết:\n\n---\n\n### 🔁 **1. Khi bước nhảy học quá lớn (learning rate lớn):**\n\n#### ✅ **Vấn đề gặp phải:**\n- **Khuếch đại sai số (Exploding Gradients):**  \n  Khi learning rate quá lớn, các gradient có thể trở nên rất lớn, khiến trọng số thay đổi quá nhanh, dẫn đến việc trọng số \"bật nhảy\" ra khỏi miền hợp lý, gây ra **không ổn định** trong quá trình huấn luyện.\n- **Không hội tụ:**  \n  Mô hình có thể **không hội tụ** vào nghiệm tối ưu mà thay vào đó dao động hoặc \"bắt đầu học sai\" do trọng số thay đổi quá nhanh.\n- **Tăng độ thiên lệch (Bias):**  \n  Mô hình có thể học sai mô hình do trọng số thay đổi quá nhanh, dẫn đến **sai lệch lớn** trong dự đoán.\n\n#### ✅ **Công thức cập nhật trọng số:**\n$$\n\\theta_{t+1} = \\theta_t - \\eta \\cdot \\nabla J(\\theta_t)\n$$\nTrong đó:\n- $\\theta_t$: trọng số tại bước $t$\n- $\\eta$: learning rate (bước nhảy học)\n- $\\nabla J(\\theta_t)$: gradient của hàm mất mát tại $\\theta_t$\n\nNếu $\\eta$ quá lớn, thì $\\theta_{t+1}$ có thể \"bật nhảy\" ra khỏi miền hợp lý, gây ra **không ổn định**.\n\n---\n\n### 🔁 **2. Khi bước nhảy học quá nhỏ (learning rate nhỏ):**\n\n#### ✅ **Vấn đề gặp phải:**\n- **Hội tụ chậm:**  \n  Mô hình sẽ **hội tụ rất chậm**, vì mỗi bước cập nhật chỉ thay đổi rất nhỏ, dẫn đến thời gian huấn luyện kéo dài.\n- **Ngăn cản hội tụ vào nghiệm tối ưu:**  \n  Trong một số trường hợp, mô hình có thể **gặp phải \"local minima\"** hoặc **plateau** (vùng phẳng), khiến việc cập nhật trọng số không đủ để thoát khỏi vùng đó.\n- **Không tối ưu hóa hiệu quả:**  \n  Mô hình có thể **không đạt được độ chính xác cao** do quá trình học không đủ nhanh để điều chỉnh trọng số phù hợp với dữ liệu.\n\n#### ✅ **Công thức cập nhật trọng số:**\n$$\n\\theta_{t+1} = \\theta_t - \\eta \\cdot \\nabla J(\\theta_t)\n$$\nTrong trường hợp $\\eta$ quá nhỏ, thì $\\theta_{t+1}$ sẽ thay đổi rất ít so với $\\theta_t$, dẫn đến **hội tụ chậm** và **không tối ưu hóa hiệu quả**.\n\n---\n\n### 📌 **Kết luận:**\n\n- **Learning rate quá lớn:** Dẫn đến **không ổn định**, **không hội tụ**, **sai lệch lớn**.\n- **Learning rate quá nhỏ:** Dẫn đến **hội tụ chậm**, **không tối ưu hóa hiệu quả**, **khó thoát khỏi local minima**.\n\nDo đó, việc chọn **learning rate phù hợp** là rất quan trọng trong quá trình huấn luyện mô hình. Các kỹ thuật như **learning rate scheduling**, **adaptive learning rate** (ví dụ: Adam, RMSProp), hoặc **learning rate decay** thường được sử dụng để tối ưu hóa quá trình cập nhật trọng số.\n\n---\n\n### ✅ **Công thức cập nhật trọng số tổng quát (theo backpropagation):**\n$$\n\\theta_{t+1} = \\theta_t - \\eta \\cdot \\nabla J(\\theta_t)\n$$\nTrong đó:\n- $\\theta$: trọng số\n- $\\eta$: learning rate\n- $\\nabla J(\\theta)$: gradient của hàm mất mát theo trọng số\n\n---\n\nNếu bạn cần thêm thông tin về các phương pháp điều chỉnh learning rate hoặc ví dụ minh họa cụ thể, mình có thể cung cấp thêm!",
+        "answer_8192": "**Câu hỏi:** Khi bước nhảy học quá lớn hoặc quá nhỏ thì việc cập nhật trọng số theo chiều ngược đạo hàm gặp vấn đề gì và công thức cập nhật viết ra sao?\n\n---\n\n### 1. **Phân tích yêu cầu / Giả thiết**\n\n- **Bước nhảy học (learning rate)** là một tham số quan trọng trong thuật toán Gradient Descent.\n- Nếu **bước nhảy quá lớn**, quá trình tối ưu có thể **dao động mạnh** hoặc **phân kỳ** (không hội tụ).\n- Nếu **bước nhảy quá nhỏ**, quá trình tối ưu sẽ **hội tụ rất chậm**, tốn nhiều thời gian và tài nguyên.\n\n---\n\n### 2. **Kiến thức / Công thức / Phương pháp áp dụng**\n\n- **Công thức cập nhật trọng số theo Gradient Descent**:\n  $$\n  \\theta_{t+1} = \\theta_t - \\eta \\nabla_\\theta L(\\theta_t)\n  $$\n  Trong đó:\n  - $\\theta_t$: trọng số tại bước $t$,\n  - $\\eta$: tốc độ học (learning rate),\n  - $\\nabla_\\theta L(\\theta_t)$: gradient của hàm mất mát tại $\\theta_t$.\n\n---\n\n### 3. **Trình bày / Giải chi tiết**\n\n- **Nếu $\\eta$ quá lớn**:\n  - Bước cập nhật quá lớn, khiến trọng số \"nhảy\" qua điểm tối ưu.\n  - Quá trình không hội tụ, có thể dao động hoặc phân kỳ.\n  \n- **Nếu $\\eta$ quá nhỏ**:\n  - Bước cập nhật quá nhỏ, khiến trọng số tiến gần điểm tối ưu rất chậm.\n  - Quá trình hội tụ nhưng tốn nhiều bước lặp, không hiệu quả.\n\n- **Công thức cập nhật trọng số** vẫn giữ nguyên như trên, nhưng **giá trị của $\\eta$** sẽ ảnh hưởng trực tiếp đến tốc độ và khả năng hội tụ của thuật toán.\n\n---\n\n### ✅ Kết luận\n\n- **Bước nhảy học quá lớn**: Quá trình tối ưu **phân kỳ** hoặc **dao động mạnh**.\n- **Bước nhảy học quá nhỏ**: Quá trình tối ưu **hội tụ chậm**.\n- **Công thức cập nhật trọng số**:\n  $$\n  \\theta_{t+1} = \\theta_t - \\eta \\nabla_\\theta L(\\theta_t)\n  $$"
+      },
+      {
+        "id": "ml_05",
+        "pec_at_4096": 2050,
+        "pec_at_8192": 6658,
+        "score_v3_4096": 1.0,
+        "score_v3_8192": 1.0,
+        "answer_4096": "**Câu trả lời:**\n\n**Decision Tree (Cây quyết định)** sử dụng các **độ đo (criterion)** để chia nhánh, bao gồm:\n\n1. **Information Gain (Lợi ích thông tin)** – được sử dụng trong **ID3** và **C4.5**.\n2. **Gini Index (Chỉ số Gini)** – được sử dụng trong **CART** (Classification and Regression Trees).\n3. **Entropy (Entropy)** – thường được dùng trong **ID3** và **C4.5**, nhưng không phải là độ đo độc lập mà là một phần trong tính toán **Information Gain**.\n\n---\n\n### **1. Information Gain đo điều gì?**\n\n**Information Gain** đo lường **sự giảm sút của entropy (độ hỗn loạn)** sau khi chia dữ liệu theo một thuộc tính. Nói cách khác, nó đánh giá **sự cải thiện về sự phân loại** khi sử dụng một thuộc tính để chia dữ liệu.\n\n- **Công thức tính Information Gain:**\n  $$\n  \\text{Information Gain}(A) = \\text{Entropy}(D) - \\sum_{v \\in \\text{Values}(A)} \\frac{|D_v|}{|D|} \\cdot \\text{Entropy}(D_v)\n  $$\n  Trong đó:\n  - $ D $: tập dữ liệu gốc.\n  - $ D_v $: tập dữ liệu con sau khi chia theo giá trị $ v $ của thuộc tính $ A $.\n  - $ \\text{Entropy}(D) $: đo mức hỗn loạn của tập dữ liệu $ D $.\n  - $ \\text{Information Gain}(A) $: lợi ích thông tin khi chia theo thuộc tính $ A $.\n\n- **Mục tiêu:** Chọn thuộc tính có **Information Gain cao nhất** để chia nhánh, vì nó giúp phân loại dữ liệu tốt hơn.\n\n---\n\n### **2. Các độ đo khác:**\n\n- **Gini Index:** Đo lường **tỷ lệ phân loại sai** trong một tập dữ liệu. Giá trị càng nhỏ, tập dữ liệu càng \"tinh khiết\" (pure).\n  - Công thức: $ \\text{Gini}(D) = 1 - \\sum_{i=1}^{n} p_i^2 $, với $ p_i $ là tỷ lệ mẫu thuộc lớp $ i $ trong tập $ D $.\n  - Trong cây quyết định, **Gini Index** được dùng để chọn thuộc tính chia nhánh có **giá trị Gini nhỏ nhất**.\n\n- **Entropy:** Đo lường mức độ hỗn loạn (độ không chắc chắn) trong một tập dữ liệu. Giá trị càng nhỏ, tập dữ liệu càng \"tinh khiết\".\n  - Công thức: $ \\text{Entropy}(D) = -\\sum_{i=1}^{n} p_i \\log_2(p_i) $, với $ p_i $ là tỷ lệ mẫu thuộc lớp $ i $ trong tập $ D $.\n\n---\n\n### **Tóm tắt:**\n\n| Độ đo | Mục đích | Sử dụng trong |\n|-------|----------|----------------|\n| **Information Gain** | Đo sự cải thiện về phân loại khi chia theo thuộc tính | ID3, C4.5 |\n| **Gini Index** | Đo mức độ \"tinh khiết\" của tập dữ liệu | CART |\n| **Entropy** | Đo mức độ hỗn loạn của tập dữ liệu | ID3, C4.5 |\n\n---\n\n### **Kết luận:**\n\n- **Information Gain** đo **sự cải thiện về phân loại** khi chia dữ liệu theo một thuộc tính.\n- **Decision Tree** sử dụng các độ đo như **Information Gain**, **Gini Index**, và **Entropy** để chọn thuộc tính chia nhánh tối ưu.",
+        "answer_8192": "Decision Tree sử dụng các độ đo **Entropy** và **Gini** để chia nhánh. \n\n- **Entropy** được tính bằng công thức:  \n  $$\n  H(S) = -\\sum p_c \\log_2 p_c\n  $$  \n  Trong đó $p_c$ là xác suất một mẫu thuộc lớp $c$.\n\n- **Gini** được tính bằng công thức:  \n  $$\n  G(S) = 1 - \\sum p_c^2\n  $$  \n  Gini đo mức độ \"sạch\" của một tập dữ liệu, với giá trị càng nhỏ thì tập dữ liệu càng đồng nhất.\n\n**Information Gain** đo mức độ **giảm Entropy** sau khi tách tập dữ liệu theo một thuộc tính. Nó giúp chọn ra thuộc tính tốt nhất để phân chia dữ liệu, vì thuộc tính nào có **Information Gain cao nhất** sẽ tạo ra cây quyết định hiệu quả hơn."
+      },
+      {
+        "id": "ml_v3_04",
+        "pec_at_4096": 2050,
+        "pec_at_8192": 6674,
+        "score_v3_4096": 0.0,
+        "score_v3_8192": 1.0,
+        "answer_4096": "Để tính kích thước ảnh đầu ra sau một lớp tích chập 2D (Convolutional Layer), ta sử dụng công thức sau:\n\n$$\n\\text{Kích thước đầu ra} = \\left\\lfloor \\frac{W + 2P - K}{S} \\right\\rfloor + 1\n$$\n\nTrong đó:\n\n- **W**: Kích thước chiều dài (width) của ảnh đầu vào (input size).\n- **K**: Kích thước bộ lọc (kernel size), thường là một số lẻ (ví dụ: 3x3, 5x5).\n- **P**: Số lượng lớp đệm (padding), thường được đặt ở cả hai bên của chiều dài và chiều cao.\n- **S**: Bước trượt (stride), tức là số pixel mà bộ lọc di chuyển mỗi lần.\n\n### Ví dụ:\nGiả sử:\n- W = 100 (kích thước chiều dài của ảnh đầu vào),\n- K = 5 (kích thước bộ lọc),\n- P = 2 (đệm 2 pixel),\n- S = 2 (bước trượt 2 pixel).\n\nThay vào công thức:\n\n$$\n\\text{Kích thước đầu ra} = \\left\\lfloor \\frac{100 + 2 \\times 2 - 5}{2} \\right\\rfloor + 1 = \\left\\lfloor \\frac{99}{2} \\right\\rfloor + 1 = 49 + 1 = 50\n$$\n\nVậy kích thước ảnh đầu ra là **50** pixel.\n\n---\n\n### Lưu ý:\n- Nếu bạn đang làm việc với ảnh 2D (ví dụ: ảnh màu 2D), công thức trên áp dụng cho cả chiều dài và chiều cao.\n- Nếu bạn đang làm việc với ảnh 3D (ví dụ: video), bạn sẽ cần tính cho cả 3 chiều (width, height, depth), nhưng công thức cơ bản vẫn tương tự cho từng chiều.\n\nNếu bạn cần tính cho cả chiều cao và chiều dài, bạn có thể áp dụng công thức trên cho từng chiều.",
+        "answer_8192": "Để tính kích thước ảnh đầu ra sau một lớp tích chập 2D, bạn sử dụng công thức sau:\n\n$$\nO = \\left\\lfloor \\frac{W - K + 2P}{S} \\right\\rfloor + 1\n$$\n\nTrong đó:\n- $ W $: Kích thước đầu vào (width).\n- $ K $: Kích thước kernel (bộ lọc).\n- $ P $: Padding (đệm).\n- $ S $: Stride (bước trượt).\n- $ O $: Kích thước đầu ra (output).\n\n### Giải thích từng bước:\n1. **Phân tích yêu cầu**: Bạn cần tính kích thước đầu ra của ảnh sau khi qua một lớp tích chập 2D, biết các tham số $ W $, $ K $, $ P $, và $ S $.\n2. **Kiến thức / Công thức áp dụng**: Công thức tính kích thước đầu ra của lớp tích chập 2D là $ O = \\left\\lfloor \\frac{W - K + 2P}{S} \\right\\rfloor + 1 $.\n3. **Trình bày / Giải chi tiết**:\n   - Tính $ W - K $: Giảm kích thước đầu vào theo kích thước kernel.\n   - Thêm $ 2P $: Tăng kích thước do padding.\n   - Chia cho $ S $: Tính số bước trượt.\n   - Lấy phần nguyên bằng toán tử $ \\left\\lfloor \\right\\rfloor $.\n   - Cộng thêm 1 để tính kích thước đầu ra cuối cùng.\n\nVí dụ: Nếu $ W = 50 $, $ K = 5 $, $ P = 2 $, $ S = 2 $, thì:\n$$\nO = \\left\\lfloor \\frac{50 - 5 + 2 \\times 2}{2} \\right\\rfloor + 1 = \\left\\lfloor \\frac{49}{2} \\right\\rfloor + 1 = 24 + 1 = 25\n$$\n\nKết quả: Kích thước đầu ra là 25."
+      },
+      {
+        "id": "ml_v3_05",
+        "pec_at_4096": 2050,
+        "pec_at_8192": 6650,
+        "score_v3_4096": 1.0,
+        "score_v3_8192": 1.0,
+        "answer_4096": "Kiến trúc **ResNet (Residual Network)** có thể huấn luyện sâu hàng trăm tầng mà gradient không bị triệt tiêu nhờ vào **cơ chế \"skip connection\" (hay còn gọi là \"shortcut connection\")**. Đây là một trong những cải tiến quan trọng giúp mạng nơ-ron sâu trở nên khả thi và hiệu quả hơn trong việc huấn luyện.\n\n---\n\n### ✅ **1. Cơ chế Skip Connection (Công thức trọng tâm)**\n\nTrong ResNet, thay vì truyền thông tin từ đầu vào của một tầng đến đầu ra của tầng đó, mạng sẽ **\"nhảy qua\"** một số tầng (tức là không qua các tầng trung gian) và **cộng thêm** giá trị đầu vào với đầu ra của tầng đó. Công thức cơ bản như sau:\n\n$$\ny = F(x, \\{W_i\\}) + x\n$$\n\nTrong đó:\n- $x$: đầu vào của tầng\n- $F(x, \\{W_i\\})$: hàm ánh xạ của các tầng trong block ResNet\n- $y$: đầu ra của tầng sau khi cộng với đầu vào ban đầu\n\n---\n\n### ✅ **2. Tác dụng của Skip Connection**\n\n#### a. **Giảm hiện tượng triệt tiêu gradient (Vanishing Gradient)**\n- Khi mạng có nhiều tầng, gradient có thể bị triệt tiêu trong quá trình lan truyền ngược (backpropagation), khiến mô hình không học được.\n- Skip connection giúp gradient **truyền trực tiếp** từ đầu ra của tầng cuối đến đầu vào của tầng đầu, tránh được việc gradient bị triệt tiêu quá mức.\n\n#### b. **Tăng tính linh hoạt của mạng**\n- Skip connection cho phép mạng học được các hàm ánh xạ phức tạp hơn, vì nó không yêu cầu các tầng phải học toàn bộ hàm ánh xạ mà chỉ cần học phần \"thừa\" (residual) của hàm đó.\n\n#### c. **Giúp mạng học được các hàm đồng nhất (identity mapping)**\n- Nếu hàm $F(x, \\{W_i\\}) = 0$, thì đầu ra $y = x$, tức là mạng không thay đổi đầu vào. Điều này rất hữu ích trong việc huấn luyện mạng sâu, vì nó giúp mô hình có thể \"giữ nguyên\" thông tin đầu vào nếu không cần thay đổi.\n\n---\n\n### ✅ **3. Ví dụ minh họa mở rộng (không liên quan trực tiếp đến công thức trọng tâm)**\n\nGiả sử bạn đang xây dựng một hệ thống nhận diện chữ viết tay (OCR) với hàng trăm tầng mạng nơ-ron. Nếu bạn dùng mạng thông thường (không có skip connection), sau vài chục tầng, gradient có thể bị triệt tiêu hoàn toàn, khiến mô hình không học được. Tuy nhiên, với ResNet, bạn có thể thiết kế các block với skip connection, giúp gradient truyền trực tiếp từ đầu ra của tầng cuối đến đầu vào của tầng đầu, từ đó mô hình có thể học được các đặc trưng phức tạp mà không bị \"mất\" thông tin.\n\n---\n\n### ✅ **4. Bối cảnh lịch sử và thực hành**\n\n- **Năm 2015**, He et al. đã giới thiệu ResNet tại hội nghị CVPR, và nó đã đánh dấu một bước ngoặt trong việc huấn luyện mạng nơ-ron sâu.\n- **Ưu điểm thực tế**:\n  - Giảm đáng kể thời gian huấn luyện\n  - Tăng độ chính xác của mô hình\n  - Cho phép xây dựng mạng nơ-ron với hàng trăm tầng mà vẫn giữ được hiệu suất\n- **Ứng dụng thực tế**:\n  - Nhận diện hình ảnh (ImageNet)\n  - Nhận diện đối tượng (Object Detection)\n  - Nhận diện giọng nói (Speech Recognition)\n  - Xử lý ngôn ngữ tự nhiên (NLP)\n\n---\n\n### ✅ **5. Kết luận**\n\nKiến trúc ResNet có thể huấn luyện sâu hàng trăm tầng mà gradient không bị triệt tiêu nhờ vào **cơ chế skip connection**, giúp gradient truyền trực tiếp và tránh được hiện tượng triệt tiêu gradient. Điều này làm cho ResNet trở thành một trong những kiến trúc mạng nơ-ron phổ biến và hiệu quả nhất trong các bài toán học sâu hiện nay.",
+        "answer_8192": "Kiến trúc ResNet có thể huấn luyện sâu hàng trăm tầng mà gradient không bị triệt tiêu nhờ vào **kết nối tắt (Residual Connection / Skip Connection)**. Cơ chế này hoạt động bằng cách cộng trực tiếp đầu vào $ x $ vào đầu ra của khối tích chập, tạo ra công thức:\n\n$$\ny = F(x) + x\n$$\n\nTrong đó:\n- $ x $ là đầu vào của khối.\n- $ F(x) $ là đầu ra của các tầng tích chập bên trong khối.\n- $ y $ là đầu ra cuối cùng của khối.\n\n### Giải thích chi tiết:\n1. **Phân tích yêu cầu / Giả thiết**:\n   - Mạng nơ-ron sâu thường gặp vấn đề **vanishing gradient** (gradient triệt tiêu) khi truyền ngược, khiến các tầng ở đầu mạng khó học được.\n   - ResNet giải quyết vấn đề này bằng cách cho phép gradient truyền ngược dễ dàng hơn qua nhiều tầng.\n\n2. **Kiến thức / Công thức / Phương pháp áp dụng**:\n   - **Kết nối tắt (Residual Connection)** giúp mạng \"nhớ\" đầu vào và truyền nó trực tiếp đến đầu ra, tạo ra một \"đường tắt\" cho gradient.\n   - Công thức $ y = F(x) + x $ cho phép gradient truyền ngược qua các tầng mà không bị triệt tiêu hoàn toàn.\n\n3. **Trình bày / Giải**:\n   - Khi huấn luyện, gradient được truyền ngược qua các tầng tích chập và cũng được truyền trực tiếp qua kết nối tắt.\n   - Điều này giúp gradient duy trì độ lớn tương đối, tránh tình trạng triệt tiêu, từ đó mạng có thể học hiệu quả ngay cả khi có hàng trăm tầng.\n\n### Kết luận:\nResNet sử dụng **kết nối tắt** để giúp gradient truyền ngược dễ dàng qua nhiều tầng, tránh hiện tượng **vanishing gradient**, từ đó cho phép huấn luyện mạng sâu mà không bị triệt tiêu gradient."
+      },
+      {
+        "id": "math_01",
+        "pec_at_4096": 2050,
+        "pec_at_8192": 6681,
+        "score_v3_4096": 1.0,
+        "score_v3_8192": 1.0,
+        "answer_4096": "Về mặt hình học, **giới hạn tỷ số gia số tại một điểm** biểu thị **đạo hàm của hàm số tại điểm đó**, và **đại lượng này chính là độ dốc (slope) của đường tiếp tuyến** với đồ thị của hàm số tại điểm đó.\n\n---\n\n### Giải thích chi tiết:\n\n- **Tỷ số gia số** (difference quotient) là một biểu thức cho sự thay đổi của hàm số theo một khoảng cách nhỏ, được định nghĩa như sau:\n\n  $$\n  \\frac{f(x + h) - f(x)}{h}\n  $$\n\n  với $ h $ là một số rất nhỏ (gần 0).\n\n- Khi $ h \\to 0 $, tỷ số gia số tiến đến một giới hạn gọi là **đạo hàm của hàm số tại điểm $ x $**, ký hiệu là $ f'(x) $ hoặc $ \\frac{df}{dx} $.\n\n- **Đạo hàm tại một điểm** chính là **độ dốc của đường tiếp tuyến** với đồ thị của hàm số tại điểm đó.\n\n---\n\n### Kết luận:\n\n> **Giới hạn tỷ số gia số tại một điểm biểu thị độ dốc của đường tiếp tuyến với đồ thị hàm số tại điểm đó.**\n\nĐây là một khái niệm cốt lõi trong giải tích, giúp chúng ta hiểu cách hàm số thay đổi tại một điểm cụ thể, và là nền tảng cho việc xác định đường tiếp tuyến trong hình học vi phân.",
+        "answer_8192": "Về mặt hình học, giới hạn tỷ số gia số tại một điểm biểu thị **hệ số góc** của đường tiếp tuyến với đồ thị tại điểm đó."
+      },
+      {
+        "id": "math_04",
+        "pec_at_4096": 2050,
+        "pec_at_8192": 6651,
+        "score_v3_4096": 1.0,
+        "score_v3_8192": 1.0,
+        "answer_4096": "**Định lý giá trị trung bình Lagrange (còn gọi là định lý trung bình cho đạo hàm)** là một định lý quan trọng trong giải tích, phát biểu như sau:\n\n---\n\n### **Định lý giá trị trung bình Lagrange (MVT - Mean Value Theorem)**\n\n**Nếu hàm số $ f(x) $ thỏa mãn hai điều kiện sau:**\n\n1. **Liên tục trên đoạn đóng $[a, b]$,**\n2. **Khả vi trên khoảng mở $(a, b)$,**\n\n**Thì tồn tại ít nhất một điểm $ c \\in (a, b) $ sao cho:**\n\n$$\nf'(c) = \\frac{f(b) - f(a)}{b - a}\n$$\n\n---\n\n### **Giải thích:**\n\n- **$ f'(c) $** là đạo hàm của hàm số tại điểm $ c $,\n- **$ \\frac{f(b) - f(a)}{b - a} $** là tỉ lệ thay đổi trung bình của hàm số trên đoạn $[a, b]$,\n- Định lý khẳng định rằng tồn tại ít nhất một điểm $ c $ trong khoảng $(a, b)$ mà tại đó đạo hàm của hàm số bằng với tỉ lệ thay đổi trung bình của hàm số trên đoạn đó.\n\n---\n\n### **Ý nghĩa hình học:**\n\n- Đường thẳng nối hai điểm $ (a, f(a)) $ và $ (b, f(b)) $ có độ dốc bằng $ \\frac{f(b) - f(a)}{b - a} $,\n- Định lý nói rằng tồn tại ít nhất một điểm $ c \\in (a, b) $ mà tiếp tuyến tại điểm đó song song với đường thẳng nối hai điểm này.\n\n---\n\n### **Ví dụ minh họa:**\n\nXét hàm số $ f(x) = x^2 $ trên đoạn $[1, 3]$.\n\n- $ f(1) = 1 $, $ f(3) = 9 $,\n- Tỉ lệ thay đổi trung bình: $ \\frac{9 - 1}{3 - 1} = \\frac{8}{2} = 4 $,\n- Đạo hàm của hàm số: $ f'(x) = 2x $,\n- Giải phương trình $ 2x = 4 $, ta được $ x = 2 $,\n- Vậy $ c = 2 \\in (1, 3) $, thỏa mãn định lý.\n\n---\n\n### **Ứng dụng:**\n\n- Xác định sự tồn tại của điểm cực trị,\n- Chứng minh tính đơn điệu của hàm số,\n- Phân tích tốc độ thay đổi của hàm số trong một khoảng.\n\n---\n\nNếu bạn cần thêm ví dụ hoặc chứng minh định lý, mình có thể cung cấp thêm!",
+        "answer_8192": "**Định lý giá trị trung bình Lagrange (Mean Value Theorem):**\n\nNếu hàm số $ f $ **liên tục trên đoạn $[a, b]$** và **khả vi trên khoảng $(a, b)$**, thì tồn tại ít nhất một điểm $ c \\in (a, b) $ sao cho:\n\n$$\nf'(c) = \\frac{f(b) - f(a)}{b - a}\n$$\n\n---\n\n**Giải thích từng bước:**\n\n1. **Phân tích yêu cầu / Giả thiết:**\n   - Hàm số $ f $ phải **liên tục trên đoạn đóng $[a, b]$**.\n   - Hàm số $ f $ phải **khả vi trên khoảng mở $(a, b)$**.\n\n2. **Kiến thức / Công thức / Phương pháp áp dụng:**\n   - Định lý này là một trong những định lý cơ bản trong giải tích, liên quan đến đạo hàm và giá trị trung bình của hàm số trên một đoạn.\n\n3. **Trình bày / Giải chi tiết:**\n   - Định lý khẳng định rằng tồn tại ít nhất một điểm $ c $ trong khoảng $(a, b)$ mà tại đó **đạo hàm của hàm số bằng tỉ số sai phân** của hàm số trên đoạn $[a, b]$.\n   - Điều này có nghĩa là, nếu ta vẽ đồ thị của hàm số $ f $ trên đoạn $[a, b]$, thì sẽ có ít nhất một điểm mà tiếp tuyến tại điểm đó song song với đoạn thẳng nối hai điểm $ (a, f(a)) $ và $ (b, f(b)) $.\n\n---\n\n**Kết luận:**\nĐịnh lý giá trị trung bình Lagrange là công cụ quan trọng trong việc phân tích tính chất của hàm số và được sử dụng rộng rãi trong các lĩnh vực như vật lý, kỹ thuật, và toán học."
+      },
+      {
+        "id": "math_v3_03",
+        "pec_at_4096": 2050,
+        "pec_at_8192": 6701,
+        "score_v3_4096": 1.0,
+        "score_v3_8192": 1.0,
+        "answer_4096": "Để phân biệt giữa **cực tiểu địa phương** và **điểm yên ngựa** tại một **điểm dừng** của một hàm số nhiều biến, ta sử dụng **ma trận đạo hàm bậc hai (Hessian)** của hàm số tại điểm đó. Dưới đây là cách thực hiện:\n\n---\n\n## ✅ **1. Xác định điểm dừng**\nĐầu tiên, ta tìm các **điểm dừng** của hàm số $ f(x_1, x_2, ..., x_n) $ bằng cách giải hệ phương trình:\n$$\n\\nabla f(x) = 0\n$$\nvới $ \\nabla f(x) $ là **vector đạo hàm bậc nhất** của hàm số.\n\n---\n\n## ✅ **2. Tính ma trận Hessian tại điểm dừng**\nMa trận Hessian $ H $ của hàm số $ f $ tại điểm dừng $ x^* $ là ma trận vuông cấp $ n \\times n $, với các phần tử:\n$$\nH_{ij} = \\frac{\\partial^2 f}{\\partial x_i \\partial x_j}\n$$\nMa trận này chứa các đạo hàm riêng bậc hai của hàm số.\n\n---\n\n## ✅ **3. Phân tích tính chất của Hessian để xác định loại điểm dừng**\n\n### **a. Trường hợp 1: Hessian xác định dương (Positive Definite)**\n- Nếu **ma trận Hessian tại điểm dừng là xác định dương**, thì điểm dừng đó là **cực tiểu địa phương**.\n- Điều kiện để Hessian xác định dương:\n  - Tất cả các **định thức chính** của Hessian phải **dương**.\n  - Hoặc, nếu Hessian là **đối xứng**, ta có thể kiểm tra bằng cách kiểm tra các giá trị riêng của Hessian (nếu có) — nếu **tất cả các giá trị riêng dương**, thì Hessian xác định dương.\n\n### **b. Trường hợp 2: Hessian xác định âm (Negative Definite)**\n- Nếu **ma trận Hessian tại điểm dừng là xác định âm**, thì điểm dừng đó là **cực đại địa phương**.\n- Điều kiện để Hessian xác định âm:\n  - Tất cả các **định thức chính** của Hessian phải **âm**, và các định thức chính có **dấu tuỳ theo cấp số** (dấu âm, dương, âm, ...).\n  - Hoặc, nếu Hessian là **đối xứng**, ta kiểm tra các giá trị riêng — nếu **tất cả các giá trị riêng âm**, thì Hessian xác định âm.\n\n### **c. Trường hợp 3: Hessian không xác định (Indefinite)**\n- Nếu **ma trận Hessian không xác định**, tức là có **các giá trị riêng dương và âm**, thì điểm dừng đó là **điểm yên ngựa**.\n- Điều này có nghĩa là hàm số có **cả hướng tăng và giảm** tại điểm dừng, do đó không phải là cực trị.\n\n---\n\n## ✅ **4. Tóm tắt quy tắc phân biệt**\n\n| Loại điểm dừng | Tính chất của Hessian | Kết luận |\n|----------------|------------------------|----------|\n| Cực tiểu địa phương | Hessian xác định dương | Hàm có giá trị nhỏ nhất tại điểm đó |\n| Cực đại địa phương | Hessian xác định âm | Hàm có giá trị lớn nhất tại điểm đó |\n| Điểm yên ngựa | Hessian không xác định (có giá trị riêng dương và âm) | Hàm có cả hướng tăng và giảm tại điểm đó |\n\n---\n\n## ✅ **Ví dụ minh họa**\n\nGiả sử hàm số:\n$$\nf(x, y) = x^2 + y^2\n$$\n- Đạo hàm bậc nhất: $ \\nabla f = (2x, 2y) $\n- Điểm dừng: $ (0, 0) $\n\nTính Hessian:\n$$\nH = \\begin{bmatrix}\n\\frac{\\partial^2 f}{\\partial x^2} & \\frac{\\partial^2 f}{\\partial x \\partial y} \\\\\n\\frac{\\partial^2 f}{\\partial y \\partial x} & \\frac{\\partial^2 f}{\\partial y^2}\n\\end{bmatrix}\n= \\begin{bmatrix}\n2 & 0 \\\\\n0 & 2\n\\end{bmatrix}\n$$\n\n- Định thức chính: $ 2 > 0 $, và giá trị riêng đều dương → Hessian xác định dương → **cực tiểu địa phương**.\n\n---\n\n## ✅ **Kết luận**\n\nViệc sử dụng **ma trận Hessian** tại điểm dừng giúp ta xác định chính xác **điểm dừng là cực tiểu, cực đại hay điểm yên ngựa**. Đây là công cụ quan trọng trong tối ưu hóa hàm nhiều biến.",
+        "answer_8192": "Để phân biệt cực tiểu địa phương và điểm yên ngựa dựa trên ma trận Hessian $ H(f) $ tại điểm dừng, ta thực hiện như sau:\n\n1. **Phân tích yêu cầu / Giả thiết**:  \n   - Điểm dừng là điểm mà $\\nabla f(x^*) = 0$, tức là đạo hàm cấp một bằng 0.\n   - Ta cần xác định tính chất của điểm dừng (cực tiểu, cực đại, hay điểm yên ngựa) dựa trên ma trận Hessian $ H(x^*) $.\n\n2. **Kiến thức / Công thức / Phương pháp áp dụng**:  \n   - Ma trận Hessian $ H(f) $ gồm các đạo hàm riêng cấp hai:  \n     $$\n     H_{ij} = \\frac{\\partial^2 f}{\\partial x_i \\partial x_j}\n     $$\n   - Tại điểm dừng, nếu ma trận Hessian $ H(x^*) $ **xác định dương**, thì điểm dừng là **cực tiểu địa phương**.\n   - Nếu ma trận Hessian $ H(x^*) $ **xác định âm**, thì điểm dừng là **cực đại địa phương**.\n   - Nếu ma trận Hessian có **trị riêng dương và âm**, thì điểm dừng là **điểm yên ngựa**.\n\n3. **Trình bày / Giải cụ thể**:  \n   - **Cực tiểu địa phương**: Ma trận Hessian $ H(x^*) $ là **xác định dương**. Điều này có nghĩa là tất cả các trị riêng của $ H(x^*) $ đều dương, và định thức của các khối chính trên đường chéo cũng dương.\n   - **Cực đại địa phương**: Ma trận Hessian $ H(x^*) $ là **xác định âm**. Điều này có nghĩa là tất cả các trị riêng của $ H(x^*) $ đều âm, và định thức của các khối chính trên đường chéo cũng dương (nhưng dấu của các định thức này thay đổi theo chiều của khối).\n   - **Điểm yên ngựa**: Ma trận Hessian $ H(x^*) $ có **trị riêng dương và âm**, tức là ma trận không xác định. Điều này cho thấy điểm dừng không phải là cực trị, mà là điểm yên ngựa, nơi hàm có thể tăng theo một hướng và giảm theo hướng khác.\n\nTóm lại, việc phân biệt cực tiểu địa phương và điểm yên ngựa dựa trên ma trận Hessian được thực hiện bằng cách kiểm tra tính xác định của ma trận Hessian tại điểm dừng."
+      },
+      {
+        "id": "math_v3_05",
+        "pec_at_4096": 2050,
+        "pec_at_8192": 6663,
+        "score_v3_4096": 1.0,
+        "score_v3_8192": 1.0,
+        "answer_4096": "Thừa số tích phân (hay còn gọi là **tích phân tổng quát** hoặc **tích phân hướng dẫn**) được dùng để giải phương trình vi phân tuyến tính cấp một có dạng:\n\n$$\ny' + P(x)y = Q(x)\n$$\n\nCông thức tính thừa số tích phân (integrating factor) là:\n\n$$\n\\mu(x) = e^{\\int P(x) \\, dx}\n$$\n\nKhi nhân cả hai vế của phương trình vi phân với thừa số tích phân này, phương trình sẽ trở thành một đạo hàm của tích $ \\mu(x)y $, từ đó dễ dàng tích phân để tìm nghiệm.\n\n---\n\n### Ví dụ minh họa:\n\nGiả sử ta có phương trình vi phân:\n\n$$\ny' + 2xy = e^{-x^2}\n$$\n\nTrong đó, $ P(x) = 2x $, $ Q(x) = e^{-x^2} $.\n\nThừa số tích phân là:\n\n$$\n\\mu(x) = e^{\\int 2x \\, dx} = e^{x^2}\n$$\n\nNhân cả hai vế của phương trình với $ \\mu(x) $:\n\n$$\ne^{x^2} y' + 2x e^{x^2} y = e^{-x^2} \\cdot e^{x^2} = 1\n$$\n\nPhương trình trở thành:\n\n$$\n\\frac{d}{dx} \\left( e^{x^2} y \\right) = 1\n$$\n\nTích phân hai vế:\n\n$$\ne^{x^2} y = \\int 1 \\, dx = x + C\n$$\n\nCuối cùng, giải để tìm $ y $:\n\n$$\ny = e^{-x^2}(x + C)\n$$\n\n---\n\n### Kết luận:\n\nThừa số tích phân được tính bằng công thức:\n\n$$\n\\boxed{\\mu(x) = e^{\\int P(x) \\, dx}}\n$$\n\nĐây là công cụ quan trọng giúp chuyển phương trình vi phân tuyến tính cấp một về dạng dễ tích phân.",
+        "answer_8192": "Thừa số tích phân (integrating factor) được dùng để giải phương trình vi phân tuyến tính cấp một có dạng $ y' + P(x)y = Q(x) $ được tính bằng công thức:\n\n$$\n\\mu(x) = \\exp\\left(\\int P(x)\\,dx\\right)\n$$\n\nThừa số này giúp biến đổi vế trái của phương trình thành dạng đạo hàm của một tích, cụ thể là $ (\\mu(x)y)' $, từ đó dễ dàng tích phân để tìm nghiệm."
+      },
+      {
+        "id": "sys_01",
+        "pec_at_4096": 2050,
+        "pec_at_8192": 6636,
+        "score_v3_4096": 1.0,
+        "score_v3_8192": 1.0,
+        "answer_4096": "Câu hỏi: **Trước khi truyền dữ liệu đáng tin cậy, hai đầu cuối mạng trao đổi ba gói tin thiết lập phiên theo trình tự cờ nào?**\n\n**Đáp án:**\n\nTrước khi truyền dữ liệu đáng tin cậy, hai đầu cuối mạng trao đổi ba gói tin để thiết lập phiên (handshake) theo trình tự cờ sau:\n\n1. **SYN (Synchronize)** – Đầu tiên, máy A gửi một gói tin với cờ **SYN = 1**, để bắt đầu quá trình thiết lập kết nối.\n2. **SYN-ACK (Synchronize-Acknowledge)** – Máy B nhận được gói tin SYN từ máy A, sau đó gửi lại một gói tin với cờ **SYN = 1** và **ACK = 1** để xác nhận nhận được và đồng ý thiết lập kết nối.\n3. **ACK (Acknowledge)** – Máy A nhận được gói tin SYN-ACK từ máy B, sau đó gửi lại một gói tin với cờ **ACK = 1** để xác nhận nhận được gói tin SYN-ACK và hoàn tất quá trình thiết lập kết nối.\n\n**Tóm tắt trình tự cờ:**\n- **SYN → SYN-ACK → ACK**\n\nĐây là trình tự được gọi là **3-way handshake** (ba bước bắt tay) trong giao thức **TCP (Transmission Control Protocol)**, nhằm đảm bảo kết nối đáng tin cậy giữa hai thiết bị trước khi bắt đầu truyền dữ liệu.",
+        "answer_8192": "Trước khi truyền dữ liệu đáng tin cậy, hai đầu cuối mạng trao đổi ba gói tin thiết lập phiên theo trình tự cờ như sau:\n\n1. **SYN (Synchronize)**: Client gửi gói tin SYN để bắt đầu quá trình thiết lập kết nối.\n2. **SYN-ACK (Synchronize-Acknowledge)**: Server phản hồi bằng gói tin SYN-ACK, xác nhận nhận được gói SYN và đồng thời gửi gói SYN của mình.\n3. **ACK (Acknowledge)**: Client gửi lại gói tin ACK để xác nhận đã nhận được gói SYN-ACK từ Server, hoàn tất quá trình thiết lập kết nối song công.\n\nĐây là quá trình gọi là **Three-Way Handshake (Bắt tay 3 bước)** trong giao thức TCP."
+      },
+      {
+        "id": "sys_06",
+        "pec_at_4096": 2050,
+        "pec_at_8192": 6650,
+        "score_v3_4096": 1.0,
+        "score_v3_8192": 1.0,
+        "answer_4096": "Tình trạng **bế tắc chờ tài nguyên vòng tròn (Circular Wait)** là một trong bốn điều kiện cần đồng thời xảy ra để dẫn đến tình trạng **bế tắc (Deadlock)** trong hệ điều hành. Dưới đây là **bốn điều kiện cần đồng thời xảy ra** để xảy ra tình trạng bế tắc:\n\n---\n\n### 1. **Tài nguyên không thể chia sẻ (Mutual Exclusion)**  \n- Chỉ có một tiến trình có thể sử dụng tài nguyên tại một thời điểm.  \n- Tài nguyên không thể chia sẻ, do đó nếu một tiến trình đang sử dụng tài nguyên thì các tiến trình khác phải chờ.\n\n---\n\n### 2. **Không thể chiếm tài nguyên (Hold and Wait)**  \n- Một tiến trình đang giữ ít nhất một tài nguyên và đang chờ một tài nguyên khác mà không giải phóng tài nguyên đang giữ.  \n- Điều này tạo ra tình trạng \"giữ tài nguyên và chờ tài nguyên\" mà không có sự giải phóng.\n\n---\n\n### 3. **Không thể cưỡng chế (No Preemption)**  \n- Tài nguyên không thể bị cưỡng chế (tức là không thể lấy lại tài nguyên đang được giữ bởi một tiến trình).  \n- Tiến trình phải tự nguyện giải phóng tài nguyên khi cần.\n\n---\n\n### 4. **Bế tắc chờ tài nguyên vòng tròn (Circular Wait)**  \n- Có một chuỗi các tiến trình, trong đó mỗi tiến trình đang chờ một tài nguyên được giữ bởi tiến trình tiếp theo trong chuỗi.  \n- Điều này tạo ra một vòng tròn chờ tài nguyên, dẫn đến tình trạng bế tắc.\n\n---\n\n### Kết luận:\nĐể xảy ra tình trạng **bế tắc (Deadlock)** trong hệ điều hành, **bốn điều kiện sau phải đồng thời xảy ra**:\n\n1. **Tài nguyên không thể chia sẻ (Mutual Exclusion)**  \n2. **Không thể chiếm tài nguyên (Hold and Wait)**  \n3. **Không thể cưỡng chế (No Preemption)**  \n4. **Bế tắc chờ tài nguyên vòng tròn (Circular Wait)**\n\nNếu chỉ thiếu một trong bốn điều kiện này, tình trạng bế tắc sẽ không xảy ra.",
+        "answer_8192": "**Bốn điều kiện cần đồng thời xảy ra để dẫn đến tình trạng bế tắc chờ tài nguyên vòng tròn (Deadlock) trong hệ điều hành là:**\n\n1. **Mutual Exclusion (Loại trừ tương hỗ):**  \n   Chỉ có một tiến trình có thể sử dụng tài nguyên tại một thời điểm. Tài nguyên không thể chia sẻ đồng thời.\n\n2. **Hold and Wait (Giữ và chờ):**  \n   Tiến trình đang giữ ít nhất một tài nguyên và đang chờ một tài nguyên khác mà không giải phóng tài nguyên đang giữ.\n\n3. **No Preemption (Không trưng dụng):**  \n   Tài nguyên chỉ có thể được giải phóng khi tiến trình sử dụng nó xong tự nguyện, không thể bị trưng dụng bởi hệ điều hành.\n\n4. **Circular Wait (Chờ vòng tròn):**  \n   Có một chuỗi các tiến trình, mỗi tiến trình trong chuỗi đang chờ tài nguyên do tiến trình tiếp theo trong chuỗi đang giữ.\n\n---\n\n**Kết luận:**  \nĐể xảy ra deadlock, **bốn điều kiện trên phải đồng thời thỏa mãn**. Đây là các điều kiện cần và đủ để xác định một tình huống deadlock trong hệ điều hành."
+      },
+      {
+        "id": "sys_v3_04",
+        "pec_at_4096": 2050,
+        "pec_at_8192": 6661,
+        "score_v3_4096": 0.0,
+        "score_v3_8192": 1.0,
+        "answer_4096": "Khi gọi hàm `fork()` trên hệ điều hành Unix/Linux, cơ chế **Copy-on-Write (CoW)** giúp tiết kiệm bộ nhớ RAM bằng cách **không sao chép toàn bộ dữ liệu của quá trình cha sang quá trình con ngay lập tức**, mà chỉ thực hiện sao chép khi có sự thay đổi (write) đến dữ liệu đó.\n\n### Cụ thể:\n\n1. **Sao chép trang (Page) khi cần thiết:**\n   - Khi `fork()` được gọi, hệ điều hành tạo một quá trình con (child process) **chia sẻ cùng một không gian địa chỉ (address space)** với quá trình cha (parent process).\n   - Các trang (page) trong bộ nhớ được chia sẻ này **không được sao chép ngay lập tức**.\n   - Thay vào đó, mỗi trang được đánh dấu là **chia sẻ** (shared) và **không được ghi (read-only)**.\n\n2. **Khi có thay đổi (write):**\n   - Nếu quá trình cha hoặc con cố gắng **ghi dữ liệu** vào một trang nào đó, hệ điều hành sẽ:\n     - **Tách (split)** trang đó khỏi các trang chia sẻ.\n     - **Sao chép trang đó** vào bộ nhớ riêng của quá trình (cha hoặc con, tùy theo nơi thực hiện thay đổi).\n     - **Ghi dữ liệu** vào bản sao riêng biệt.\n\n3. **Tiết kiệm bộ nhớ:**\n   - Trong trường hợp **không có thay đổi** nào được thực hiện sau khi gọi `fork()`, **không có sao chép dữ liệu nào xảy ra**, do đó **bộ nhớ RAM được tiết kiệm tối đa**.\n   - Chỉ khi có **thay đổi** (write) đến dữ liệu, hệ điều hành mới thực hiện sao chép, đảm bảo rằng **chỉ những phần cần thiết mới được sao chép**.\n\n---\n\n### Ví dụ minh họa:\n\nGiả sử quá trình cha có một mảng dữ liệu lớn (ví dụ: 1GB) mà không thay đổi sau khi gọi `fork()`.\n\n- **Trước khi fork():** Quá trình cha sử dụng 1GB RAM.\n- **Sau khi fork():** Quá trình con **không sao chép 1GB dữ liệu ngay lập tức**, mà chỉ chia sẻ cùng một không gian địa chỉ.\n- **Nếu quá trình cha hoặc con không thay đổi dữ liệu:** Cả hai quá trình đều sử dụng **cùng một trang bộ nhớ**, không tốn thêm RAM.\n- **Nếu quá trình cha thay đổi dữ liệu:** Hệ điều hành sẽ tạo một bản sao riêng cho quá trình cha, và trang đó sẽ không còn được chia sẻ.\n\n---\n\n### Kết luận:\n\nCơ chế **Copy-on-Write (CoW)** trong `fork()` giúp **tiết kiệm bộ nhớ RAM** bằng cách **chỉ sao chép dữ liệu khi có thay đổi**, thay vì sao chép toàn bộ dữ liệu ngay lập tức. Điều này đặc biệt hữu ích khi quá trình cha không thay đổi dữ liệu sau khi fork, giúp tối ưu hóa hiệu suất và sử dụng tài nguyên hệ thống.",
+        "answer_8192": "Khi gọi `fork()` trên hệ điều hành Unix/Linux, cơ chế **Copy-on-Write (CoW)** giúp tiết kiệm bộ nhớ RAM bằng cách sau:\n\n1. **Phân tích yêu cầu**: Khi tiến trình con được tạo ra bằng `fork()`, hệ điều hành không sao chép toàn bộ bộ nhớ của tiến trình cha ngay lập tức. Thay vào đó, cả tiến trình cha và con sẽ chia sẻ cùng một bộ nhớ vật lý ở chế độ **chỉ đọc**.\n\n2. **Kiến thức / Cơ chế áp dụng**: Chỉ khi một trong hai tiến trình (cha hoặc con) thực hiện thao tác **ghi** vào một trang bộ nhớ, hệ điều hành mới tiến hành **sao chép trang đó** sang bộ nhớ riêng cho tiến trình đó. Điều này giúp tránh việc tốn kém tài nguyên khi tạo tiến trình con.\n\n3. **Trình bày / Giải thích**: Nhờ cơ chế này, hệ điều hành tối ưu hóa việc sử dụng RAM, vì chỉ những trang bộ nhớ thực sự được thay đổi mới được sao chép, trong khi các trang chưa thay đổi vẫn được chia sẻ giữa tiến trình cha và con. Do đó, việc tạo tiến trình mới bằng `fork()` trở nên hiệu quả hơn về mặt tài nguyên."
+      },
+      {
+        "id": "sys_v3_08",
+        "pec_at_4096": 2050,
+        "pec_at_8192": 6647,
+        "score_v3_4096": 0.0,
+        "score_v3_8192": 1.0,
+        "answer_4096": "**Câu hỏi: Vì sao không được lưu mật khẩu bí mật vào phần Payload của JWT?**\n\n**Trả lời:**\n\nKhông nên lưu mật khẩu bí mật vào phần **Payload** của **JWT (JSON Web Token)** vì **Payload** là phần **không được mã hóa** (trừ khi bạn sử dụng **JWT với chữ ký (signature)** và **không mã hóa** nội dung). Điều này tạo ra **rủi ro bảo mật** như sau:\n\n---\n\n### 1. **Payload không được mã hóa (trừ khi bạn sử dụng mã hóa nội dung)**\n- **JWT có ba phần chính**: **Header**, **Payload**, và **Signature**.\n- **Header** chứa thông tin về thuật toán mã hóa và loại token.\n- **Payload** chứa **thông tin dữ liệu** (claims) như: `sub`, `exp`, `iat`, `iss`, v.v.\n- **Signature** được tạo bằng cách mã hóa **Header + Payload** với **secret key** để xác thực token.\n\n- **Payload** **không được mã hóa** (trừ khi bạn sử dụng **JWT với mã hóa nội dung** như `enc` trong header). Nếu bạn không mã hóa Payload, **nội dung trong Payload có thể bị đọc được** nếu token bị đánh cắp hoặc bị lừa để được giải mã.\n\n---\n\n### 2. **Mật khẩu là dữ liệu nhạy cảm**\n- Mật khẩu là **dữ liệu nhạy cảm** và **không nên được lưu trữ hoặc truyền dưới dạng rõ ràng**.\n- Nếu mật khẩu được lưu trong Payload, **nó có thể bị lộ** nếu token bị đánh cắp hoặc bị lừa để được giải mã.\n\n---\n\n### 3. **JWT không phải là phương tiện lưu trữ mật khẩu an toàn**\n- JWT được thiết kế để **xác thực và xác thực người dùng**, chứ không phải để **lưu trữ thông tin nhạy cảm** như mật khẩu.\n- Mật khẩu nên được **lưu trữ trong cơ sở dữ liệu với mật mã hóa hoặc hashing** (ví dụ: bcrypt, Argon2), chứ không nên được truyền hoặc lưu trong token.\n\n---\n\n### 4. **Rủi ro nếu token bị lừa để được giải mã**\n- Nếu một kẻ tấn công **lừa hệ thống để giải mã token** (ví dụ: bằng cách giả mạo một yêu cầu với token có Payload chứa mật khẩu), họ có thể **truy cập thông tin nhạy cảm**.\n\n---\n\n### 5. **JWT có thể bị giả mạo nếu không được bảo vệ đúng cách**\n- Nếu Payload chứa mật khẩu, và token bị giả mạo, kẻ tấn công có thể **truy cập tài khoản người dùng** mà không cần mật khẩu thực sự.\n\n---\n\n### ✅ Kết luận:\n**Không nên lưu mật khẩu bí mật vào Payload của JWT** vì:\n- Payload **không được mã hóa** (trừ khi bạn sử dụng mã hóa nội dung).\n- Mật khẩu là **dữ liệu nhạy cảm** và **không nên được lưu trữ hoặc truyền dưới dạng rõ ràng**.\n- JWT không phải là phương tiện an toàn để **lưu trữ mật khẩu**.\n- Việc lưu mật khẩu trong Payload **tăng nguy cơ rò rỉ thông tin nhạy cảm** nếu token bị đánh cắp hoặc giả mạo.\n\n---\n\n### ✅ Giải pháp đúng:\n- **Không lưu mật khẩu trong JWT**.\n- **Lưu mật khẩu đã mã hóa hoặc hashing** trong cơ sở dữ liệu.\n- **JWT chỉ dùng để xác thực người dùng**, không dùng để lưu trữ thông tin nhạy cảm.\n- **Sử dụng các token tạm thời (session tokens)** hoặc **refresh token** để quản lý xác thực an toàn hơn.",
+        "answer_8192": "JWT (JSON Web Token) được cấu tạo từ 3 phần: **Header**, **Payload**, và **Signature**, được phân tách bằng dấu chấm (`.`). Trong đó, **Payload** chứa thông tin về dữ liệu được truyền, như thông tin xác thực, thời gian hết hạn, v.v. Tuy nhiên, **Payload** được mã hóa bằng **Base64Url** (không phải mã hóa bí mật), do đó **không an toàn để lưu mật khẩu** hay các thông tin nhạy cảm vào đây.\n\n### Lý do không nên lưu mật khẩu vào Payload của JWT:\n\n1. **Payload không được mã hóa bí mật**:\n   - Payload được mã hóa bằng **Base64Url**, một dạng mã hóa **không bảo mật**. Điều này có nghĩa là nội dung trong Payload có thể bị giải mã dễ dàng nếu ai đó truy cập được token.\n\n2. **Thông tin trong Payload có thể bị lộ**:\n   - Nếu mật khẩu được lưu trong Payload, nó có thể bị đọc được nếu token bị đánh cắp hoặc bị lừa người dùng cung cấp token.\n\n3. **JWT không phải là phương thức lưu trữ an toàn**:\n   - JWT được thiết kế để truyền thông tin, không phải để lưu trữ dữ liệu nhạy cảm. Việc lưu mật khẩu trong Payload vi phạm nguyên tắc bảo mật của JWT.\n\n### Kết luận:\nMật khẩu nên được lưu trữ ở nơi an toàn như **cơ sở dữ liệu** hoặc **hệ thống xác thực**, thay vì lưu trong Payload của JWT. Payload chỉ nên chứa thông tin công khai hoặc không nhạy cảm."
+      }
+    ]
+  },
+  "item4_phase1_matrix_at_8192": {
+    "old_phase1_present": true,
+    "reorder_flips_at_8192": {
+      "k=5": {
+        "wrong_to_right": [
+          "ml_08"
+        ],
+        "right_to_wrong": [
+          "sys_05"
+        ],
+        "net": 0
+      },
+      "k=8": {
+        "wrong_to_right": [],
+        "right_to_wrong": [],
+        "net": 0
+      },
+      "k=16": {
+        "wrong_to_right": [
+          "sys_09"
+        ],
+        "right_to_wrong": [],
+        "net": 1
+      },
+      "k=20": {
+        "wrong_to_right": [
+          "sys_09"
+        ],
+        "right_to_wrong": [
+          "sys_03"
+        ],
+        "net": 0
+      }
+    },
+    "cells": {
+      "k=5_reorder=off": {
+        "k": 5,
+        "reorder": false,
+        "num_ctx": 8192,
+        "max_prompt_eval_count": 662,
+        "truncated_count": 0,
+        "hit_at_k": 0.9667,
+        "mrr": 0.6944,
+        "answer_accuracy_v2": 0.9167,
+        "answer_accuracy_v3": 0.9444,
+        "answer_accuracy_legacy": 0.8611,
+        "generation_p50_ms": 1944.017,
+        "generation_p95_ms": 3573.638,
+        "watch_questions": {
+          "ml_08": {
+            "v2": 0.0,
+            "v3": 0.0,
+            "gold_rank": 3,
+            "gold_prompt_pos": 3,
+            "pec": 536
+          },
+          "math_03": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 3,
+            "gold_prompt_pos": 3,
+            "pec": 588
+          },
+          "math_05": {
+            "v2": 0.0,
+            "v3": 1.0,
+            "gold_rank": null,
+            "gold_prompt_pos": null,
+            "pec": 600
+          },
+          "sys_03": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 2,
+            "gold_prompt_pos": 2,
+            "pec": 542
+          },
+          "sys_05": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 1,
+            "gold_prompt_pos": 1,
+            "pec": 492
+          },
+          "sys_09": {
+            "v2": 0.0,
+            "v3": 0.0,
+            "gold_rank": 2,
+            "gold_prompt_pos": 2,
+            "pec": 565
+          }
+        }
+      },
+      "k=5_reorder=on": {
+        "k": 5,
+        "reorder": true,
+        "num_ctx": 8192,
+        "max_prompt_eval_count": 662,
+        "truncated_count": 0,
+        "hit_at_k": 0.9667,
+        "mrr": 0.6944,
+        "answer_accuracy_v2": 0.9167,
+        "answer_accuracy_v3": 0.9444,
+        "answer_accuracy_legacy": 0.8333,
+        "generation_p50_ms": 1993.477,
+        "generation_p95_ms": 3454.636,
+        "watch_questions": {
+          "ml_08": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 3,
+            "gold_prompt_pos": 2,
+            "pec": 536
+          },
+          "math_03": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 3,
+            "gold_prompt_pos": 2,
+            "pec": 588
+          },
+          "math_05": {
+            "v2": 0.0,
+            "v3": 1.0,
+            "gold_rank": null,
+            "gold_prompt_pos": null,
+            "pec": 600
+          },
+          "sys_03": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 2,
+            "gold_prompt_pos": 5,
+            "pec": 542
+          },
+          "sys_05": {
+            "v2": 0.0,
+            "v3": 0.0,
+            "gold_rank": 1,
+            "gold_prompt_pos": 1,
+            "pec": 492
+          },
+          "sys_09": {
+            "v2": 0.0,
+            "v3": 0.0,
+            "gold_rank": 2,
+            "gold_prompt_pos": 5,
+            "pec": 565
+          }
+        }
+      },
+      "k=8_reorder=off": {
+        "k": 8,
+        "reorder": false,
+        "num_ctx": 8192,
+        "max_prompt_eval_count": 901,
+        "truncated_count": 0,
+        "hit_at_k": 0.9667,
+        "mrr": 0.6944,
+        "answer_accuracy_v2": 0.9722,
+        "answer_accuracy_v3": 0.9722,
+        "answer_accuracy_legacy": 0.8333,
+        "generation_p50_ms": 2261.349,
+        "generation_p95_ms": 3598.579,
+        "watch_questions": {
+          "ml_08": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 3,
+            "gold_prompt_pos": 3,
+            "pec": 793
+          },
+          "math_03": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 3,
+            "gold_prompt_pos": 3,
+            "pec": 829
+          },
+          "math_05": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": null,
+            "gold_prompt_pos": null,
+            "pec": 823
+          },
+          "sys_03": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 2,
+            "gold_prompt_pos": 2,
+            "pec": 745
+          },
+          "sys_05": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 1,
+            "gold_prompt_pos": 1,
+            "pec": 695
+          },
+          "sys_09": {
+            "v2": 0.0,
+            "v3": 0.0,
+            "gold_rank": 2,
+            "gold_prompt_pos": 2,
+            "pec": 785
+          }
+        }
+      },
+      "k=8_reorder=on": {
+        "k": 8,
+        "reorder": true,
+        "num_ctx": 8192,
+        "max_prompt_eval_count": 901,
+        "truncated_count": 0,
+        "hit_at_k": 0.9667,
+        "mrr": 0.6944,
+        "answer_accuracy_v2": 0.9722,
+        "answer_accuracy_v3": 0.9722,
+        "answer_accuracy_legacy": 0.8333,
+        "generation_p50_ms": 2119.886,
+        "generation_p95_ms": 4419.26,
+        "watch_questions": {
+          "ml_08": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 3,
+            "gold_prompt_pos": 2,
+            "pec": 793
+          },
+          "math_03": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 3,
+            "gold_prompt_pos": 2,
+            "pec": 829
+          },
+          "math_05": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": null,
+            "gold_prompt_pos": null,
+            "pec": 823
+          },
+          "sys_03": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 2,
+            "gold_prompt_pos": 8,
+            "pec": 745
+          },
+          "sys_05": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 1,
+            "gold_prompt_pos": 1,
+            "pec": 695
+          },
+          "sys_09": {
+            "v2": 0.0,
+            "v3": 0.0,
+            "gold_rank": 2,
+            "gold_prompt_pos": 8,
+            "pec": 785
+          }
+        }
+      },
+      "k=16_reorder=off": {
+        "k": 16,
+        "reorder": false,
+        "num_ctx": 8192,
+        "max_prompt_eval_count": 1600,
+        "truncated_count": 0,
+        "hit_at_k": 1.0,
+        "mrr": 0.6972,
+        "answer_accuracy_v2": 0.9722,
+        "answer_accuracy_v3": 0.9722,
+        "answer_accuracy_legacy": 0.8056,
+        "generation_p50_ms": 2852.053,
+        "generation_p95_ms": 4300.73,
+        "watch_questions": {
+          "ml_08": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 3,
+            "gold_prompt_pos": 3,
+            "pec": 1417
+          },
+          "math_03": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 3,
+            "gold_prompt_pos": 3,
+            "pec": 1465
+          },
+          "math_05": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 12,
+            "gold_prompt_pos": 12,
+            "pec": 1516
+          },
+          "sys_03": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 2,
+            "gold_prompt_pos": 2,
+            "pec": 1334
+          },
+          "sys_05": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 1,
+            "gold_prompt_pos": 1,
+            "pec": 1290
+          },
+          "sys_09": {
+            "v2": 0.0,
+            "v3": 0.0,
+            "gold_rank": 2,
+            "gold_prompt_pos": 2,
+            "pec": 1402
+          }
+        }
+      },
+      "k=16_reorder=on": {
+        "k": 16,
+        "reorder": true,
+        "num_ctx": 8192,
+        "max_prompt_eval_count": 1600,
+        "truncated_count": 0,
+        "hit_at_k": 1.0,
+        "mrr": 0.6972,
+        "answer_accuracy_v2": 1.0,
+        "answer_accuracy_v3": 1.0,
+        "answer_accuracy_legacy": 0.8056,
+        "generation_p50_ms": 2625.124,
+        "generation_p95_ms": 4713.14,
+        "watch_questions": {
+          "ml_08": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 3,
+            "gold_prompt_pos": 2,
+            "pec": 1417
+          },
+          "math_03": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 3,
+            "gold_prompt_pos": 2,
+            "pec": 1465
+          },
+          "math_05": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 12,
+            "gold_prompt_pos": 11,
+            "pec": 1516
+          },
+          "sys_03": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 2,
+            "gold_prompt_pos": 16,
+            "pec": 1334
+          },
+          "sys_05": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 1,
+            "gold_prompt_pos": 1,
+            "pec": 1290
+          },
+          "sys_09": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 2,
+            "gold_prompt_pos": 16,
+            "pec": 1402
+          }
+        }
+      },
+      "k=20_reorder=off": {
+        "k": 20,
+        "reorder": false,
+        "num_ctx": 8192,
+        "max_prompt_eval_count": 1936,
+        "truncated_count": 0,
+        "hit_at_k": 1.0,
+        "mrr": 0.6972,
+        "answer_accuracy_v2": 0.9722,
+        "answer_accuracy_v3": 0.9722,
+        "answer_accuracy_legacy": 0.8333,
+        "generation_p50_ms": 2803.18,
+        "generation_p95_ms": 4636.178,
+        "watch_questions": {
+          "ml_08": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 3,
+            "gold_prompt_pos": 3,
+            "pec": 1736
+          },
+          "math_03": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 3,
+            "gold_prompt_pos": 3,
+            "pec": 1810
+          },
+          "math_05": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 12,
+            "gold_prompt_pos": 12,
+            "pec": 1936
+          },
+          "sys_03": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 2,
+            "gold_prompt_pos": 2,
+            "pec": 1604
+          },
+          "sys_05": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 1,
+            "gold_prompt_pos": 1,
+            "pec": 1581
+          },
+          "sys_09": {
+            "v2": 0.0,
+            "v3": 0.0,
+            "gold_rank": 2,
+            "gold_prompt_pos": 2,
+            "pec": 1672
+          }
+        }
+      },
+      "k=20_reorder=on": {
+        "k": 20,
+        "reorder": true,
+        "num_ctx": 8192,
+        "max_prompt_eval_count": 1936,
+        "truncated_count": 0,
+        "hit_at_k": 1.0,
+        "mrr": 0.6972,
+        "answer_accuracy_v2": 0.9722,
+        "answer_accuracy_v3": 0.9722,
+        "answer_accuracy_legacy": 0.7778,
+        "generation_p50_ms": 2904.355,
+        "generation_p95_ms": 4900.43,
+        "watch_questions": {
+          "ml_08": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 3,
+            "gold_prompt_pos": 2,
+            "pec": 1736
+          },
+          "math_03": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 3,
+            "gold_prompt_pos": 2,
+            "pec": 1810
+          },
+          "math_05": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 12,
+            "gold_prompt_pos": 15,
+            "pec": 1936
+          },
+          "sys_03": {
+            "v2": 0.0,
+            "v3": 0.0,
+            "gold_rank": 2,
+            "gold_prompt_pos": 20,
+            "pec": 1604
+          },
+          "sys_05": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 1,
+            "gold_prompt_pos": 1,
+            "pec": 1581
+          },
+          "sys_09": {
+            "v2": 1.0,
+            "v3": 1.0,
+            "gold_rank": 2,
+            "gold_prompt_pos": 20,
+            "pec": 1672
+          }
+        }
+      }
+    }
+  },
+  "item4_grounding_fp_at_8192": {
+    "eligible_grounded_correct_at_8192": 57,
+    "false_positives": 2,
+    "false_positive_rate": 0.0351,
+    "false_positive_ids": [
+      "sys_v3_02",
+      "sys_v3_10"
+    ],
+    "p50_ms": 1.285,
+    "p95_ms": 2.689
+  }
+}

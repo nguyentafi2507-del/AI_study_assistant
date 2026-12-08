@@ -68,7 +68,7 @@
 
 ## 5. Kết quả kiểm tra cuối (mọi cờ mới TẮT)
 
-- `pytest tests/ -v`: **49 passed, 0 failed** (41 test cũ nguyên vẹn + 4 test `test_diagnose_rag.py` + 4 test `test_prompt_stats.py`).
+- `pytest tests/ -v`: **49 passed, 0 failed** (41 test cũ nguyên vẹn = 40 test tại cuối `integration/papers-final` `151b6ba` + 1 test `test_bkt_embedding_label_verification_and_fault_tolerance` thêm ở `fix/papers-followup` `a42c9c6`, cộng thêm 4 test `test_diagnose_rag.py` + 4 test `test_prompt_stats.py`; sau `fix/numctx-followup` tổng là **51 passed** với 0 test cũ bị sửa/xóa).
 - `npx tsc --noEmit`: **0 lỗi**.
 - Offline benchmark cũ so `benchmarks/baseline.json`: **`+0.0 pp`** (0 câu đổi trạng thái; Hit@8=96.7%, MRR=0.6944).
 

@@ -1,0 +1,2937 @@
+{
+  "timestamp_utc": "2026-12-08T13:57:12.863618+00:00",
+  "dataset_version": "3.0",
+  "total_chunks": 349,
+  "retrieval_backend": "qdrant+qwen3-embedding:0.6b",
+  "temperature": 0.0,
+  "num_ctx": 4096,
+  "evaluation_mode": "live_end_to_end",
+  "model_info": {
+    "provider": "ollama",
+    "model": "qwen3:8b"
+  },
+  "runs": 1,
+  "flags": {
+    "RAG_CONTEXT_REORDER": false,
+    "RAG_CONTEXT_TOP_K": 8,
+    "BKT_ENABLED": false,
+    "RERANKER_MODE": "rule",
+    "SELF_RAG_RELEVANCE_GRADING": false,
+    "SELF_RAG_GROUNDING_CHECK": false
+  },
+  "metrics": {
+    "total_questions": 66,
+    "answerable_questions": 61,
+    "unanswerable_questions": 5,
+    "latex_questions": 31,
+    "rank_distribution": {
+      "rank_1": 35,
+      "rank_2": 15,
+      "rank_3_to_7": 10,
+      "rank_8_plus_or_miss": 1
+    },
+    "grounded_without_gold_chunk": [],
+    "total_llm_calls": 66,
+    "hit_at_k": 0.9836,
+    "recall_at_k": 0.9836,
+    "mrr": 0.7433,
+    "answer_accuracy": 0.8788,
+    "answer_accuracy_legacy": 0.8788,
+    "answer_accuracy_v2": 0.9242,
+    "answer_accuracy_v3": 0.9394,
+    "latex_answer_accuracy": 1.0,
+    "latex_answer_accuracy_v2": 1.0,
+    "grounding_rate": 0.9394,
+    "unanswerable_abstention_rate": 1.0,
+    "retrieval_p50_ms": 66.922,
+    "retrieval_p95_ms": 116.429,
+    "generation_p50_ms": 2710.977,
+    "generation_p95_ms": 4165.907,
+    "total_p50_ms": 2793.541,
+    "total_p95_ms": 4360.805,
+    "avg_llm_calls_per_turn": 1.0
+  },
+  "summary_stats": {
+    "hit_at_k": {
+      "mean": 0.9836,
+      "std": 0.0
+    },
+    "recall_at_k": {
+      "mean": 0.9836,
+      "std": 0.0
+    },
+    "mrr": {
+      "mean": 0.7433,
+      "std": 0.0
+    },
+    "answer_accuracy": {
+      "mean": 0.8788,
+      "std": 0.0
+    },
+    "answer_accuracy_legacy": {
+      "mean": 0.8788,
+      "std": 0.0
+    },
+    "answer_accuracy_v2": {
+      "mean": 0.9242,
+      "std": 0.0
+    },
+    "answer_accuracy_v3": {
+      "mean": 0.9394,
+      "std": 0.0
+    },
+    "latex_answer_accuracy": {
+      "mean": 1.0,
+      "std": 0.0
+    },
+    "latex_answer_accuracy_v2": {
+      "mean": 1.0,
+      "std": 0.0
+    },
+    "grounding_rate": {
+      "mean": 0.9394,
+      "std": 0.0
+    },
+    "unanswerable_abstention_rate": {
+      "mean": 1.0,
+      "std": 0.0
+    },
+    "retrieval_p50_ms": {
+      "mean": 66.922,
+      "std": 0.0
+    },
+    "retrieval_p95_ms": {
+      "mean": 116.429,
+      "std": 0.0
+    },
+    "generation_p50_ms": {
+      "mean": 2710.977,
+      "std": 0.0
+    },
+    "generation_p95_ms": {
+      "mean": 4165.907,
+      "std": 0.0
+    },
+    "total_p50_ms": {
+      "mean": 2793.541,
+      "std": 0.0
+    },
+    "total_p95_ms": {
+      "mean": 4360.805,
+      "std": 0.0
+    },
+    "avg_llm_calls_per_turn": {
+      "mean": 1.0,
+      "std": 0.0
+    }
+  },
+  "per_run_metrics": [
+    {
+      "run": 1,
+      "total_questions": 66,
+      "answerable_questions": 61,
+      "unanswerable_questions": 5,
+      "latex_questions": 31,
+      "hit_at_k": 0.9836,
+      "recall_at_k": 0.9836,
+      "mrr": 0.7433,
+      "rank_distribution": {
+        "rank_1": 35,
+        "rank_2": 15,
+        "rank_3_to_7": 10,
+        "rank_8_plus_or_miss": 1
+      },
+      "answer_accuracy": 0.8788,
+      "answer_accuracy_legacy": 0.8788,
+      "answer_accuracy_v2": 0.9242,
+      "answer_accuracy_v3": 0.9394,
+      "latex_answer_accuracy": 1.0,
+      "latex_answer_accuracy_v2": 1.0,
+      "grounding_rate": 0.9394,
+      "grounded_without_gold_chunk": [],
+      "unanswerable_abstention_rate": 1.0,
+      "retrieval_p50_ms": 66.922,
+      "retrieval_p95_ms": 116.429,
+      "generation_p50_ms": 2710.977,
+      "generation_p95_ms": 4165.907,
+      "total_p50_ms": 2793.541,
+      "total_p95_ms": 4360.805,
+      "avg_llm_calls_per_turn": 1.0,
+      "total_llm_calls": 66
+    }
+  ],
+  "per_question": [
+    {
+      "id": "ml_01",
+      "workspace_id": "ws_ml",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": true,
+      "gold_rank": 2,
+      "gold_prompt_pos": 2,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.5,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 109.775,
+      "generation_ms": 13978.782,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 854,
+      "eval_count": 110,
+      "answer": "Khi bước nhảy học ($\\eta$) quá lớn, quá trình cập nhật trọng số dao động mạnh quanh điểm cực tiểu hoặc thậm chí phân kỳ; nếu $\\eta$ quá nhỏ, hội tụ rất chậm. Công thức cập nhật trọng số theo Gradient Descent là: $\\theta_{t+1} = \\theta_t - \\eta \\nabla_\\theta L(\\theta_t)$ (trích dẫn từ **Giao_trinh_Machine_Learning_Co_Ban.pdf**, trang 3).",
+      "answer_preview": "Khi bước nhảy học ($\\eta$) quá lớn, quá trình cập nhật trọng số dao động mạnh quanh điểm cực tiểu hoặc thậm chí phân kỳ; nếu $\\eta$ quá nhỏ, hội tụ rất chậm. Công thức cập nhật trọng số theo Gradient Descent là: $\\theta_{t+1} = \\theta_t - \\",
+      "top_retrieved": [
+        {
+          "doc": "ml_foundations",
+          "page": 33,
+          "score": 0.7034
+        },
+        {
+          "doc": "ml_foundations",
+          "page": 3,
+          "score": 0.6938
+        },
+        {
+          "doc": "dl_transformers",
+          "page": 32,
+          "score": 0.6741
+        }
+      ]
+    },
+    {
+      "id": "ml_02",
+      "workspace_id": "ws_ml",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": true,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 1840.332,
+      "generation_ms": 3435.809,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 911,
+      "eval_count": 121,
+      "answer": "Công thức nghiệm đóng Normal Equation của hồi quy tuyến tính là $w = (X^T X)^{-1} X^T y$ (trích dẫn từ Giao_trinh_Machine_Learning_Co_Ban.pdf, trang 2). Hàm mất mát MSE là $L(w, b) = \\frac{1}{N} \\sum_{i=1}^N (y_i - \\hat{y}_i)^2$ (trích dẫn từ Giao_trinh_Machine_Learning_Co_Ban.pdf, trang 2).",
+      "answer_preview": "Công thức nghiệm đóng Normal Equation của hồi quy tuyến tính là $w = (X^T X)^{-1} X^T y$ (trích dẫn từ Giao_trinh_Machine_Learning_Co_Ban.pdf, trang 2). Hàm mất mát MSE là $L(w, b) = \\frac{1}{N} \\sum_{i=1}^N (y_i - \\hat{y}_i)^2$ (trích dẫn ",
+      "top_retrieved": [
+        {
+          "doc": "ml_foundations",
+          "page": 2,
+          "score": 0.8
+        },
+        {
+          "doc": "ml_foundations",
+          "page": 5,
+          "score": 0.6818
+        },
+        {
+          "doc": "dl_transformers",
+          "page": 1,
+          "score": 0.6639
+        }
+      ]
+    },
+    {
+      "id": "ml_03",
+      "workspace_id": "ws_ml",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": false,
+      "gold_rank": 2,
+      "gold_prompt_pos": 2,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.5,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 103.058,
+      "generation_ms": 4232.918,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 842,
+      "eval_count": 156,
+      "answer": "Mô hình đạt điểm rất cao lúc huấn luyện nhưng lại tệ hẳn trên tập kiểm định do hiện tượng **overfitting**, tức là mô hình học quá khớp nhiễu trên tập huấn luyện, dẫn đến sai số train rất thấp nhưng sai số validation cao (trích dẫn từ **Giao_trinh_Machine_Learning_Co_Ban.pdf**, trang 4).  \n\nCác cách khắc phục tình trạng này bao gồm:  \n- **L1/L2 Regularization**  \n- **Dropout**  \n- **Early Stopping**  \n- **Tăng cường dữ liệu (Data Augmentation)**  \n(trích dẫn từ **Giao_trinh_Machine_Learning_Co_Ban.pdf**, trang 4).",
+      "answer_preview": "Mô hình đạt điểm rất cao lúc huấn luyện nhưng lại tệ hẳn trên tập kiểm định do hiện tượng **overfitting**, tức là mô hình học quá khớp nhiễu trên tập huấn luyện, dẫn đến sai số train rất thấp nhưng sai số validation cao (trích dẫn từ **Giao",
+      "top_retrieved": [
+        {
+          "doc": "ml_foundations",
+          "page": 34,
+          "score": 0.7345
+        },
+        {
+          "doc": "ml_foundations",
+          "page": 4,
+          "score": 0.6991
+        },
+        {
+          "doc": "ml_foundations",
+          "page": 17,
+          "score": 0.6791
+        }
+      ]
+    },
+    {
+      "id": "ml_04",
+      "workspace_id": "ws_ml",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": true,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 91.991,
+      "generation_ms": 3840.563,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 938,
+      "eval_count": 138,
+      "answer": "Hàm ép đầu ra về khoảng $(0, 1)$ là hàm sigmoid $\\sigma(z) = \\frac{1}{1 + e^{-z}}$ (trích dẫn từ [Giao_trinh_Machine_Learning_Co_Ban.pdf, trang 5]). Hàm phạt tiêu chuẩn là Binary Cross-Entropy: $L = -\\frac{1}{N}\\sum [y_i \\log(\\hat{y}_i) + (1-y_i)\\log(1-\\hat{y}_i)]$ (trích dẫn từ [Giao_trinh_Machine_Learning_Co_Ban.pdf, trang 5]).",
+      "answer_preview": "Hàm ép đầu ra về khoảng $(0, 1)$ là hàm sigmoid $\\sigma(z) = \\frac{1}{1 + e^{-z}}$ (trích dẫn từ [Giao_trinh_Machine_Learning_Co_Ban.pdf, trang 5]). Hàm phạt tiêu chuẩn là Binary Cross-Entropy: $L = -\\frac{1}{N}\\sum [y_i \\log(\\hat{y}_i) + (",
+      "top_retrieved": [
+        {
+          "doc": "ml_foundations",
+          "page": 5,
+          "score": 0.7154
+        },
+        {
+          "doc": "ml_foundations",
+          "page": 1,
+          "score": 0.7025
+        },
+        {
+          "doc": "ml_foundations",
+          "page": 20,
+          "score": 0.6705
+        }
+      ]
+    },
+    {
+      "id": "ml_05",
+      "workspace_id": "ws_ml",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": true,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 66.97,
+      "generation_ms": 2914.685,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 877,
+      "eval_count": 99,
+      "answer": "Decision Tree dùng các độ đo bất thuần khiết như Entropy $H(S) = -\\sum p_c \\log_2 p_c$ hoặc chỉ số Gini $G(S) = 1 - \\sum p_c^2$ để chia nhánh (Nguồn: Giao_trinh_Machine_Learning_Co_Ban.pdf, trang 6). Information Gain đo mức giảm Entropy sau khi tách tập dữ liệu theo một thuộc tính.",
+      "answer_preview": "Decision Tree dùng các độ đo bất thuần khiết như Entropy $H(S) = -\\sum p_c \\log_2 p_c$ hoặc chỉ số Gini $G(S) = 1 - \\sum p_c^2$ để chia nhánh (Nguồn: Giao_trinh_Machine_Learning_Co_Ban.pdf, trang 6). Information Gain đo mức giảm Entropy sau",
+      "top_retrieved": [
+        {
+          "doc": "ml_foundations",
+          "page": 6,
+          "score": 0.76
+        },
+        {
+          "doc": "ml_foundations",
+          "page": 22,
+          "score": 0.666
+        },
+        {
+          "doc": "ml_advanced_ocr",
+          "page": 2,
+          "score": 0.6539
+        }
+      ]
+    },
+    {
+      "id": "ml_06",
+      "workspace_id": "ws_ml",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": true,
+      "gold_rank": 4,
+      "gold_prompt_pos": 4,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.25,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 99.19,
+      "generation_ms": 3964.875,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 916,
+      "eval_count": 143,
+      "answer": "Khi tỷ lệ hai lớp dữ liệu lệch nhau rất mạnh, chỉ số Accuracy bị đánh lừa vì nó có thể đạt giá trị cao dù mô hình bỏ sót hoàn toàn lớp thiểu số. Ví dụ, với 98% mẫu âm, dự đoán toàn bộ lớp âm vẫn đạt Accuracy 98%. Nên thay bằng thước đo kết hợp như Precision, Recall, F1-Score, hoặc PR-AUC (theo tài liệu [Giao_trinh_Machine_Learning_Co_Ban.pdf, trang 8] và [Học máy Thực hành & Kiến trúc Sâu (Bản scan OCR mở rộng), trang 4]).",
+      "answer_preview": "Khi tỷ lệ hai lớp dữ liệu lệch nhau rất mạnh, chỉ số Accuracy bị đánh lừa vì nó có thể đạt giá trị cao dù mô hình bỏ sót hoàn toàn lớp thiểu số. Ví dụ, với 98% mẫu âm, dự đoán toàn bộ lớp âm vẫn đạt Accuracy 98%. Nên thay bằng thước đo kết ",
+      "top_retrieved": [
+        {
+          "doc": "ml_foundations",
+          "page": 32,
+          "score": 0.7138
+        },
+        {
+          "doc": "ml_advanced_ocr",
+          "page": 4,
+          "score": 0.6853
+        },
+        {
+          "doc": "ml_foundations",
+          "page": 25,
+          "score": 0.6846
+        }
+      ]
+    },
+    {
+      "id": "ml_07",
+      "workspace_id": "ws_ml",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": true,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 80.875,
+      "generation_ms": 2110.093,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 775,
+      "eval_count": 68,
+      "answer": "Công thức Scaled Dot-Product Attention trong kiến trúc Transformer là $\\text{Attention}(Q, K, V) = \\text{softmax}\\left(\\frac{Q K^T}{\\sqrt{d_k}}\\right) V$ (Nguồn: Deep_Learning_va_Transformer.pdf, trang 5).",
+      "answer_preview": "Công thức Scaled Dot-Product Attention trong kiến trúc Transformer là $\\text{Attention}(Q, K, V) = \\text{softmax}\\left(\\frac{Q K^T}{\\sqrt{d_k}}\\right) V$ (Nguồn: Deep_Learning_va_Transformer.pdf, trang 5).",
+      "top_retrieved": [
+        {
+          "doc": "dl_transformers",
+          "page": 5,
+          "score": 0.825
+        },
+        {
+          "doc": "dl_transformers",
+          "page": 6,
+          "score": 0.7403
+        },
+        {
+          "doc": "dl_transformers",
+          "page": 16,
+          "score": 0.6713
+        }
+      ]
+    },
+    {
+      "id": "ml_08",
+      "workspace_id": "ws_ml",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": true,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 93.621,
+      "generation_ms": 3068.346,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 861,
+      "eval_count": 106,
+      "answer": "Nếu không chia cho $\\sqrt{d_k}$ trước khi tính softmax trong cơ chế chú ý, gradient sẽ gặp trục trặc **bùng nổ gradient** (Exploding Gradient), do tích vô hướng $Q K^T$ có phương sai quá lớn khi $d_k$ lớn, khiến hàm softmax rơi vào vùng bão hòa với gradient gần bằng 0, làm khó tối ưu mô hình. (Trích dẫn: Deep_Learning_va_Transformer.pdf, trang 6)",
+      "answer_preview": "Nếu không chia cho $\\sqrt{d_k}$ trước khi tính softmax trong cơ chế chú ý, gradient sẽ gặp trục trặc **bùng nổ gradient** (Exploding Gradient), do tích vô hướng $Q K^T$ có phương sai quá lớn khi $d_k$ lớn, khiến hàm softmax rơi vào vùng bão",
+      "top_retrieved": [
+        {
+          "doc": "dl_transformers",
+          "page": 6,
+          "score": 0.6692
+        },
+        {
+          "doc": "dl_transformers",
+          "page": 19,
+          "score": 0.6568
+        },
+        {
+          "doc": "ml_advanced_ocr",
+          "page": 20,
+          "score": 0.6449
+        }
+      ]
+    },
+    {
+      "id": "ml_09",
+      "workspace_id": "ws_ml",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": true,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 76.369,
+      "generation_ms": 2096.064,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 821,
+      "eval_count": 69,
+      "answer": "Hàm kích hoạt ReLU khắc phục được nhược điểm của Sigmoid là hiện tượng triệt tiêu đạo hàm (Vanishing Gradient) ở miền dương, nhưng có thể làm nơ-ron bị chết khi đầu vào luôn âm (trích dẫn từ [Deep_Learning_va_Transformer.pdf, trang 2]).",
+      "answer_preview": "Hàm kích hoạt ReLU khắc phục được nhược điểm của Sigmoid là hiện tượng triệt tiêu đạo hàm (Vanishing Gradient) ở miền dương, nhưng có thể làm nơ-ron bị chết khi đầu vào luôn âm (trích dẫn từ [Deep_Learning_va_Transformer.pdf, trang 2]).",
+      "top_retrieved": [
+        {
+          "doc": "dl_transformers",
+          "page": 2,
+          "score": 0.78
+        },
+        {
+          "doc": "dl_transformers",
+          "page": 32,
+          "score": 0.67
+        },
+        {
+          "doc": "dl_transformers",
+          "page": 12,
+          "score": 0.6408
+        }
+      ]
+    },
+    {
+      "id": "ml_10",
+      "workspace_id": "ws_ml",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": false,
+      "gold_rank": 2,
+      "gold_prompt_pos": 2,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.5,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 133.942,
+      "generation_ms": 2073.626,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 748,
+      "eval_count": 71,
+      "answer": "Để biết thứ tự đứng trước sau của các token, mô hình Transformer sử dụng Positional Encoding được cộng vào embedding đầu vào bằng các hàm sin và cos ở các tần số khác nhau để cung cấp thông tin thứ tự vị trí của từng token (Nguồn: Deep_Learning_va_Transformer.pdf, trang 8).",
+      "answer_preview": "Để biết thứ tự đứng trước sau của các token, mô hình Transformer sử dụng Positional Encoding được cộng vào embedding đầu vào bằng các hàm sin và cos ở các tần số khác nhau để cung cấp thông tin thứ tự vị trí của từng token (Nguồn: Deep_Lear",
+      "top_retrieved": [
+        {
+          "doc": "dl_transformers",
+          "page": 33,
+          "score": 0.7962
+        },
+        {
+          "doc": "dl_transformers",
+          "page": 8,
+          "score": 0.7057
+        },
+        {
+          "doc": "dl_transformers",
+          "page": 18,
+          "score": 0.6636
+        }
+      ]
+    },
+    {
+      "id": "ml_11",
+      "workspace_id": "ws_ml",
+      "answerable": false,
+      "paraphrased": false,
+      "has_latex": false,
+      "gold_rank": null,
+      "gold_prompt_pos": null,
+      "hit_at_k": null,
+      "reciprocal_rank": null,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": true,
+      "retrieval_ms": 75.804,
+      "generation_ms": 856.187,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 866,
+      "eval_count": 17,
+      "answer": "Tài liệu trong phạm vi đã chọn không đề cập đến nội dung này.",
+      "answer_preview": "Tài liệu trong phạm vi đã chọn không đề cập đến nội dung này.",
+      "top_retrieved": [
+        {
+          "doc": "dl_transformers",
+          "page": 5,
+          "score": 0.6833
+        },
+        {
+          "doc": "ml_advanced_ocr",
+          "page": 15,
+          "score": 0.6171
+        },
+        {
+          "doc": "dl_transformers",
+          "page": 24,
+          "score": 0.5886
+        }
+      ]
+    },
+    {
+      "id": "ml_12",
+      "workspace_id": "ws_ml",
+      "answerable": false,
+      "paraphrased": false,
+      "has_latex": false,
+      "gold_rank": null,
+      "gold_prompt_pos": null,
+      "hit_at_k": null,
+      "reciprocal_rank": null,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": true,
+      "retrieval_ms": 76.552,
+      "generation_ms": 821.383,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 947,
+      "eval_count": 17,
+      "answer": "Tài liệu trong phạm vi đã chọn không đề cập đến nội dung này.",
+      "answer_preview": "Tài liệu trong phạm vi đã chọn không đề cập đến nội dung này.",
+      "top_retrieved": [
+        {
+          "doc": "ml_advanced_ocr",
+          "page": 17,
+          "score": 0.7105
+        },
+        {
+          "doc": "ml_foundations",
+          "page": 3,
+          "score": 0.6556
+        },
+        {
+          "doc": "ml_foundations",
+          "page": 19,
+          "score": 0.626
+        }
+      ]
+    },
+    {
+      "id": "math_01",
+      "workspace_id": "ws_math",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": true,
+      "gold_rank": 2,
+      "gold_prompt_pos": 2,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.5,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 51.2,
+      "generation_ms": 1709.511,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 928,
+      "eval_count": 51,
+      "answer": "Hệ số góc của tiếp tuyến đồ thị tại điểm $(x_0, f(x_0))$ (trích dẫn từ [Giai_tich_1_Dao_ham_Tich_phan.pdf, trang 1]).",
+      "answer_preview": "Hệ số góc của tiếp tuyến đồ thị tại điểm $(x_0, f(x_0))$ (trích dẫn từ [Giai_tich_1_Dao_ham_Tich_phan.pdf, trang 1]).",
+      "top_retrieved": [
+        {
+          "doc": "calculus_1",
+          "page": 33,
+          "score": 0.7468
+        },
+        {
+          "doc": "calculus_1",
+          "page": 1,
+          "score": 0.7435
+        },
+        {
+          "doc": "calculus_1",
+          "page": 11,
+          "score": 0.655
+        }
+      ]
+    },
+    {
+      "id": "math_02",
+      "workspace_id": "ws_math",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": true,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 71.499,
+      "generation_ms": 1901.855,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 859,
+      "eval_count": 61,
+      "answer": "Quy tắc L'Hôpital áp dụng cho dạng vô định $\\frac{0}{0}$ hoặc $\\frac{\\infty}{\\infty}$ (trích dẫn từ [Giai_tich_1_Dao_ham_Tich_phan.pdf, trang 2]).",
+      "answer_preview": "Quy tắc L'Hôpital áp dụng cho dạng vô định $\\frac{0}{0}$ hoặc $\\frac{\\infty}{\\infty}$ (trích dẫn từ [Giai_tich_1_Dao_ham_Tich_phan.pdf, trang 2]).",
+      "top_retrieved": [
+        {
+          "doc": "calculus_1",
+          "page": 2,
+          "score": 0.7636
+        },
+        {
+          "doc": "calculus_1",
+          "page": 13,
+          "score": 0.754
+        },
+        {
+          "doc": "calculus_1",
+          "page": 14,
+          "score": 0.7173
+        }
+      ]
+    },
+    {
+      "id": "math_03",
+      "workspace_id": "ws_math",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": true,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 105.209,
+      "generation_ms": 1768.064,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 838,
+      "eval_count": 56,
+      "answer": "Công thức tích phân từng phần $\\int u \\, dv = u v - \\int v \\, du$ (trang 3) nên được áp dụng khi cần tính nguyên hàm của tích giữa một đa thức và hàm mũ $e^x$.",
+      "answer_preview": "Công thức tích phân từng phần $\\int u \\, dv = u v - \\int v \\, du$ (trang 3) nên được áp dụng khi cần tính nguyên hàm của tích giữa một đa thức và hàm mũ $e^x$.",
+      "top_retrieved": [
+        {
+          "doc": "calculus_1",
+          "page": 3,
+          "score": 0.7105
+        },
+        {
+          "doc": "calculus_1",
+          "page": 12,
+          "score": 0.6819
+        },
+        {
+          "doc": "calculus_1",
+          "page": 30,
+          "score": 0.67
+        }
+      ]
+    },
+    {
+      "id": "math_04",
+      "workspace_id": "ws_math",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": true,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 147.574,
+      "generation_ms": 3082.782,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 940,
+      "eval_count": 106,
+      "answer": "Định lý giá trị trung bình Lagrange (Mean Value Theorem): nếu $f$ liên tục trên $[a, b]$ và khả vi trên $(a, b)$ thì tồn tại ít nhất một điểm $c \\in (a, b)$ sao cho $f'(c) = \\frac{f(b) - f(a)}{b - a}$ (trích dẫn từ Giai_tich_1_Dao_ham_Tich_phan.pdf, trang 6).",
+      "answer_preview": "Định lý giá trị trung bình Lagrange (Mean Value Theorem): nếu $f$ liên tục trên $[a, b]$ và khả vi trên $(a, b)$ thì tồn tại ít nhất một điểm $c \\in (a, b)$ sao cho $f'(c) = \\frac{f(b) - f(a)}{b - a}$ (trích dẫn từ Giai_tich_1_Dao_ham_Tich_",
+      "top_retrieved": [
+        {
+          "doc": "calculus_1",
+          "page": 6,
+          "score": 0.8333
+        },
+        {
+          "doc": "calculus_1",
+          "page": 19,
+          "score": 0.8237
+        },
+        {
+          "doc": "calculus_1",
+          "page": 18,
+          "score": 0.781
+        }
+      ]
+    },
+    {
+      "id": "math_05",
+      "workspace_id": "ws_math",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": true,
+      "gold_rank": 3,
+      "gold_prompt_pos": 3,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.3333,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 57.99,
+      "generation_ms": 2636.951,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 994,
+      "eval_count": 90,
+      "answer": "Để tổng vô hạn cấp số nhân không bị phân kỳ, công bội $|r|$ phải thỏa mãn điều kiện $|r| < 1$. Khi đó, tổng của chuỗi hội tụ và có giá trị bằng $S = \\frac{a}{1 - r}$ (trích dẫn từ [Giai_tich_1_Dao_ham_Tich_phan.pdf, trang 7]).",
+      "answer_preview": "Để tổng vô hạn cấp số nhân không bị phân kỳ, công bội $|r|$ phải thỏa mãn điều kiện $|r| < 1$. Khi đó, tổng của chuỗi hội tụ và có giá trị bằng $S = \\frac{a}{1 - r}$ (trích dẫn từ [Giai_tich_1_Dao_ham_Tich_phan.pdf, trang 7]).",
+      "top_retrieved": [
+        {
+          "doc": "calculus_1",
+          "page": 32,
+          "score": 0.768
+        },
+        {
+          "doc": "math_advanced_ocr",
+          "page": 3,
+          "score": 0.6267
+        },
+        {
+          "doc": "calculus_1",
+          "page": 7,
+          "score": 0.6095
+        }
+      ]
+    },
+    {
+      "id": "math_06",
+      "workspace_id": "ws_math",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": true,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 95.397,
+      "generation_ms": 2749.435,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 799,
+      "eval_count": 95,
+      "answer": "Để tìm trị riêng và vector riêng của ma trận vuông $A$, ta giải phương trình đặc trưng $\\det(A - \\lambda I) = 0$ để tìm các trị riêng $\\lambda$ (Nguồn: Dai_so_Tuyen_tinh_Ung_dung.pdf, trang 3). Sau đó, với mỗi trị riêng $\\lambda$, ta tìm vector riêng $v \\ne 0$ thỏa mãn $A v = \\lambda v$.",
+      "answer_preview": "Để tìm trị riêng và vector riêng của ma trận vuông $A$, ta giải phương trình đặc trưng $\\det(A - \\lambda I) = 0$ để tìm các trị riêng $\\lambda$ (Nguồn: Dai_so_Tuyen_tinh_Ung_dung.pdf, trang 3). Sau đó, với mỗi trị riêng $\\lambda$, ta tìm ve",
+      "top_retrieved": [
+        {
+          "doc": "linear_algebra",
+          "page": 3,
+          "score": 0.87
+        },
+        {
+          "doc": "linear_algebra",
+          "page": 15,
+          "score": 0.766
+        },
+        {
+          "doc": "linear_algebra",
+          "page": 16,
+          "score": 0.7653
+        }
+      ]
+    },
+    {
+      "id": "math_07",
+      "workspace_id": "ws_math",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": true,
+      "gold_rank": 2,
+      "gold_prompt_pos": 2,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.5,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 95.8,
+      "generation_ms": 3937.754,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 860,
+      "eval_count": 142,
+      "answer": "Để phân rã một ma trận chữ nhật bất kỳ thành hai ma trận trực giao và một ma trận đường chéo chứa các trị không âm, ta sử dụng phân tích giá trị kỳ dị (SVD — Singular Value Decomposition). Cụ thể, mọi ma trận thực $A_{m \\times n}$ đều có thể biểu diễn dưới dạng $A = U \\Sigma V^T$, trong đó $U$ và $V$ là các ma trận trực giao, $\\Sigma$ là ma trận đường chéo chứa các giá trị kỳ dị không âm (trích dẫn từ [Dai_so_Tuyen_tinh_Ung_dung.pdf, trang 4]).",
+      "answer_preview": "Để phân rã một ma trận chữ nhật bất kỳ thành hai ma trận trực giao và một ma trận đường chéo chứa các trị không âm, ta sử dụng phân tích giá trị kỳ dị (SVD — Singular Value Decomposition). Cụ thể, mọi ma trận thực $A_{m \\times n}$ đều có th",
+      "top_retrieved": [
+        {
+          "doc": "linear_algebra",
+          "page": 33,
+          "score": 0.7826
+        },
+        {
+          "doc": "linear_algebra",
+          "page": 4,
+          "score": 0.7536
+        },
+        {
+          "doc": "math_advanced_ocr",
+          "page": 19,
+          "score": 0.6822
+        }
+      ]
+    },
+    {
+      "id": "math_08",
+      "workspace_id": "ws_math",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": true,
+      "gold_rank": 3,
+      "gold_prompt_pos": 3,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.3333,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 66.114,
+      "generation_ms": 2861.851,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 862,
+      "eval_count": 99,
+      "answer": "Mối liên hệ giữa giá trị tuyệt đối tích trong của hai vector với tích độ dài của chúng được phát biểu bởi bất đẳng thức Cauchy-Schwarz: $|\\langle u, v \\rangle| \\le \\|u\\| \\|v\\|$ (trích dẫn từ **Dai_so_Tuyen_tinh_Ung_dung.pdf**, trang 5). Dấu bằng xảy ra khi và chỉ khi $u$ và $v$ phụ thuộc tuyến tính.",
+      "answer_preview": "Mối liên hệ giữa giá trị tuyệt đối tích trong của hai vector với tích độ dài của chúng được phát biểu bởi bất đẳng thức Cauchy-Schwarz: $|\\langle u, v \\rangle| \\le \\|u\\| \\|v\\|$ (trích dẫn từ **Dai_so_Tuyen_tinh_Ung_dung.pdf**, trang 5). Dấu",
+      "top_retrieved": [
+        {
+          "doc": "linear_algebra",
+          "page": 32,
+          "score": 0.7714
+        },
+        {
+          "doc": "linear_algebra",
+          "page": 20,
+          "score": 0.7245
+        },
+        {
+          "doc": "linear_algebra",
+          "page": 5,
+          "score": 0.6997
+        }
+      ]
+    },
+    {
+      "id": "math_09",
+      "workspace_id": "ws_math",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": true,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 81.867,
+      "generation_ms": 2670.51,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 880,
+      "eval_count": 89,
+      "answer": "Định lý Hạng-Số khuyết (Rank-Nullity Theorem) phát biểu rằng với ánh xạ tuyến tính $T: V \\to W$ trên không gian hữu hạn chiều, ta luôn có $\\text{rank}(T) + \\text{nullity}(T) = \\dim(V)$ \\cite{Dai_so_Tuyen_tinh_Ung_dung.pdf, trang 6}.",
+      "answer_preview": "Định lý Hạng-Số khuyết (Rank-Nullity Theorem) phát biểu rằng với ánh xạ tuyến tính $T: V \\to W$ trên không gian hữu hạn chiều, ta luôn có $\\text{rank}(T) + \\text{nullity}(T) = \\dim(V)$ \\cite{Dai_so_Tuyen_tinh_Ung_dung.pdf, trang 6}.",
+      "top_retrieved": [
+        {
+          "doc": "linear_algebra",
+          "page": 6,
+          "score": 0.84
+        },
+        {
+          "doc": "linear_algebra",
+          "page": 12,
+          "score": 0.6803
+        },
+        {
+          "doc": "linear_algebra",
+          "page": 17,
+          "score": 0.6539
+        }
+      ]
+    },
+    {
+      "id": "math_10",
+      "workspace_id": "ws_math",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": true,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 78.98,
+      "generation_ms": 2252.767,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 803,
+      "eval_count": 76,
+      "answer": "Ma trận đối xứng thực $A = A^T$ luôn có tất cả các trị riêng là số thực và luôn chéo hóa trực giao được: $A = Q \\Lambda Q^T$ (Định lý Phổ — Spectral Theorem) [Nguồn: Dai_so_Tuyen_tinh_Ung_dung.pdf, trang 8].",
+      "answer_preview": "Ma trận đối xứng thực $A = A^T$ luôn có tất cả các trị riêng là số thực và luôn chéo hóa trực giao được: $A = Q \\Lambda Q^T$ (Định lý Phổ — Spectral Theorem) [Nguồn: Dai_so_Tuyen_tinh_Ung_dung.pdf, trang 8].",
+      "top_retrieved": [
+        {
+          "doc": "linear_algebra",
+          "page": 8,
+          "score": 0.8
+        },
+        {
+          "doc": "linear_algebra",
+          "page": 9,
+          "score": 0.7004
+        },
+        {
+          "doc": "linear_algebra",
+          "page": 26,
+          "score": 0.6656
+        }
+      ]
+    },
+    {
+      "id": "math_11",
+      "workspace_id": "ws_math",
+      "answerable": false,
+      "paraphrased": false,
+      "has_latex": true,
+      "gold_rank": null,
+      "gold_prompt_pos": null,
+      "hit_at_k": null,
+      "reciprocal_rank": null,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": true,
+      "retrieval_ms": 63.992,
+      "generation_ms": 899.214,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 947,
+      "eval_count": 17,
+      "answer": "Tài liệu trong phạm vi đã chọn không đề cập đến nội dung này.",
+      "answer_preview": "Tài liệu trong phạm vi đã chọn không đề cập đến nội dung này.",
+      "top_retrieved": [
+        {
+          "doc": "calculus_1",
+          "page": 15,
+          "score": 0.7844
+        },
+        {
+          "doc": "math_advanced_ocr",
+          "page": 33,
+          "score": 0.7
+        },
+        {
+          "doc": "calculus_1",
+          "page": 8,
+          "score": 0.6475
+        }
+      ]
+    },
+    {
+      "id": "math_12",
+      "workspace_id": "ws_math",
+      "answerable": false,
+      "paraphrased": false,
+      "has_latex": false,
+      "gold_rank": null,
+      "gold_prompt_pos": null,
+      "hit_at_k": null,
+      "reciprocal_rank": null,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": true,
+      "retrieval_ms": 76.295,
+      "generation_ms": 801.308,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 856,
+      "eval_count": 17,
+      "answer": "Tài liệu trong phạm vi đã chọn không đề cập đến nội dung này.",
+      "answer_preview": "Tài liệu trong phạm vi đã chọn không đề cập đến nội dung này.",
+      "top_retrieved": [
+        {
+          "doc": "calculus_1",
+          "page": 19,
+          "score": 0.7
+        },
+        {
+          "doc": "calculus_1",
+          "page": 28,
+          "score": 0.6393
+        },
+        {
+          "doc": "calculus_1",
+          "page": 3,
+          "score": 0.618
+        }
+      ]
+    },
+    {
+      "id": "sys_01",
+      "workspace_id": "ws_sys",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": false,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 51.042,
+      "generation_ms": 1899.695,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 807,
+      "eval_count": 59,
+      "answer": "Trước khi truyền dữ liệu đáng tin cậy, hai đầu cuối mạng trao đổi ba gói tin thiết lập phiên theo trình tự cờ SYN, SYN-ACK, ACK (theo tài liệu [Mang_May_Tinh_TCP_IP.pdf, trang 2]).",
+      "answer_preview": "Trước khi truyền dữ liệu đáng tin cậy, hai đầu cuối mạng trao đổi ba gói tin thiết lập phiên theo trình tự cờ SYN, SYN-ACK, ACK (theo tài liệu [Mang_May_Tinh_TCP_IP.pdf, trang 2]).",
+      "top_retrieved": [
+        {
+          "doc": "computer_networks",
+          "page": 2,
+          "score": 0.675
+        },
+        {
+          "doc": "computer_networks",
+          "page": 16,
+          "score": 0.6381
+        },
+        {
+          "doc": "computer_networks",
+          "page": 12,
+          "score": 0.631
+        }
+      ]
+    },
+    {
+      "id": "sys_02",
+      "workspace_id": "ws_sys",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": false,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 103.279,
+      "generation_ms": 2133.121,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 846,
+      "eval_count": 70,
+      "answer": "TCP hướng kết nối, đảm bảo thứ tự, kiểm soát luồng và kiểm soát tắc nghẽn; UDP không kết nối, tiêu đề nhẹ 8 byte, độ trễ thấp, phù hợp cho DNS, VoIP và streaming thời gian thực (Nguồn: Mang_May_Tinh_TCP_IP.pdf, trang 3).",
+      "answer_preview": "TCP hướng kết nối, đảm bảo thứ tự, kiểm soát luồng và kiểm soát tắc nghẽn; UDP không kết nối, tiêu đề nhẹ 8 byte, độ trễ thấp, phù hợp cho DNS, VoIP và streaming thời gian thực (Nguồn: Mang_May_Tinh_TCP_IP.pdf, trang 3).",
+      "top_retrieved": [
+        {
+          "doc": "computer_networks",
+          "page": 3,
+          "score": 0.75
+        },
+        {
+          "doc": "computer_networks",
+          "page": 31,
+          "score": 0.7006
+        },
+        {
+          "doc": "sys_advanced_ocr",
+          "page": 25,
+          "score": 0.6451
+        }
+      ]
+    },
+    {
+      "id": "sys_03",
+      "workspace_id": "ws_sys",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": false,
+      "gold_rank": 3,
+      "gold_prompt_pos": 3,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.3333,
+      "answer_accuracy": 0.0,
+      "answer_accuracy_legacy": 0.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 75.551,
+      "generation_ms": 2672.519,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 825,
+      "eval_count": 92,
+      "answer": "Trong giai đoạn khởi đầu kết nối, cửa sổ gửi tăng theo cấp số nhân ở pha **Slow Start** rồi chuyển sang tăng tuyến tính ở pha **Congestion Avoidance** (trích dẫn từ [Mang_May_Tinh_TCP_IP.pdf, trang 33] và [Hệ phân tán, Cơ sở dữ liệu & Bảo mật Hệ thống (Bản scan OCR), trang 12]).",
+      "answer_preview": "Trong giai đoạn khởi đầu kết nối, cửa sổ gửi tăng theo cấp số nhân ở pha **Slow Start** rồi chuyển sang tăng tuyến tính ở pha **Congestion Avoidance** (trích dẫn từ [Mang_May_Tinh_TCP_IP.pdf, trang 33] và [Hệ phân tán, Cơ sở dữ liệu & Bảo m",
+      "top_retrieved": [
+        {
+          "doc": "computer_networks",
+          "page": 33,
+          "score": 0.756
+        },
+        {
+          "doc": "sys_advanced_ocr",
+          "page": 12,
+          "score": 0.7173
+        },
+        {
+          "doc": "computer_networks",
+          "page": 4,
+          "score": 0.66
+        }
+      ]
+    },
+    {
+      "id": "sys_04",
+      "workspace_id": "ws_sys",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": false,
+      "gold_rank": 2,
+      "gold_prompt_pos": 2,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.5,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 110.531,
+      "generation_ms": 2170.857,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 711,
+      "eval_count": 72,
+      "answer": "Cơ chế quảng bá được sử dụng là **ARP Request** (Address Resolution Protocol), nhằm ánh xạ địa chỉ IP (tầng Network) sang địa chỉ MAC vật lý (tầng Data Link) trong cùng một mạng cục bộ LAN. (Nguồn: Mang_May_Tinh_TCP_IP.pdf, trang 6)",
+      "answer_preview": "Cơ chế quảng bá được sử dụng là **ARP Request** (Address Resolution Protocol), nhằm ánh xạ địa chỉ IP (tầng Network) sang địa chỉ MAC vật lý (tầng Data Link) trong cùng một mạng cục bộ LAN. (Nguồn: Mang_May_Tinh_TCP_IP.pdf, trang 6)",
+      "top_retrieved": [
+        {
+          "doc": "computer_networks",
+          "page": 32,
+          "score": 0.816
+        },
+        {
+          "doc": "computer_networks",
+          "page": 6,
+          "score": 0.6983
+        },
+        {
+          "doc": "computer_networks",
+          "page": 29,
+          "score": 0.6793
+        }
+      ]
+    },
+    {
+      "id": "sys_05",
+      "workspace_id": "ws_sys",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": false,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 42.151,
+      "generation_ms": 1930.165,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 744,
+      "eval_count": 64,
+      "answer": "OSPF sử dụng thuật toán định tuyến trạng thái liên kết (Link-State) như Dijkstra, trong khi RIP sử dụng thuật toán định tuyến vector khoảng cách (Distance-Vector) như Bellman-Ford (trích dẫn từ [Mang_May_Tinh_TCP_IP.pdf, trang 9]).",
+      "answer_preview": "OSPF sử dụng thuật toán định tuyến trạng thái liên kết (Link-State) như Dijkstra, trong khi RIP sử dụng thuật toán định tuyến vector khoảng cách (Distance-Vector) như Bellman-Ford (trích dẫn từ [Mang_May_Tinh_TCP_IP.pdf, trang 9]).",
+      "top_retrieved": [
+        {
+          "doc": "computer_networks",
+          "page": 9,
+          "score": 0.75
+        },
+        {
+          "doc": "computer_networks",
+          "page": 26,
+          "score": 0.7018
+        },
+        {
+          "doc": "operating_systems",
+          "page": 6,
+          "score": 0.6539
+        }
+      ]
+    },
+    {
+      "id": "sys_06",
+      "workspace_id": "ws_sys",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": false,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 64.136,
+      "generation_ms": 2770.57,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 775,
+      "eval_count": 98,
+      "answer": "Bốn điều kiện cần đồng thời xảy ra mới dẫn đến tình trạng bế tắc chờ tài nguyên vòng tròn trong hệ điều hành là: (1) Mutual Exclusion (loại trừ tương hỗ), (2) Hold and Wait (giữ và chờ), (3) No Preemption (không trưng dụng), và (4) Circular Wait (chờ vòng tròn) [Nguồn: Nguyen_ly_He_Dieu_Hanh.pdf, trang 2].",
+      "answer_preview": "Bốn điều kiện cần đồng thời xảy ra mới dẫn đến tình trạng bế tắc chờ tài nguyên vòng tròn trong hệ điều hành là: (1) Mutual Exclusion (loại trừ tương hỗ), (2) Hold and Wait (giữ và chờ), (3) No Preemption (không trưng dụng), và (4) Circular",
+      "top_retrieved": [
+        {
+          "doc": "operating_systems",
+          "page": 2,
+          "score": 0.684
+        },
+        {
+          "doc": "operating_systems",
+          "page": 14,
+          "score": 0.6503
+        },
+        {
+          "doc": "operating_systems",
+          "page": 31,
+          "score": 0.6271
+        }
+      ]
+    },
+    {
+      "id": "sys_07",
+      "workspace_id": "ws_sys",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": true,
+      "gold_rank": 2,
+      "gold_prompt_pos": 2,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.5,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 71.059,
+      "generation_ms": 3075.422,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 764,
+      "eval_count": 111,
+      "answer": "Nếu lát thời gian chia sẻ CPU được chọn quá dài, thuật toán xoay vòng (Round-Robin) sẽ suy biến thành FCFS (First-Come-First-Served), trích dẫn từ [Nguyen_ly_He_Dieu_Hanh.pdf, trang 3]. Nếu lát thời gian quá ngắn, chi phí chuyển ngữ cảnh (context switch overhead) sẽ tăng cao, cũng trích dẫn từ [Nguyen_ly_He_Dieu_Hanh.pdf, trang 3].",
+      "answer_preview": "Nếu lát thời gian chia sẻ CPU được chọn quá dài, thuật toán xoay vòng (Round-Robin) sẽ suy biến thành FCFS (First-Come-First-Served), trích dẫn từ [Nguyen_ly_He_Dieu_Hanh.pdf, trang 3]. Nếu lát thời gian quá ngắn, chi phí chuyển ngữ cảnh (c",
+      "top_retrieved": [
+        {
+          "doc": "operating_systems",
+          "page": 33,
+          "score": 0.7909
+        },
+        {
+          "doc": "operating_systems",
+          "page": 3,
+          "score": 0.6721
+        },
+        {
+          "doc": "operating_systems",
+          "page": 17,
+          "score": 0.6235
+        }
+      ]
+    },
+    {
+      "id": "sys_08",
+      "workspace_id": "ws_sys",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": true,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 112.638,
+      "generation_ms": 3483.308,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 819,
+      "eval_count": 123,
+      "answer": "TLB (Translation Lookaside Buffer) là bộ đệm phần cứng tốc độ cao lưu các ánh xạ gần đây từ số hiệu trang ảo sang khung trang vật lý. Công thức tính thời gian truy cập hiệu dụng EAT với TLB là:  \n$$\n\\text{EAT} = \\alpha (t_{TLB} + t_{mem}) + (1 - \\alpha)(t_{TLB} + 2 t_{mem})\n$$  \n(Nguồn: Nguyen_ly_He_Dieu_Hanh.pdf, trang 5).",
+      "answer_preview": "TLB (Translation Lookaside Buffer) là bộ đệm phần cứng tốc độ cao lưu các ánh xạ gần đây từ số hiệu trang ảo sang khung trang vật lý. Công thức tính thời gian truy cập hiệu dụng EAT với TLB là:  \n$$\n\\text{EAT} = \\alpha (t_{TLB} + t_{mem}) +",
+      "top_retrieved": [
+        {
+          "doc": "operating_systems",
+          "page": 5,
+          "score": 0.78
+        },
+        {
+          "doc": "sys_advanced_ocr",
+          "page": 7,
+          "score": 0.6727
+        },
+        {
+          "doc": "computer_networks",
+          "page": 18,
+          "score": 0.62
+        }
+      ]
+    },
+    {
+      "id": "sys_09",
+      "workspace_id": "ws_sys",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": false,
+      "gold_rank": 2,
+      "gold_prompt_pos": 2,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.5,
+      "answer_accuracy": 0.0,
+      "answer_accuracy_legacy": 0.0,
+      "answer_accuracy_v2": 0.0,
+      "answer_accuracy_v3": 0.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 61.777,
+      "generation_ms": 4380.45,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 798,
+      "eval_count": 162,
+      "answer": "Thuật toán đẩy trang ít được dùng gần đây nhất (LRU) **không bị tăng lỗi trang** khi cấp thêm khung nhớ so với thuật toán FIFO. Nguyên nhân là vì LRU chọn trang có thời gian truy cập xa nhất để thay thế, giúp duy trì các trang đang được sử dụng gần đây trong RAM, từ đó giảm tần suất xảy ra lỗi trang. Trong khi đó, FIFO thay thế trang theo thứ tự vào trước ra trước, có thể thay thế các trang vẫn còn cần đến trong tương lai, dẫn đến tăng lỗi trang khi cấp thêm khung nhớ. (Trích dẫn: Nguyen_ly_He_Dieu_Hanh.pdf, trang 6 và 21)",
+      "answer_preview": "Thuật toán đẩy trang ít được dùng gần đây nhất (LRU) **không bị tăng lỗi trang** khi cấp thêm khung nhớ so với thuật toán FIFO. Nguyên nhân là vì LRU chọn trang có thời gian truy cập xa nhất để thay thế, giúp duy trì các trang đang được sử ",
+      "top_retrieved": [
+        {
+          "doc": "operating_systems",
+          "page": 32,
+          "score": 0.79
+        },
+        {
+          "doc": "operating_systems",
+          "page": 6,
+          "score": 0.6803
+        },
+        {
+          "doc": "operating_systems",
+          "page": 21,
+          "score": 0.6427
+        }
+      ]
+    },
+    {
+      "id": "sys_10",
+      "workspace_id": "ws_sys",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": false,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 0.0,
+      "answer_accuracy_legacy": 0.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 0.0,
+      "abstained": false,
+      "retrieval_ms": 62.749,
+      "generation_ms": 1198.209,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 846,
+      "eval_count": 31,
+      "answer": "Hiện tượng này được gọi là **Thrashing**. (Nguồn: Nguyen_ly_He_Dieu_Hanh.pdf, trang 7)",
+      "answer_preview": "Hiện tượng này được gọi là **Thrashing**. (Nguồn: Nguyen_ly_He_Dieu_Hanh.pdf, trang 7)",
+      "top_retrieved": [
+        {
+          "doc": "operating_systems",
+          "page": 7,
+          "score": 0.7355
+        },
+        {
+          "doc": "sys_advanced_ocr",
+          "page": 9,
+          "score": 0.6547
+        },
+        {
+          "doc": "operating_systems",
+          "page": 24,
+          "score": 0.6217
+        }
+      ]
+    },
+    {
+      "id": "sys_11",
+      "workspace_id": "ws_sys",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": false,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 99.724,
+      "generation_ms": 2761.36,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 846,
+      "eval_count": 94,
+      "answer": "Giao thức QUIC trong HTTP/3 xử lý 0-RTT handshake trên nền UDP bằng cách tích hợp TLS 1.3, giảm thời gian thiết lập kết nối xuống 0-RTT (không cần trao đổi dữ liệu trong RTT đầu tiên) như được mô tả trong tài liệu [Hệ phân tán, Cơ sở dữ liệu & Bảo mật Hệ thống (Bản scan OCR), trang 25].",
+      "answer_preview": "Giao thức QUIC trong HTTP/3 xử lý 0-RTT handshake trên nền UDP bằng cách tích hợp TLS 1.3, giảm thời gian thiết lập kết nối xuống 0-RTT (không cần trao đổi dữ liệu trong RTT đầu tiên) như được mô tả trong tài liệu [Hệ phân tán, Cơ sở dữ liệ",
+      "top_retrieved": [
+        {
+          "doc": "sys_advanced_ocr",
+          "page": 25,
+          "score": 0.7
+        },
+        {
+          "doc": "computer_networks",
+          "page": 22,
+          "score": 0.6422
+        },
+        {
+          "doc": "sys_advanced_ocr",
+          "page": 26,
+          "score": 0.5964
+        }
+      ]
+    },
+    {
+      "id": "sys_12",
+      "workspace_id": "ws_sys",
+      "answerable": false,
+      "paraphrased": false,
+      "has_latex": false,
+      "gold_rank": null,
+      "gold_prompt_pos": null,
+      "hit_at_k": null,
+      "reciprocal_rank": null,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": true,
+      "retrieval_ms": 43.908,
+      "generation_ms": 790.579,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 755,
+      "eval_count": 17,
+      "answer": "Tài liệu trong phạm vi đã chọn không đề cập đến nội dung này.",
+      "answer_preview": "Tài liệu trong phạm vi đã chọn không đề cập đến nội dung này.",
+      "top_retrieved": [
+        {
+          "doc": "operating_systems",
+          "page": 6,
+          "score": 0.6667
+        },
+        {
+          "doc": "operating_systems",
+          "page": 13,
+          "score": 0.6419
+        },
+        {
+          "doc": "computer_networks",
+          "page": 9,
+          "score": 0.6316
+        }
+      ]
+    },
+    {
+      "id": "ml_v3_01",
+      "workspace_id": "ws_ml",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": true,
+      "gold_rank": 3,
+      "gold_prompt_pos": 3,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.3333,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 117.693,
+      "generation_ms": 4251.388,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 935,
+      "eval_count": 153,
+      "answer": "Để đưa dữ liệu về trung bình 0 và độ lệch chuẩn 1, ta dùng phép biến đổi **Standardization (Z-score)** theo công thức $z = \\frac{x - \\mu}{\\sigma}$ (trích dẫn từ [Học máy Thực hành & Kiến trúc Sâu (Bản scan OCR mở rộng), trang 1]). \n\nCây quyết định không bị ảnh hưởng bởi việc co giãn đơn điệu vì nó không dựa trên khoảng cách hay độ lệch chuẩn của dữ liệu, mà dựa trên tiêu chí chia nhánh như Entropy hoặc Gini (trích dẫn từ [Giao_trinh_Machine_Learning_Co_Ban.pdf, trang 6]).",
+      "answer_preview": "Để đưa dữ liệu về trung bình 0 và độ lệch chuẩn 1, ta dùng phép biến đổi **Standardization (Z-score)** theo công thức $z = \\frac{x - \\mu}{\\sigma}$ (trích dẫn từ [Học máy Thực hành & Kiến trúc Sâu (Bản scan OCR mở rộng), trang 1]). \n\nCây quy",
+      "top_retrieved": [
+        {
+          "doc": "ml_foundations",
+          "page": 31,
+          "score": 0.7
+        },
+        {
+          "doc": "ml_advanced_ocr",
+          "page": 2,
+          "score": 0.6944
+        },
+        {
+          "doc": "ml_advanced_ocr",
+          "page": 1,
+          "score": 0.6653
+        }
+      ]
+    },
+    {
+      "id": "ml_v3_02",
+      "workspace_id": "ws_ml",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": false,
+      "gold_rank": 5,
+      "gold_prompt_pos": 5,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.2,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 45.289,
+      "generation_ms": 3828.513,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 897,
+      "eval_count": 138,
+      "answer": "Khi tập huấn luyện có 99% nhãn âm và 1% nhãn dương, chỉ số Accuracy dễ đánh lừa vì mô hình có thể đạt điểm cao bằng cách dự đoán toàn bộ mẫu là lớp âm, mà không cần học gì về lớp dương. Do đó, nên dùng kỹ thuật tạo mẫu tổng hợp như SMOTE cùng với thước đo Precision, Recall, F1-Score hoặc PR-AUC (theo tài liệu [Giao_trinh_Machine_Learning_Co_Ban.pdf, trang 8] và [Học máy Thực hành & Kiến trúc Sâu (Bản scan OCR mở rộng), trang 4]).",
+      "answer_preview": "Khi tập huấn luyện có 99% nhãn âm và 1% nhãn dương, chỉ số Accuracy dễ đánh lừa vì mô hình có thể đạt điểm cao bằng cách dự đoán toàn bộ mẫu là lớp âm, mà không cần học gì về lớp dương. Do đó, nên dùng kỹ thuật tạo mẫu tổng hợp như SMOTE cù",
+      "top_retrieved": [
+        {
+          "doc": "ml_foundations",
+          "page": 25,
+          "score": 0.6978
+        },
+        {
+          "doc": "ml_foundations",
+          "page": 8,
+          "score": 0.675
+        },
+        {
+          "doc": "ml_advanced_ocr",
+          "page": 4,
+          "score": 0.6633
+        }
+      ]
+    },
+    {
+      "id": "ml_v3_03",
+      "workspace_id": "ws_ml",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": true,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 37.17,
+      "generation_ms": 3444.353,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 913,
+      "eval_count": 119,
+      "answer": "Thuật toán K-Means Clustering dễ kẹt tại cực tiểu địa phương do nhạy với vị trí tâm cụm ban đầu (trích dẫn: Học máy Thực hành & Kiến trúc Sâu (Bản scan OCR mở rộng), trang 6). Biến thể K-Means++ chọn tâm cụm mới với xác suất tỉ lệ với bình phương khoảng cách tới tâm gần nhất $D(x)^2$ (trích dẫn: Học máy Thực hành & Kiến trúc Sâu (Bản scan OCR mở rộng), trang 6).",
+      "answer_preview": "Thuật toán K-Means Clustering dễ kẹt tại cực tiểu địa phương do nhạy với vị trí tâm cụm ban đầu (trích dẫn: Học máy Thực hành & Kiến trúc Sâu (Bản scan OCR mở rộng), trang 6). Biến thể K-Means++ chọn tâm cụm mới với xác suất tỉ lệ với bình ",
+      "top_retrieved": [
+        {
+          "doc": "ml_advanced_ocr",
+          "page": 5,
+          "score": 0.7406
+        },
+        {
+          "doc": "ml_advanced_ocr",
+          "page": 6,
+          "score": 0.7347
+        },
+        {
+          "doc": "ml_foundations",
+          "page": 27,
+          "score": 0.656
+        }
+      ]
+    },
+    {
+      "id": "ml_v3_04",
+      "workspace_id": "ws_ml",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": true,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 64.357,
+      "generation_ms": 2229.023,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 833,
+      "eval_count": 72,
+      "answer": "Kích thước đầu ra của lớp tích chập 2D được tính bằng công thức $O = \\lfloor \\frac{W - K + 2P}{S} \\rfloor + 1$ (Nguồn: Học máy Thực hành & Kiến trúc Sâu (Bản scan OCR mở rộng), trang 12).",
+      "answer_preview": "Kích thước đầu ra của lớp tích chập 2D được tính bằng công thức $O = \\lfloor \\frac{W - K + 2P}{S} \\rfloor + 1$ (Nguồn: Học máy Thực hành & Kiến trúc Sâu (Bản scan OCR mở rộng), trang 12).",
+      "top_retrieved": [
+        {
+          "doc": "ml_advanced_ocr",
+          "page": 12,
+          "score": 0.725
+        },
+        {
+          "doc": "dl_transformers",
+          "page": 23,
+          "score": 0.7153
+        },
+        {
+          "doc": "ml_advanced_ocr",
+          "page": 11,
+          "score": 0.681
+        }
+      ]
+    },
+    {
+      "id": "ml_v3_05",
+      "workspace_id": "ws_ml",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": true,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 40.834,
+      "generation_ms": 3207.655,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 859,
+      "eval_count": 114,
+      "answer": "Kiến trúc ResNet có thể huấn luyện sâu hàng trăm tầng mà gradient không bị triệt tiêu nhờ cơ chế kết nối tắt (Residual Connection / Skip Connection), trong đó đầu vào $x$ được cộng trực tiếp vào đầu ra khối tích chập: $y = F(x) + x$. Cơ chế này giúp gradient truyền ngược dễ dàng qua hàng trăm tầng mà không bị triệt tiêu (vanishing gradient) [Học máy Thực hành & Kiến trúc Sâu (Bản scan OCR mở rộng), trang 14].",
+      "answer_preview": "Kiến trúc ResNet có thể huấn luyện sâu hàng trăm tầng mà gradient không bị triệt tiêu nhờ cơ chế kết nối tắt (Residual Connection / Skip Connection), trong đó đầu vào $x$ được cộng trực tiếp vào đầu ra khối tích chập: $y = F(x) + x$. Cơ chế",
+      "top_retrieved": [
+        {
+          "doc": "ml_advanced_ocr",
+          "page": 14,
+          "score": 0.7579
+        },
+        {
+          "doc": "ml_advanced_ocr",
+          "page": 18,
+          "score": 0.6333
+        },
+        {
+          "doc": "dl_transformers",
+          "page": 9,
+          "score": 0.6138
+        }
+      ]
+    },
+    {
+      "id": "ml_v3_06",
+      "workspace_id": "ws_ml",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": false,
+      "gold_rank": 2,
+      "gold_prompt_pos": 2,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.5,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 68.688,
+      "generation_ms": 2514.092,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 773,
+      "eval_count": 85,
+      "answer": "LSTM thêm ba cổng điều khiển là cổng quên ($f_t$), cổng vào ($i_t$) và cổng ra ($o_t$) để kiểm soát dòng chảy trạng thái ẩn và lưu giữ thông tin dài hạn qua cell state $c_t$ (Nguồn: Học máy Thực hành & Kiến trúc Sâu (Bản scan OCR mở rộng), trang 16).",
+      "answer_preview": "LSTM thêm ba cổng điều khiển là cổng quên ($f_t$), cổng vào ($i_t$) và cổng ra ($o_t$) để kiểm soát dòng chảy trạng thái ẩn và lưu giữ thông tin dài hạn qua cell state $c_t$ (Nguồn: Học máy Thực hành & Kiến trúc Sâu (Bản scan OCR mở rộng), ",
+      "top_retrieved": [
+        {
+          "doc": "dl_transformers",
+          "page": 24,
+          "score": 0.6721
+        },
+        {
+          "doc": "ml_advanced_ocr",
+          "page": 16,
+          "score": 0.6545
+        },
+        {
+          "doc": "dl_transformers",
+          "page": 16,
+          "score": 0.6395
+        }
+      ]
+    },
+    {
+      "id": "ml_v3_07",
+      "workspace_id": "ws_ml",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": false,
+      "gold_rank": null,
+      "gold_prompt_pos": null,
+      "hit_at_k": 0.0,
+      "reciprocal_rank": 0.0,
+      "answer_accuracy": 0.0,
+      "answer_accuracy_legacy": 0.0,
+      "answer_accuracy_v2": 0.0,
+      "answer_accuracy_v3": 0.0,
+      "grounded": 0.0,
+      "abstained": true,
+      "retrieval_ms": 53.32,
+      "generation_ms": 3028.724,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 861,
+      "eval_count": 105,
+      "answer": "Hiện tượng lọt thông tin từ tập kiểm thử vào bước chuẩn hóa dữ liệu gọi là **rò rỉ dữ liệu** (Data Leakage). Cách phòng tránh là **không sử dụng tập kiểm thử để tinh chỉnh siêu tham số** và **chuẩn hóa dữ liệu chỉ trên tập huấn luyện**, sau đó áp dụng tham số đã học (trung bình và phương sai) lên tập kiểm thử. Tài liệu trong phạm vi đã chọn không đề cập đến nội dung này.",
+      "answer_preview": "Hiện tượng lọt thông tin từ tập kiểm thử vào bước chuẩn hóa dữ liệu gọi là **rò rỉ dữ liệu** (Data Leakage). Cách phòng tránh là **không sử dụng tập kiểm thử để tinh chỉnh siêu tham số** và **chuẩn hóa dữ liệu chỉ trên tập huấn luyện**, sau",
+      "top_retrieved": [
+        {
+          "doc": "ml_foundations",
+          "page": 15,
+          "score": 0.6889
+        },
+        {
+          "doc": "ml_foundations",
+          "page": 26,
+          "score": 0.6182
+        },
+        {
+          "doc": "ml_foundations",
+          "page": 1,
+          "score": 0.6006
+        }
+      ]
+    },
+    {
+      "id": "ml_v3_08",
+      "workspace_id": "ws_ml",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": false,
+      "gold_rank": 2,
+      "gold_prompt_pos": 2,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.5,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 78.298,
+      "generation_ms": 2403.759,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 817,
+      "eval_count": 81,
+      "answer": "Điểm khác biệt cốt lõi giữa AdamW và Adam gốc liên quan đến weight decay là AdamW tách phần weight decay khỏi bước cập nhật thích nghi, trong khi Adam gốc tích hợp weight decay vào bước cập nhật (trích dẫn từ [Học máy Thực hành & Kiến trúc Sâu (Bản scan OCR mở rộng), trang 26]).",
+      "answer_preview": "Điểm khác biệt cốt lõi giữa AdamW và Adam gốc liên quan đến weight decay là AdamW tách phần weight decay khỏi bước cập nhật thích nghi, trong khi Adam gốc tích hợp weight decay vào bước cập nhật (trích dẫn từ [Học máy Thực hành & Kiến trúc ",
+      "top_retrieved": [
+        {
+          "doc": "dl_transformers",
+          "page": 15,
+          "score": 0.6698
+        },
+        {
+          "doc": "ml_advanced_ocr",
+          "page": 27,
+          "score": 0.6529
+        },
+        {
+          "doc": "ml_advanced_ocr",
+          "page": 26,
+          "score": 0.6333
+        }
+      ]
+    },
+    {
+      "id": "ml_v3_09",
+      "workspace_id": "ws_ml",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": false,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 41.873,
+      "generation_ms": 3847.854,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 879,
+      "eval_count": 138,
+      "answer": "Bagging (như Random Forest) giảm **Variance** bằng cách huấn luyện các cây quyết định song song trên các mẫu bootstrap, giúp làm mịn kết quả và giảm độ biến thiên (trích dẫn từ [Giao_trinh_Machine_Learning_Co_Ban.pdf, trang 7]). Ngược lại, Gradient Boosting (như XGBoost) giảm **Bias** bằng cách huấn luyện các cây yếu tuần tự, mỗi cây học cách sửa phần dư sai số của tổ hợp các cây trước đó (trích dẫn từ [Giao_trinh_Machine_Learning_Co_Ban.pdf, trang 23]).",
+      "answer_preview": "Bagging (như Random Forest) giảm **Variance** bằng cách huấn luyện các cây quyết định song song trên các mẫu bootstrap, giúp làm mịn kết quả và giảm độ biến thiên (trích dẫn từ [Giao_trinh_Machine_Learning_Co_Ban.pdf, trang 7]). Ngược lại, ",
+      "top_retrieved": [
+        {
+          "doc": "ml_advanced_ocr",
+          "page": 30,
+          "score": 0.7263
+        },
+        {
+          "doc": "ml_foundations",
+          "page": 7,
+          "score": 0.7073
+        },
+        {
+          "doc": "ml_foundations",
+          "page": 23,
+          "score": 0.7008
+        }
+      ]
+    },
+    {
+      "id": "ml_v3_10",
+      "workspace_id": "ws_ml",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": false,
+      "gold_rank": 2,
+      "gold_prompt_pos": 2,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.5,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 48.312,
+      "generation_ms": 2928.085,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 830,
+      "eval_count": 101,
+      "answer": "Kỹ thuật tinh chỉnh LLM đóng băng ma trận gốc W và chỉ học hai ma trận hạng thấp A, B gọi là **LoRA (Low-Rank Adaptation)**, lợi ích chính là **giảm mạnh nhu cầu VRAM** khi tinh chỉnh. (Trích dẫn: Deep_Learning_va_Transformer.pdf, trang 28; Học máy Thực hành & Kiến trúc Sâu (Bản scan OCR mở rộng), trang 33)",
+      "answer_preview": "Kỹ thuật tinh chỉnh LLM đóng băng ma trận gốc W và chỉ học hai ma trận hạng thấp A, B gọi là **LoRA (Low-Rank Adaptation)**, lợi ích chính là **giảm mạnh nhu cầu VRAM** khi tinh chỉnh. (Trích dẫn: Deep_Learning_va_Transformer.pdf, trang 28;",
+      "top_retrieved": [
+        {
+          "doc": "dl_transformers",
+          "page": 28,
+          "score": 0.7909
+        },
+        {
+          "doc": "ml_advanced_ocr",
+          "page": 33,
+          "score": 0.6148
+        },
+        {
+          "doc": "dl_transformers",
+          "page": 20,
+          "score": 0.5725
+        }
+      ]
+    },
+    {
+      "id": "math_v3_01",
+      "workspace_id": "ws_math",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": true,
+      "gold_rank": 2,
+      "gold_prompt_pos": 2,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.5,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 53.374,
+      "generation_ms": 3776.205,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 1068,
+      "eval_count": 131,
+      "answer": "Kỳ vọng của tổng hai biến ngẫu nhiên **không cần điều kiện độc lập** (trích dẫn từ [Nguồn: Xác suất Thống kê, Tối ưu lồi & Phương trình Vi phân (Bản scan OCR), trang 2]). Phương sai của tổng thì **chỉ cộng trực tiếp khi hai biến ngẫu nhiên độc lập**, nếu không thì cần thêm thành phần $2\\text{Cov}(X, Y)$ (trích dẫn từ [Nguồn: Xác suất Thống kê, Tối ưu lồi & Phương trình Vi phân (Bản scan OCR), trang 2]).",
+      "answer_preview": "Kỳ vọng của tổng hai biến ngẫu nhiên **không cần điều kiện độc lập** (trích dẫn từ [Nguồn: Xác suất Thống kê, Tối ưu lồi & Phương trình Vi phân (Bản scan OCR), trang 2]). Phương sai của tổng thì **chỉ cộng trực tiếp khi hai biến ngẫu nhiên ",
+      "top_retrieved": [
+        {
+          "doc": "math_advanced_ocr",
+          "page": 3,
+          "score": 0.7692
+        },
+        {
+          "doc": "math_advanced_ocr",
+          "page": 2,
+          "score": 0.765
+        },
+        {
+          "doc": "calculus_1",
+          "page": 32,
+          "score": 0.7011
+        }
+      ]
+    },
+    {
+      "id": "math_v3_02",
+      "workspace_id": "ws_math",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": true,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 70.353,
+      "generation_ms": 2272.989,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 932,
+      "eval_count": 75,
+      "answer": "Theo Định lý Giới hạn Trung tâm, khi kích thước mẫu i.i.d. tăng lên rất lớn, trung bình mẫu có phân phối tiệm cận chuẩn $N(\\mu, \\sigma^2/n)$ [Xác suất Thống kê, Tối ưu lồi & Phương trình Vi phân (Bản scan OCR), trang 3].",
+      "answer_preview": "Theo Định lý Giới hạn Trung tâm, khi kích thước mẫu i.i.d. tăng lên rất lớn, trung bình mẫu có phân phối tiệm cận chuẩn $N(\\mu, \\sigma^2/n)$ [Xác suất Thống kê, Tối ưu lồi & Phương trình Vi phân (Bản scan OCR), trang 3].",
+      "top_retrieved": [
+        {
+          "doc": "math_advanced_ocr",
+          "page": 3,
+          "score": 0.7773
+        },
+        {
+          "doc": "math_advanced_ocr",
+          "page": 4,
+          "score": 0.6994
+        },
+        {
+          "doc": "calculus_1",
+          "page": 9,
+          "score": 0.6673
+        }
+      ]
+    },
+    {
+      "id": "math_v3_03",
+      "workspace_id": "ws_math",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": true,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 60.609,
+      "generation_ms": 3206.492,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 995,
+      "eval_count": 108,
+      "answer": "Dựa vào ma trận Hessian $H(f)$ tại điểm dừng $\\nabla f(x^*) = 0$, nếu $H(x^*)$ xác định dương thì $x^*$ là cực tiểu địa phương; nếu $H(x^*)$ có cả trị riêng dương và âm thì $x^*$ là điểm yên ngựa (saddle point) \\cite{Xác suất Thống kê, Tối ưu lồi & Phương trình Vi phân (Bản scan OCR), trang 8}.",
+      "answer_preview": "Dựa vào ma trận Hessian $H(f)$ tại điểm dừng $\\nabla f(x^*) = 0$, nếu $H(x^*)$ xác định dương thì $x^*$ là cực tiểu địa phương; nếu $H(x^*)$ có cả trị riêng dương và âm thì $x^*$ là điểm yên ngựa (saddle point) \\cite{Xác suất Thống kê, Tối ",
+      "top_retrieved": [
+        {
+          "doc": "math_advanced_ocr",
+          "page": 8,
+          "score": 0.8087
+        },
+        {
+          "doc": "calculus_1",
+          "page": 10,
+          "score": 0.7077
+        },
+        {
+          "doc": "math_advanced_ocr",
+          "page": 11,
+          "score": 0.6983
+        }
+      ]
+    },
+    {
+      "id": "math_v3_04",
+      "workspace_id": "ws_math",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": true,
+      "gold_rank": 2,
+      "gold_prompt_pos": 2,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.5,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 59.319,
+      "generation_ms": 3850.73,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 1036,
+      "eval_count": 133,
+      "answer": "Hàm lồi có tính chất quan trọng là mọi cực tiểu địa phương đều là cực tiểu toàn cục (theo tài liệu [Xác suất Thống kê, Tối ưu lồi & Phương trình Vi phân (Bản scan OCR), trang 10]). Bất đẳng thức Jensen phát biểu rằng nếu $f$ là hàm lồi và $X$ là biến ngẫu nhiên thì $f(E[X]) \\le E[f(X)]$ (theo tài liệu [Xác suất Thống kê, Tối ưu lồi & Phương trình Vi phân (Bản scan OCR), trang 12]).",
+      "answer_preview": "Hàm lồi có tính chất quan trọng là mọi cực tiểu địa phương đều là cực tiểu toàn cục (theo tài liệu [Xác suất Thống kê, Tối ưu lồi & Phương trình Vi phân (Bản scan OCR), trang 10]). Bất đẳng thức Jensen phát biểu rằng nếu $f$ là hàm lồi và $",
+      "top_retrieved": [
+        {
+          "doc": "math_advanced_ocr",
+          "page": 12,
+          "score": 0.701
+        },
+        {
+          "doc": "math_advanced_ocr",
+          "page": 10,
+          "score": 0.6783
+        },
+        {
+          "doc": "linear_algebra",
+          "page": 5,
+          "score": 0.6423
+        }
+      ]
+    },
+    {
+      "id": "math_v3_05",
+      "workspace_id": "ws_math",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": true,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 44.329,
+      "generation_ms": 2125.076,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 920,
+      "eval_count": 69,
+      "answer": "Thừa số tích phân $\\mu(x)$ được tính bằng công thức $\\mu(x) = \\exp\\left(\\int P(x)\\,dx\\right)$ (trích dẫn từ [Xác suất Thống kê, Tối ưu lồi & Phương trình Vi phân (Bản scan OCR), trang 13]).",
+      "answer_preview": "Thừa số tích phân $\\mu(x)$ được tính bằng công thức $\\mu(x) = \\exp\\left(\\int P(x)\\,dx\\right)$ (trích dẫn từ [Xác suất Thống kê, Tối ưu lồi & Phương trình Vi phân (Bản scan OCR), trang 13]).",
+      "top_retrieved": [
+        {
+          "doc": "math_advanced_ocr",
+          "page": 13,
+          "score": 0.8211
+        },
+        {
+          "doc": "calculus_1",
+          "page": 29,
+          "score": 0.7432
+        },
+        {
+          "doc": "math_advanced_ocr",
+          "page": 14,
+          "score": 0.7182
+        }
+      ]
+    },
+    {
+      "id": "math_v3_06",
+      "workspace_id": "ws_math",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": true,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 38.227,
+      "generation_ms": 3326.064,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 870,
+      "eval_count": 116,
+      "answer": "Một ma trận khả nghịch bị gọi là ill-conditioned khi số điều kiện (Condition Number) của nó rất lớn, và điều này dựa trên tỷ lệ giữa giá trị kỳ dị lớn nhất và giá trị kỳ dị nhỏ nhất của ma trận, được biểu diễn bởi công thức $\\kappa(A) = \\frac{\\sigma_{max}(A)}{\\sigma_{min}(A)}$ (trích dẫn từ Xác suất Thống kê, Tối ưu lồi & Phương trình Vi phân (Bản scan OCR), trang 18).",
+      "answer_preview": "Một ma trận khả nghịch bị gọi là ill-conditioned khi số điều kiện (Condition Number) của nó rất lớn, và điều này dựa trên tỷ lệ giữa giá trị kỳ dị lớn nhất và giá trị kỳ dị nhỏ nhất của ma trận, được biểu diễn bởi công thức $\\kappa(A) = \\fr",
+      "top_retrieved": [
+        {
+          "doc": "math_advanced_ocr",
+          "page": 18,
+          "score": 0.7375
+        },
+        {
+          "doc": "linear_algebra",
+          "page": 2,
+          "score": 0.7029
+        },
+        {
+          "doc": "linear_algebra",
+          "page": 4,
+          "score": 0.7017
+        }
+      ]
+    },
+    {
+      "id": "math_v3_07",
+      "workspace_id": "ws_math",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": true,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 46.602,
+      "generation_ms": 2847.602,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 806,
+      "eval_count": 100,
+      "answer": "Phân rã Cholesky áp dụng cho ma trận đối xứng xác định dương (trích dẫn từ [Dai_so_Tuyen_tinh_Ung_dung.pdf, trang 26]). Ưu điểm tốc độ so với khử Gauss LU là chi phí tính toán chỉ bằng một nửa (trích dẫn từ [Xác suất Thống kê, Tối ưu lồi & Phương trình Vi phân (Bản scan OCR), trang 20]).",
+      "answer_preview": "Phân rã Cholesky áp dụng cho ma trận đối xứng xác định dương (trích dẫn từ [Dai_so_Tuyen_tinh_Ung_dung.pdf, trang 26]). Ưu điểm tốc độ so với khử Gauss LU là chi phí tính toán chỉ bằng một nửa (trích dẫn từ [Xác suất Thống kê, Tối ưu lồi & ",
+      "top_retrieved": [
+        {
+          "doc": "math_advanced_ocr",
+          "page": 20,
+          "score": 0.75
+        },
+        {
+          "doc": "linear_algebra",
+          "page": 26,
+          "score": 0.7267
+        },
+        {
+          "doc": "linear_algebra",
+          "page": 31,
+          "score": 0.6577
+        }
+      ]
+    },
+    {
+      "id": "math_v3_08",
+      "workspace_id": "ws_math",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": false,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 0.0,
+      "answer_accuracy_legacy": 0.0,
+      "answer_accuracy_v2": 0.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 43.369,
+      "generation_ms": 2530.764,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 865,
+      "eval_count": 85,
+      "answer": "Khi chuyển tích phân kép sang tọa độ cực $x = r \\cos(\\theta), y = r \\sin(\\theta)$, yếu tố diện tích $dA$ cần nhân thêm hệ số Jacobian $r$ (trích dẫn từ [Xác suất Thống kê, Tối ưu lồi & Phương trình Vi phân (Bản scan OCR), trang 24]).",
+      "answer_preview": "Khi chuyển tích phân kép sang tọa độ cực $x = r \\cos(\\theta), y = r \\sin(\\theta)$, yếu tố diện tích $dA$ cần nhân thêm hệ số Jacobian $r$ (trích dẫn từ [Xác suất Thống kê, Tối ưu lồi & Phương trình Vi phân (Bản scan OCR), trang 24]).",
+      "top_retrieved": [
+        {
+          "doc": "math_advanced_ocr",
+          "page": 24,
+          "score": 0.6783
+        },
+        {
+          "doc": "math_advanced_ocr",
+          "page": 9,
+          "score": 0.6471
+        },
+        {
+          "doc": "calculus_1",
+          "page": 16,
+          "score": 0.6291
+        }
+      ]
+    },
+    {
+      "id": "math_v3_09",
+      "workspace_id": "ws_math",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": false,
+      "gold_rank": 3,
+      "gold_prompt_pos": 3,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.3333,
+      "answer_accuracy": 0.0,
+      "answer_accuracy_legacy": 0.0,
+      "answer_accuracy_v2": 0.0,
+      "answer_accuracy_v3": 0.0,
+      "grounded": 0.0,
+      "abstained": false,
+      "retrieval_ms": 40.946,
+      "generation_ms": 3511.502,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 1008,
+      "eval_count": 122,
+      "answer": "Sai lầm loại I (alpha) là bác bỏ $H_0$ khi $H_0$ đúng; sai lầm loại II (beta) là không bác bỏ $H_0$ khi $H_0$ sai (trích dẫn từ **Xác suất Thống kê, Tối ưu lồi & Phương trình Vi phân (Bản scan OCR), trang 29**). P-value là xác suất để thu được kết quả như quan sát hoặc cực đoan hơn nếu $H_0$ đúng, không được trích dẫn trong tài liệu.",
+      "answer_preview": "Sai lầm loại I (alpha) là bác bỏ $H_0$ khi $H_0$ đúng; sai lầm loại II (beta) là không bác bỏ $H_0$ khi $H_0$ sai (trích dẫn từ **Xác suất Thống kê, Tối ưu lồi & Phương trình Vi phân (Bản scan OCR), trang 29**). P-value là xác suất để thu đ",
+      "top_retrieved": [
+        {
+          "doc": "math_advanced_ocr",
+          "page": 1,
+          "score": 0.6567
+        },
+        {
+          "doc": "calculus_1",
+          "page": 9,
+          "score": 0.6377
+        },
+        {
+          "doc": "math_advanced_ocr",
+          "page": 29,
+          "score": 0.6316
+        }
+      ]
+    },
+    {
+      "id": "math_v3_10",
+      "workspace_id": "ws_math",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": false,
+      "gold_rank": 3,
+      "gold_prompt_pos": 3,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.3333,
+      "answer_accuracy": 0.0,
+      "answer_accuracy_legacy": 0.0,
+      "answer_accuracy_v2": 0.0,
+      "answer_accuracy_v3": 0.0,
+      "grounded": 0.0,
+      "abstained": true,
+      "retrieval_ms": 66.874,
+      "generation_ms": 928.824,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 977,
+      "eval_count": 18,
+      "answer": "Không, tài liệu trong phạm vi đã chọn không đề cập đến nội dung này.",
+      "answer_preview": "Không, tài liệu trong phạm vi đã chọn không đề cập đến nội dung này.",
+      "top_retrieved": [
+        {
+          "doc": "math_advanced_ocr",
+          "page": 2,
+          "score": 0.7235
+        },
+        {
+          "doc": "linear_algebra",
+          "page": 20,
+          "score": 0.6297
+        },
+        {
+          "doc": "math_advanced_ocr",
+          "page": 32,
+          "score": 0.6195
+        }
+      ]
+    },
+    {
+      "id": "sys_v3_01",
+      "workspace_id": "ws_sys",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": false,
+      "gold_rank": 2,
+      "gold_prompt_pos": 2,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.5,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 60.416,
+      "generation_ms": 2096.9,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 871,
+      "eval_count": 65,
+      "answer": "Tính chất Durability trong ACID được đảm bảo bằng cơ chế **Write-Ahead Logging (WAL)** trước khi cập nhật trang dữ liệu chính (trích dẫn từ **Hệ phân tán, Cơ sở dữ liệu & Bảo mật Hệ thống (Bản scan OCR), trang 1**).",
+      "answer_preview": "Tính chất Durability trong ACID được đảm bảo bằng cơ chế **Write-Ahead Logging (WAL)** trước khi cập nhật trang dữ liệu chính (trích dẫn từ **Hệ phân tán, Cơ sở dữ liệu & Bảo mật Hệ thống (Bản scan OCR), trang 1**).",
+      "top_retrieved": [
+        {
+          "doc": "sys_advanced_ocr",
+          "page": 2,
+          "score": 0.7219
+        },
+        {
+          "doc": "sys_advanced_ocr",
+          "page": 1,
+          "score": 0.6955
+        },
+        {
+          "doc": "sys_advanced_ocr",
+          "page": 4,
+          "score": 0.6374
+        }
+      ]
+    },
+    {
+      "id": "sys_v3_02",
+      "workspace_id": "ws_sys",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": false,
+      "gold_rank": 2,
+      "gold_prompt_pos": 2,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.5,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 44.012,
+      "generation_ms": 3050.003,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 846,
+      "eval_count": 107,
+      "answer": "Mức cô lập **Serializable** trong SQL chống được cả **Phantom Read**. Cơ chế **MVCC** trong PostgreSQL dùng tiến trình **VACUUM** để dọn phiên bản dòng cũ. \n\nTrích dẫn tài liệu:  \n- [Hệ phân tán, Cơ sở dữ liệu & Bảo mật Hệ thống (Bản scan OCR), trang 3]  \n- [Hệ phân tán, Cơ sở dữ liệu & Bảo mật Hệ thống (Bản scan OCR), trang 4]",
+      "answer_preview": "Mức cô lập **Serializable** trong SQL chống được cả **Phantom Read**. Cơ chế **MVCC** trong PostgreSQL dùng tiến trình **VACUUM** để dọn phiên bản dòng cũ. \n\nTrích dẫn tài liệu:  \n- [Hệ phân tán, Cơ sở dữ liệu & Bảo mật Hệ thống (Bản scan O",
+      "top_retrieved": [
+        {
+          "doc": "sys_advanced_ocr",
+          "page": 4,
+          "score": 0.75
+        },
+        {
+          "doc": "sys_advanced_ocr",
+          "page": 3,
+          "score": 0.7057
+        },
+        {
+          "doc": "sys_advanced_ocr",
+          "page": 9,
+          "score": 0.6388
+        }
+      ]
+    },
+    {
+      "id": "sys_v3_03",
+      "workspace_id": "ws_sys",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": false,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 72.287,
+      "generation_ms": 3318.57,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 813,
+      "eval_count": 119,
+      "answer": "Truy vấn khoảng (BETWEEN, <, >) nên dùng B-Tree Index thay vì Hash Index vì B-Tree Index hỗ trợ truy vấn khoảng với độ phức tạp $O(\\log N)$, trong khi Hash Index chỉ hỗ trợ tìm kiếm khớp chính xác (=) với tốc độ $O(1)$ trung bình nhưng không hỗ trợ truy vấn khoảng (range query) hay sắp xếp theo thứ tự. (Nguồn: Hệ phân tán, Cơ sở dữ liệu & Bảo mật Hệ thống (Bản scan OCR), trang 5).",
+      "answer_preview": "Truy vấn khoảng (BETWEEN, <, >) nên dùng B-Tree Index thay vì Hash Index vì B-Tree Index hỗ trợ truy vấn khoảng với độ phức tạp $O(\\log N)$, trong khi Hash Index chỉ hỗ trợ tìm kiếm khớp chính xác (=) với tốc độ $O(1)$ trung bình nhưng khôn",
+      "top_retrieved": [
+        {
+          "doc": "sys_advanced_ocr",
+          "page": 5,
+          "score": 0.7154
+        },
+        {
+          "doc": "sys_advanced_ocr",
+          "page": 6,
+          "score": 0.7146
+        },
+        {
+          "doc": "sys_advanced_ocr",
+          "page": 17,
+          "score": 0.7007
+        }
+      ]
+    },
+    {
+      "id": "sys_v3_04",
+      "workspace_id": "ws_sys",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": false,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 56.115,
+      "generation_ms": 2917.577,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 841,
+      "eval_count": 102,
+      "answer": "Cơ chế Copy-on-Write (CoW) khi gọi `fork()` cho phép tiến trình cha và con dùng chung các trang bộ nhớ vật lý ở chế độ chỉ đọc; hệ điều hành chỉ sao chép trang mới khi một trong hai tiến trình thực hiện ghi, giúp tiết kiệm RAM và thời gian tạo tiến trình. (Nguồn: Hệ phân tán, Cơ sở dữ liệu & Bảo mật Hệ thống (Bản scan OCR), trang 9)",
+      "answer_preview": "Cơ chế Copy-on-Write (CoW) khi gọi `fork()` cho phép tiến trình cha và con dùng chung các trang bộ nhớ vật lý ở chế độ chỉ đọc; hệ điều hành chỉ sao chép trang mới khi một trong hai tiến trình thực hiện ghi, giúp tiết kiệm RAM và thời gian ",
+      "top_retrieved": [
+        {
+          "doc": "sys_advanced_ocr",
+          "page": 9,
+          "score": 0.81
+        },
+        {
+          "doc": "operating_systems",
+          "page": 32,
+          "score": 0.6159
+        },
+        {
+          "doc": "operating_systems",
+          "page": 19,
+          "score": 0.5935
+        }
+      ]
+    },
+    {
+      "id": "sys_v3_05",
+      "workspace_id": "ws_sys",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": false,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 99.745,
+      "generation_ms": 2804.101,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 850,
+      "eval_count": 94,
+      "answer": "Hard Link trỏ trực tiếp tới cùng số inode nên tệp vẫn tồn tại khi xóa tên gốc (chỉ giải phóng khi link count = 0); ngược lại Symbolic Link (Soft Link) lưu đường dẫn dạng chuỗi nên sẽ bị gãy (dangling) nếu xóa tệp gốc. (Nguồn: Hệ phân tán, Cơ sở dữ liệu & Bảo mật Hệ thống (Bản scan OCR), trang 11)",
+      "answer_preview": "Hard Link trỏ trực tiếp tới cùng số inode nên tệp vẫn tồn tại khi xóa tên gốc (chỉ giải phóng khi link count = 0); ngược lại Symbolic Link (Soft Link) lưu đường dẫn dạng chuỗi nên sẽ bị gãy (dangling) nếu xóa tệp gốc. (Nguồn: Hệ phân tán, C",
+      "top_retrieved": [
+        {
+          "doc": "sys_advanced_ocr",
+          "page": 11,
+          "score": 0.7615
+        },
+        {
+          "doc": "computer_networks",
+          "page": 3,
+          "score": 0.659
+        },
+        {
+          "doc": "operating_systems",
+          "page": 32,
+          "score": 0.627
+        }
+      ]
+    },
+    {
+      "id": "sys_v3_06",
+      "workspace_id": "ws_sys",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": false,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 52.569,
+      "generation_ms": 2401.377,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 784,
+      "eval_count": 84,
+      "answer": "Cân bằng tải tầng 4 (L4) định tuyến dựa trên IP/Port (TCP/UDP), còn tầng 7 (L7) đọc được HTTP header/URL/cookie để định tuyến thông minh theo đường dẫn (trích dẫn từ **Hệ phân tán, Cơ sở dữ liệu & Bảo mật Hệ thống (Bản scan OCR), trang 13**).",
+      "answer_preview": "Cân bằng tải tầng 4 (L4) định tuyến dựa trên IP/Port (TCP/UDP), còn tầng 7 (L7) đọc được HTTP header/URL/cookie để định tuyến thông minh theo đường dẫn (trích dẫn từ **Hệ phân tán, Cơ sở dữ liệu & Bảo mật Hệ thống (Bản scan OCR), trang 13**",
+      "top_retrieved": [
+        {
+          "doc": "sys_advanced_ocr",
+          "page": 13,
+          "score": 0.8118
+        },
+        {
+          "doc": "computer_networks",
+          "page": 31,
+          "score": 0.6466
+        },
+        {
+          "doc": "computer_networks",
+          "page": 11,
+          "score": 0.6433
+        }
+      ]
+    },
+    {
+      "id": "sys_v3_07",
+      "workspace_id": "ws_sys",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": false,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 0.0,
+      "answer_accuracy_legacy": 0.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 59.284,
+      "generation_ms": 2283.771,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 793,
+      "eval_count": 78,
+      "answer": "Consistent Hashing giúp giảm lượng khóa cần di chuyển khi thêm hoặc bớt một nút máy chủ trong cụm phân tán, trung bình chỉ cần di chuyển khoảng $1/N$ lượng khóa thay vì băm lại toàn bộ (Nguồn: Hệ phân tán, Cơ sở dữ liệu & Bảo mật Hệ thống (Bản scan OCR), trang 17).",
+      "answer_preview": "Consistent Hashing giúp giảm lượng khóa cần di chuyển khi thêm hoặc bớt một nút máy chủ trong cụm phân tán, trung bình chỉ cần di chuyển khoảng $1/N$ lượng khóa thay vì băm lại toàn bộ (Nguồn: Hệ phân tán, Cơ sở dữ liệu & Bảo mật Hệ thống (",
+      "top_retrieved": [
+        {
+          "doc": "sys_advanced_ocr",
+          "page": 17,
+          "score": 0.7941
+        },
+        {
+          "doc": "computer_networks",
+          "page": 30,
+          "score": 0.6107
+        },
+        {
+          "doc": "sys_advanced_ocr",
+          "page": 15,
+          "score": 0.5917
+        }
+      ]
+    },
+    {
+      "id": "sys_v3_08",
+      "workspace_id": "ws_sys",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": false,
+      "gold_rank": 1,
+      "gold_prompt_pos": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 61.86,
+      "generation_ms": 2336.312,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 884,
+      "eval_count": 78,
+      "answer": "Không được lưu mật khẩu bí mật vào phần Payload của JWT vì Payload chỉ được mã hóa Base64Url mà không phải mã hóa bí mật, nên thông tin trong Payload có thể bị đọc được nếu bị đánh cắp (trích dẫn từ [Hệ phân tán, Cơ sở dữ liệu & Bảo mật Hệ thống (Bản scan OCR), trang 27]).",
+      "answer_preview": "Không được lưu mật khẩu bí mật vào phần Payload của JWT vì Payload chỉ được mã hóa Base64Url mà không phải mã hóa bí mật, nên thông tin trong Payload có thể bị đọc được nếu bị đánh cắp (trích dẫn từ [Hệ phân tán, Cơ sở dữ liệu & Bảo mật Hệ ",
+      "top_retrieved": [
+        {
+          "doc": "sys_advanced_ocr",
+          "page": 27,
+          "score": 0.6462
+        },
+        {
+          "doc": "sys_advanced_ocr",
+          "page": 19,
+          "score": 0.6271
+        },
+        {
+          "doc": "sys_advanced_ocr",
+          "page": 18,
+          "score": 0.6214
+        }
+      ]
+    },
+    {
+      "id": "sys_v3_09",
+      "workspace_id": "ws_sys",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": false,
+      "gold_rank": 4,
+      "gold_prompt_pos": 4,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.25,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 49.264,
+      "generation_ms": 1967.764,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 864,
+      "eval_count": 63,
+      "answer": "HTTP/3 chạy trên giao thức vận chuyển **UDP** và khắc phục lỗi **Head-of-Line Blocking** của HTTP/2, như được nêu trong tài liệu [Hệ phân tán, Cơ sở dữ liệu & Bảo mật Hệ thống (Bản scan OCR), trang 25].",
+      "answer_preview": "HTTP/3 chạy trên giao thức vận chuyển **UDP** và khắc phục lỗi **Head-of-Line Blocking** của HTTP/2, như được nêu trong tài liệu [Hệ phân tán, Cơ sở dữ liệu & Bảo mật Hệ thống (Bản scan OCR), trang 25].",
+      "top_retrieved": [
+        {
+          "doc": "computer_networks",
+          "page": 7,
+          "score": 0.6857
+        },
+        {
+          "doc": "computer_networks",
+          "page": 23,
+          "score": 0.6654
+        },
+        {
+          "doc": "computer_networks",
+          "page": 22,
+          "score": 0.6496
+        }
+      ]
+    },
+    {
+      "id": "sys_v3_10",
+      "workspace_id": "ws_sys",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": false,
+      "gold_rank": 7,
+      "gold_prompt_pos": 7,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.1429,
+      "answer_accuracy": 1.0,
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0,
+      "answer_accuracy_v3": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 79.009,
+      "generation_ms": 1954.732,
+      "llm_calls": 1,
+      "num_ctx": 4096,
+      "prompt_eval_count": 858,
+      "eval_count": 63,
+      "answer": "Docker container cô lập tiến trình và giới hạn tài nguyên trên cùng nhân Linux bằng hai cơ chế **Linux Namespaces** và **cgroups** (trích dẫn từ [Hệ phân tán, Cơ sở dữ liệu & Bảo mật Hệ thống (Bản scan OCR), trang 30]).",
+      "answer_preview": "Docker container cô lập tiến trình và giới hạn tài nguyên trên cùng nhân Linux bằng hai cơ chế **Linux Namespaces** và **cgroups** (trích dẫn từ [Hệ phân tán, Cơ sở dữ liệu & Bảo mật Hệ thống (Bản scan OCR), trang 30]).",
+      "top_retrieved": [
+        {
+          "doc": "sys_advanced_ocr",
+          "page": 9,
+          "score": 0.69
+        },
+        {
+          "doc": "operating_systems",
+          "page": 31,
+          "score": 0.6712
+        },
+        {
+          "doc": "operating_systems",
+          "page": 12,
+          "score": 0.6533
+        }
+      ]
+    }
+  ]
+}
