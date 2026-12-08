@@ -50,6 +50,7 @@ export interface ChatMessage {
   pendingActions?: AgentPendingAction[];
   pendingPrompt?: string;
   evaluation?: AgentEvalSummary;
+  groundingNote?: string;
 }
 
 // Một phiên trò chuyện: lịch sử tin nhắn riêng
@@ -123,6 +124,7 @@ interface ChatState {
       pendingActions?: AgentPendingAction[];
       pendingPrompt?: string;
       evaluation?: AgentEvalSummary;
+      groundingNote?: string;
     }
   ) => void;
 

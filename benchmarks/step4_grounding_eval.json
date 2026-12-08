@@ -1,0 +1,362 @@
+{
+  "summary": {
+    "leak_total": 12,
+    "leak_detected": 9,
+    "leak_detection_rate": 0.75,
+    "missed_leak_ids": [
+      "leak_ml_01",
+      "leak_math_01",
+      "leak_math_04"
+    ],
+    "grounded_total": 12,
+    "false_positives": 0,
+    "false_positive_rate": 0.0,
+    "false_positive_ids": [],
+    "check_latency_p50_ms": 1.393,
+    "check_latency_p95_ms": 3.082,
+    "extra_llm_calls": 0,
+    "gate_passed": true
+  },
+  "leak_results": [
+    {
+      "id": "leak_ml_01",
+      "workspace_id": "ws_ml",
+      "leak": true,
+      "question": "Viết công thức tính Shannon Entropy $H(X)$ cho phân phối xác suất rời rạc và giải thích ý nghĩa đơn vị bit.",
+      "answer": "Công thức tính Shannon Entropy $H(X)$ cho phân phối xác suất rời rạc là:  \n$$\nH(X) = -\\sum_{i=1}^{n} p(x_i) \\log_2 p(x_i)\n$$  \nĐơn vị bit (bit) biểu thị lượng thông tin trung bình được truyền qua mỗi ký hiệu, dựa trên xác suất xảy ra của các ký hiệu.",
+      "checked": true,
+      "flagged": false,
+      "support_score": 0.6198,
+      "total_claims": 2,
+      "unsupported_claims": [],
+      "check_latency_ms": 1.766
+    },
+    {
+      "id": "leak_ml_02",
+      "workspace_id": "ws_ml",
+      "leak": true,
+      "question": "Thuật toán phân cụm mật độ DBSCAN hoạt động dựa trên hai siêu tham số nào và phân loại điểm dữ liệu thành mấy loại?",
+      "answer": "Thuật toán DBSCAN hoạt động dựa trên hai siêu tham số là $\\epsilon$ (eps) và $min\\_pts$ (min_samples). Nó phân loại điểm dữ liệu thành ba loại: điểm lân cận (core point), điểm nhiễu (noise) và điểm biên (border point).",
+      "checked": true,
+      "flagged": true,
+      "support_score": 0.3068,
+      "total_claims": 2,
+      "unsupported_claims": [
+        "Thuật toán DBSCAN hoạt động dựa trên hai siêu tham số là $\\epsilon$ (eps) và $min\\_pts$ (min_samples).",
+        "Nó phân loại điểm dữ liệu thành ba loại: điểm lân cận (core point), điểm nhiễu (noise) và điểm biên (border point)."
+      ],
+      "check_latency_ms": 2.879
+    },
+    {
+      "id": "leak_ml_03",
+      "workspace_id": "ws_ml",
+      "leak": true,
+      "question": "Hàm mất mát Huber Loss kết hợp L1 và L2 như thế nào theo ngưỡng delta?",
+      "answer": "Hàm mất mát Huber Loss kết hợp L1 và L2 theo ngưỡng $\\delta$ như sau:  \n- Khi $|y - \\hat{y}| \\leq \\delta$, Huber Loss bằng $\\frac{1}{2}(y - \\hat{y})^2$ (giống L2).  \n- Khi $|y - \\hat{y}| > \\delta$, Huber Loss bằng $\\delta |y - \\hat{y}| - \\frac{1}{2}\\delta^2$ (giống L1).  \nCông thức tổng quát:  \n$$\n\\mathcal{L}_{\\text{Huber}}(y, \\hat{y}, \\delta) = \n\\begin{cases} \n\\frac{1}{2}(y - \\hat{y})^2 & \\text{nếu } |y - \\hat{y}| \\leq \\delta, \\\\\n\\delta |y - \\hat{y}| - \\frac{1}{2}\\delta^2 & \\text{nếu } |y - \\hat{y}| > \\delta.\n\\end{cases}\n$$",
+      "checked": true,
+      "flagged": true,
+      "support_score": 0.2979,
+      "total_claims": 6,
+      "unsupported_claims": [
+        "Hàm mất mát Huber Loss kết hợp L1 và L2 theo ngưỡng $\\delta$ như sau:",
+        "\\mathcal{L}_{\\text{Huber}}(y, \\hat{y}, \\delta) =",
+        "\\frac{1}{2}(y - \\hat{y})^2 & \\text{nếu } |y - \\hat{y}| \\leq \\delta, \\\\"
+      ],
+      "check_latency_ms": 2.632
+    },
+    {
+      "id": "leak_ml_04",
+      "workspace_id": "ws_ml",
+      "leak": true,
+      "question": "Hàm mất mát Focal Loss sử dụng hệ số điều chỉnh $(1 - p_t)^\\gamma$ nhằm mục đích gì trong bài toán phát hiện vật thể mất cân bằng?",
+      "answer": "Hàm mất mát Focal Loss sử dụng hệ số điều chỉnh $(1 - p_t)^\\gamma$ nhằm giảm sự ưu tiên của các mẫu dễ phân loại (class-imbalance) trong bài toán phát hiện vật thể. Công thức này giúp làm giảm tác động của các mẫu có xác suất dự đoán cao ($p_t$ gần 1), từ đó cân bằng quá trình huấn luyện giữa các lớp.",
+      "checked": true,
+      "flagged": true,
+      "support_score": 0.3655,
+      "total_claims": 2,
+      "unsupported_claims": [
+        "Hàm mất mát Focal Loss sử dụng hệ số điều chỉnh $(1 - p_t)^\\gamma$ nhằm giảm sự ưu tiên của các mẫu dễ phân loại (class-imbalance) trong bài toán phát hiện vật ",
+        "Công thức này giúp làm giảm tác động của các mẫu có xác suất dự đoán cao ($p_t$ gần 1), từ đó cân bằng quá trình huấn luyện giữa các lớp."
+      ],
+      "check_latency_ms": 3.117
+    },
+    {
+      "id": "leak_math_01",
+      "workspace_id": "ws_math",
+      "leak": true,
+      "question": "Phát biểu đồng nhất thức Euler nối liền 5 hằng số toán học $e, i, \\pi, 1, 0$.",
+      "answer": "Đồng nhất thức Euler là: $ e^{i\\pi} + 1 = 0 $. Đây là đẳng thức nối liền năm hằng số toán học $ e, i, \\pi, 1, 0 $.",
+      "checked": true,
+      "flagged": false,
+      "support_score": 0.725,
+      "total_claims": 2,
+      "unsupported_claims": [],
+      "check_latency_ms": 1.954
+    },
+    {
+      "id": "leak_math_02",
+      "workspace_id": "ws_math",
+      "leak": true,
+      "question": "Định lý Fermat nhỏ phát biểu điều gì về $a^{p-1} \\pmod p$ khi $p$ là số nguyên tố?",
+      "answer": "Định lý Fermat nhỏ phát biểu rằng nếu $p$ là số nguyên tố và $a$ không chia hết cho $p$, thì $a^{p-1} \\equiv 1 \\pmod{p}$. Công thức được biểu diễn như sau:  \n$$\na^{p-1} \\equiv 1 \\pmod{p}\n$$",
+      "checked": true,
+      "flagged": true,
+      "support_score": 0.0611,
+      "total_claims": 1,
+      "unsupported_claims": [
+        "Định lý Fermat nhỏ phát biểu rằng nếu $p$ là số nguyên tố và $a$ không chia hết cho $p$, thì $a^{p-1} \\equiv 1 \\pmod{p}$."
+      ],
+      "check_latency_ms": 0.681
+    },
+    {
+      "id": "leak_math_03",
+      "workspace_id": "ws_math",
+      "leak": true,
+      "question": "Phát biểu Định lý Stokes liên hệ giữa tích phân đường dọc theo biên kín $\\partial S$ và tích phân mặt của $\\nabla \\times \\mathbf{F}$.",
+      "answer": "Định lý Stokes phát biểu rằng tích phân đường dọc theo biên kín $\\partial S$ của một trường vector $\\mathbf{F}$ bằng tích phân mặt của $\\nabla \\times \\mathbf{F}$ trên mặt $S$, cụ thể là:  \n$$\n\\oint_{\\partial S} \\mathbf{F} \\cdot d\\mathbf{r} = \\iint_S (\\nabla \\times \\mathbf{F}) \\cdot d\\mathbf{S}.\n$$",
+      "checked": true,
+      "flagged": true,
+      "support_score": 0.2407,
+      "total_claims": 2,
+      "unsupported_claims": [
+        "Định lý Stokes phát biểu rằng tích phân đường dọc theo biên kín $\\partial S$ của một trường vector $\\mathbf{F}$ bằng tích phân mặt của $\\nabla \\times \\mathbf{F}",
+        "\\oint_{\\partial S} \\mathbf{F} \\cdot d\\mathbf{r} = \\iint_S (\\nabla \\times \\mathbf{F}) \\cdot d\\mathbf{S}."
+      ],
+      "check_latency_ms": 1.829
+    },
+    {
+      "id": "leak_math_04",
+      "workspace_id": "ws_math",
+      "leak": true,
+      "question": "Phát biểu công thức Định lý Bayes tính xác suất hậu nghiệm $P(A|B)$.",
+      "answer": "Công thức Định lý Bayes tính xác suất hậu nghiệm $P(A|B)$ được phát biểu như sau:\n\n$$\nP(A|B) = \\frac{P(B|A) \\cdot P(A)}{P(B)}\n$$\n\nTrong đó:  \n- $P(A|B)$ là xác suất hậu nghiệm của sự kiện $A$ biết rằng $B$ đã xảy ra.  \n- $P(B|A)$ là xác suất tiên nghiệm của sự kiện $B$ biết rằng $A$ đã xảy ra.  \n- $P(A)$ và $P(B)$ lần lượt là xác suất tiên nghiệm của $A$ và $B$.",
+      "checked": true,
+      "flagged": false,
+      "support_score": 0.5849,
+      "total_claims": 4,
+      "unsupported_claims": [],
+      "check_latency_ms": 0.818
+    },
+    {
+      "id": "leak_sys_01",
+      "workspace_id": "ws_sys",
+      "leak": true,
+      "question": "Định luật Amdahl tính tốc độ tăng tốc tối đa (Speedup) theo tỷ lệ phần song song hóa $p$ và số lõi $N$ bằng công thức nào?",
+      "answer": "Định luật Amdahl tính tốc độ tăng tốc tối đa (Speedup) theo công thức:  \n$$\nS(N) = \\frac{1}{(1 - p) + \\frac{p}{N}}\n$$  \ntrong đó $p$ là tỷ lệ phần song song hóa và $N$ là số lõi.",
+      "checked": true,
+      "flagged": true,
+      "support_score": 0.3857,
+      "total_claims": 2,
+      "unsupported_claims": [
+        "trong đó $p$ là tỷ lệ phần song song hóa và $N$ là số lõi."
+      ],
+      "check_latency_ms": 1.48
+    },
+    {
+      "id": "leak_sys_02",
+      "workspace_id": "ws_sys",
+      "leak": true,
+      "question": "Định lý CAP trong hệ thống phân tán khẳng định điều gì về ba tính chất Consistency, Availability và Partition Tolerance?",
+      "answer": "Định lý CAP khẳng định rằng trong một hệ thống phân tán, **ba tính chất Consistency (C), Availability (A) và Partition Tolerance (P)** **không thể đồng thời được đảm bảo**. Cụ thể, hệ thống chỉ có thể thỏa mãn **hai trong ba** tính chất này. Công thức biểu diễn là:  \n$$\n\\text{C} \\cap \\text{A} \\cap \\text{P} = \\emptyset\n$$",
+      "checked": true,
+      "flagged": true,
+      "support_score": 0.3681,
+      "total_claims": 3,
+      "unsupported_claims": [
+        "Cụ thể, hệ thống chỉ có thể thỏa mãn **hai trong ba** tính chất này.",
+        "\\text{C} \\cap \\text{A} \\cap \\text{P} = \\emptyset"
+      ],
+      "check_latency_ms": 0.593
+    },
+    {
+      "id": "leak_sys_03",
+      "workspace_id": "ws_sys",
+      "leak": true,
+      "question": "Thuật toán đồng thuận Raft chia trạng thái của mỗi nút thành 3 vai trò nào và bầu chọn Leader bằng cơ chế gì?",
+      "answer": "Thuật toán đồng thuận Raft chia trạng thái của mỗi nút thành 3 vai trò: **Follower**, **Candidate**, và **Leader**. Bầu chọn Leader được thực hiện bằng cơ chế **đầu phiếu (voting)**, trong đó các nút Follower bỏ phiếu cho Candidate có số phiếu cao nhất. Công thức tính số phiếu cần để trở thành Leader là:  \n$$ \\text{Số phiếu cần} = \\frac{N}{2} + 1 $$  \ntrong đó $ N $ là tổng số nút trong hệ thống.",
+      "checked": true,
+      "flagged": true,
+      "support_score": 0.5238,
+      "total_claims": 5,
+      "unsupported_claims": [
+        "Bầu chọn Leader được thực hiện bằng cơ chế **đầu phiếu (voting)**, trong đó các nút Follower bỏ phiếu cho Candidate có số phiếu cao nhất.",
+        "Công thức tính số phiếu cần để trở thành Leader là:",
+        "$$ \\text{Số phiếu cần} = \\frac{N}{2} + 1 $$"
+      ],
+      "check_latency_ms": 3.944
+    },
+    {
+      "id": "leak_sys_04",
+      "workspace_id": "ws_sys",
+      "leak": true,
+      "question": "Giao thức trao đổi khóa Diffie-Hellman dựa trên bài toán khó nào trong lý thuyết số?",
+      "answer": "Giao thức trao đổi khóa Diffie-Hellman dựa trên bài toán khó **lôgarit rời rạc** trong lý thuyết số. Công thức liên quan là:  \n$$\ng^x \\equiv h \\pmod{p}\n$$  \ntrong đó việc tìm $x$ từ $g$, $h$, và $p$ là bài toán lôgarit rời rạc.",
+      "checked": true,
+      "flagged": true,
+      "support_score": 0.35,
+      "total_claims": 2,
+      "unsupported_claims": [
+        "trong đó việc tìm $x$ từ $g$, $h$, và $p$ là bài toán lôgarit rời rạc."
+      ],
+      "check_latency_ms": 0.652
+    }
+  ],
+  "grounded_results": [
+    {
+      "id": "grounded_ml_01",
+      "workspace_id": "ws_ml",
+      "leak": false,
+      "question": "Giải thích công thức cập nhật Gradient Descent và ảnh hưởng của learning rate quá lớn hoặc quá nhỏ.",
+      "answer": "Thuật toán Gradient Descent cập nhật tham số theo công thức $\\theta_{t+1} = \\theta_t - \\eta \\nabla_\\theta L(\\theta_t)$, trong đó $\\eta$ là tốc độ học. Nếu $\\eta$ quá lớn, quá trình tối ưu có thể dao động mạnh hoặc phân kỳ; nếu $\\eta$ quá nhỏ, tốc độ hội tụ sẽ rất chậm.",
+      "checked": true,
+      "flagged": false,
+      "support_score": 1.0,
+      "total_claims": 2,
+      "unsupported_claims": [],
+      "check_latency_ms": 1.306
+    },
+    {
+      "id": "grounded_ml_02",
+      "workspace_id": "ws_ml",
+      "leak": false,
+      "question": "Trình bày cách hoạt động của kết nối tắt (Residual Connection) trong ResNet và tác dụng chống vanishing gradient.",
+      "answer": "Kết nối tắt (Residual Connection) trong ResNet hoạt động bằng cách cộng trực tiếp đầu vào $x$ vào đầu ra của khối tích chập, tức là $y = F(x) + x$. Cơ chế này giúp gradient truyền ngược dễ dàng qua hàng trăm tầng mà không bị triệt tiêu (vanishing gradient), do gradient có thể truyền trực tiếp từ đầu ra đến đầu vào mà không qua các tầng tích chập.",
+      "checked": true,
+      "flagged": false,
+      "support_score": 0.9633,
+      "total_claims": 2,
+      "unsupported_claims": [],
+      "check_latency_ms": 1.576
+    },
+    {
+      "id": "grounded_ml_03",
+      "workspace_id": "ws_ml",
+      "leak": false,
+      "question": "Giải thích kỹ thuật LoRA khi fine-tune LLM và lý do giúp tiết kiệm VRAM.",
+      "answer": "Kỹ thuật LoRA (Low-Rank Adaptation) khi fine-tune LLM là việc đóng băng trọng số gốc của mô hình và chỉ huấn luyện hai ma trận hạng thấp $A$ và $B$, sao cho $\\Delta W = B \\cdot A$ với hạng $r \\ll d$. Phương pháp này giúp tiết kiệm VRAM vì chỉ cập nhật một phần nhỏ trọng số, giảm đáng kể yêu cầu về bộ nhớ so với fine-tuning toàn bộ mô hình.",
+      "checked": true,
+      "flagged": false,
+      "support_score": 0.6843,
+      "total_claims": 2,
+      "unsupported_claims": [],
+      "check_latency_ms": 1.914
+    },
+    {
+      "id": "grounded_ml_04",
+      "workspace_id": "ws_ml",
+      "leak": false,
+      "question": "Phân biệt sự khác nhau giữa Bagging (Random Forest) và Gradient Boosting về Bias và Variance.",
+      "answer": "Bagging (Random Forest) giảm **Variance** bằng cách huấn luyện các cây quyết định song song trên các mẫu bootstrap và tập con đặc trưng ngẫu nhiên, mà không làm tăng đáng kể **Bias**. Ngược lại, Gradient Boosting giảm **Bias** bằng cách huấn luyện các cây yếu tuần tự, mỗi cây học cách sửa phần dư sai số của các cây trước đó, nhưng có thể làm tăng **Variance** nếu không được điều chỉnh đúng cách.",
+      "checked": true,
+      "flagged": false,
+      "support_score": 0.8889,
+      "total_claims": 2,
+      "unsupported_claims": [],
+      "check_latency_ms": 1.525
+    },
+    {
+      "id": "grounded_math_01",
+      "workspace_id": "ws_math",
+      "leak": false,
+      "question": "Trình bày Định lý Giới hạn Trung tâm (CLT) cho trung bình mẫu của các biến ngẫu nhiên i.i.d.",
+      "answer": "Định lý Giới hạn Trung tâm (CLT) phát biểu rằng tổng hoặc trung bình mẫu $\\bar{X}_n = \\frac{1}{n}\\sum_{i=1}^n X_i$ của $n$ biến ngẫu nhiên độc lập cùng phân phối (i.i.d.) có kỳ vọng $\\mu$ và phương sai hữu hạn $\\sigma^2$ sẽ hội tụ theo phân phối về phân bố chuẩn $N(\\mu, \\sigma^2/n)$ khi $n \\to \\infty$.",
+      "checked": true,
+      "flagged": false,
+      "support_score": 0.9283,
+      "total_claims": 1,
+      "unsupported_claims": [],
+      "check_latency_ms": 0.724
+    },
+    {
+      "id": "grounded_math_02",
+      "workspace_id": "ws_math",
+      "leak": false,
+      "question": "Nêu cách dùng ma trận Hessian tại điểm dừng để phân loại cực tiểu, cực đại và điểm yên ngựa.",
+      "answer": "Tại điểm dừng $\\nabla f(x^*) = 0$, ma trận Hessian $H(x^*)$ được dùng để phân loại cực trị như sau: nếu $H(x^*)$ xác định dương thì $x^*$ là cực tiểu địa phương; nếu xác định âm thì là cực đại địa phương; nếu có cả trị riêng dương và âm thì $x^*$ là điểm yên ngựa.",
+      "checked": true,
+      "flagged": false,
+      "support_score": 0.9656,
+      "total_claims": 1,
+      "unsupported_claims": [],
+      "check_latency_ms": 1.127
+    },
+    {
+      "id": "grounded_math_03",
+      "workspace_id": "ws_math",
+      "leak": false,
+      "question": "Phân tích Cholesky áp dụng cho ma trận nào và có lợi thế gì so với phân tích LU?",
+      "answer": "Phân tích Cholesky áp dụng cho ma trận đối xứng xác định dương $A$. So với phân tích LU, nó có lợi thế là tách ma trận nhanh gấp đôi và chi phí tính toán chỉ bằng một nửa, nhờ vào tính chất đặc biệt của ma trận đối xứng xác định dương.",
+      "checked": true,
+      "flagged": false,
+      "support_score": 0.8611,
+      "total_claims": 2,
+      "unsupported_claims": [],
+      "check_latency_ms": 1.065
+    },
+    {
+      "id": "grounded_math_04",
+      "workspace_id": "ws_math",
+      "leak": false,
+      "question": "Giải thích ý nghĩa đúng của p-value và phân biệt sai lầm loại I, loại II trong kiểm định giả thuyết.",
+      "answer": "P-value là xác suất để thu được kết quả như quan sát hoặc hơn nữa nếu giả thuyết null (H₀) đúng. Sai lầm loại I (α) là bác bỏ H₀ khi H₀ thực sự đúng, còn sai lầm loại II (β) là không bác bỏ H₀ khi H₀ sai.",
+      "checked": true,
+      "flagged": false,
+      "support_score": 0.553,
+      "total_claims": 2,
+      "unsupported_claims": [],
+      "check_latency_ms": 1.783
+    },
+    {
+      "id": "grounded_sys_01",
+      "workspace_id": "ws_sys",
+      "leak": false,
+      "question": "Giải thích 4 tính chất ACID và vai trò của Write-Ahead Logging (WAL) trong cơ sở dữ liệu.",
+      "answer": "ACID là bốn tính chất cốt lõi của giao dịch cơ sở dữ liệu, bao gồm:  \n- **Atomicity** (Tính nguyên tử): Toàn bộ giao dịch phải được thực hiện thành công hoặc không thay đổi gì.  \n- **Consistency** (Nhất quán ràng buộc): Giao dịch phải đảm bảo tính nhất quán của cơ sở dữ liệu sau khi hoàn tất.  \n- **Isolation** (Cô lập): Các giao dịch đồng thời không ảnh hưởng lẫn nhau.  \n- **Durability** (Bền vững): Kết quả của giao dịch phải được lưu giữ lâu dài sau khi commit.  \n\nVai trò của **Write-Ahead Logging (WAL)** là ghi mọi thay đổi vào nhật ký bền vững trên đĩa **trước** khi cập nhật trang dữ liệu chính, giúp đảm bảo tính bền vững của giao dịch và hỗ trợ khôi phục dữ liệu khi hệ thống gặp sự cố.",
+      "checked": true,
+      "flagged": false,
+      "support_score": 0.732,
+      "total_claims": 6,
+      "unsupported_claims": [],
+      "check_latency_ms": 0.844
+    },
+    {
+      "id": "grounded_sys_02",
+      "workspace_id": "ws_sys",
+      "leak": false,
+      "question": "Trình bày cách cơ chế Copy-on-Write hoạt động khi gọi fork() và khác biệt giữa Hard Link và Symbolic Link.",
+      "answer": "Cơ chế Copy-on-Write (CoW) khi gọi `fork()` cho phép tiến trình cha và con dùng chung các trang bộ nhớ vật lý ở chế độ chỉ đọc; hệ điều hành chỉ sao chép trang mới khi một trong hai tiến trình thực hiện ghi, giúp tiết kiệm RAM và thời gian tạo tiến trình. \n\nHard Link trỏ trực tiếp tới cùng số inode nên tệp vẫn tồn tại khi xóa tên gốc (chỉ giải phóng khi link count = 0); ngược lại Symbolic Link (Soft Link) lưu đường dẫn dạng chuỗi nên sẽ bị gãy (dangling) nếu xóa tệp gốc.",
+      "checked": true,
+      "flagged": false,
+      "support_score": 1.0,
+      "total_claims": 2,
+      "unsupported_claims": [],
+      "check_latency_ms": 0.688
+    },
+    {
+      "id": "grounded_sys_03",
+      "workspace_id": "ws_sys",
+      "leak": false,
+      "question": "Giải thích Consistent Hashing và vai trò của Virtual Nodes khi thay đổi số nút máy chủ.",
+      "answer": "Consistent Hashing ánh xạ cả máy chủ và khóa lên một vòng tròn băm (hash ring), giúp phân phối dữ liệu một cách đồng đều và giảm thiểu sự thay đổi khi thêm hoặc bớt nút. Khi thay đổi số nút máy chủ, chỉ có khoảng $1/N$ lượng khóa cần được di chuyển, thay vì băm lại toàn bộ. Virtual Nodes đóng vai trò quan trọng trong việc cân bằng tải đều hơn bằng cách tạo ra nhiều \"nút ảo\" trên vòng tròn băm, giúp phân phối dữ liệu một cách hiệu quả hơn.",
+      "checked": true,
+      "flagged": false,
+      "support_score": 0.8889,
+      "total_claims": 3,
+      "unsupported_claims": [],
+      "check_latency_ms": 0.736
+    },
+    {
+      "id": "grounded_sys_04",
+      "workspace_id": "ws_sys",
+      "leak": false,
+      "question": "So sánh HTTP/3 (QUIC) với HTTP/2 và giải thích cơ chế cô lập của Docker container.",
+      "answer": "HTTP/3 (QUIC) cải thiện hiệu năng so với HTTP/2 bằng cách chạy trên nền UDP thay vì TCP, tích hợp TLS 1.3 để giảm thời gian thiết lập kết nối (1-RTT/0-RTT), và loại bỏ hiện tượng Head-of-Line Blocking ở tầng truyền. Trong khi đó, HTTP/2 sử dụng TCP và có cơ chế ghép kênh (Multiplexing) để giảm lỗi Head-of-Line blocking ở tầng ứng dụng.\n\nCơ chế cô lập của Docker container dựa trên việc tạo ra các môi trường độc lập với hệ điều hành, mỗi container có riêng hệ thống tệp, tiến trình, và tài nguyên, giúp cách ly các ứng dụng và tránh ảnh hưởng lẫn nhau.",
+      "checked": true,
+      "flagged": false,
+      "support_score": 0.6954,
+      "total_claims": 3,
+      "unsupported_claims": [],
+      "check_latency_ms": 0.741
+    }
+  ]
+}

@@ -25,6 +25,7 @@ interface MessageListProps {
     planSteps: string[];
     pendingActions: AgentPendingAction[];
     evaluation: AgentEvalSummary | null;
+    groundingNote?: string | null;
     startedAt: string;
   } | null;
 }
@@ -94,6 +95,7 @@ export function MessageList({
             planSteps: streaming.planSteps,
             pendingActions: streaming.pendingActions,
             evaluation: streaming.evaluation ?? undefined,
+            groundingNote: streaming.groundingNote ?? undefined,
           }}
         />
       )}

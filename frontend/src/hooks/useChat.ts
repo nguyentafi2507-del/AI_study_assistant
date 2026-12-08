@@ -163,6 +163,8 @@ async function streamAnswer(p: {
           useStreamStore.getState().setPendingActions(evt.actions ?? []);
         } else if (evt.type === "evaluation") {
           if (evt.evaluation) useStreamStore.getState().setEvaluation(evt.evaluation);
+        } else if (evt.type === "grounding_note") {
+          if (evt.message) useStreamStore.getState().setGroundingNote(String(evt.message));
         } else if (evt.type === "sources") {
           useStreamStore.getState().setSources((evt.sources ?? []) as ChatSource[]);
         } else if (evt.type === "artifacts") {
@@ -214,6 +216,7 @@ async function streamAnswer(p: {
         pendingActions: final.pendingActions,
         pendingPrompt: final.pendingActions.length > 0 ? p.message : undefined,
         evaluation: final.evaluation ?? undefined,
+        groundingNote: final.groundingNote ?? undefined,
       });
     }
     useStreamStore.getState().end();

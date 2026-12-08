@@ -90,8 +90,10 @@ class Settings(BaseSettings):
     RAG_CONTEXT_TOP_K: int = 8
     BKT_ENABLED: bool = False
     RERANKER_MODE: Literal["rule", "cross_encoder"] = "rule"
+    # No-op: không triển khai chấm liên quan Self-RAG (từ chối bịa đã đạt 6/6 trên LLM thật; xem ROADMAP.md)
     SELF_RAG_RELEVANCE_GRADING: bool = False
     SELF_RAG_GROUNDING_CHECK: bool = False
+    GRAPHRAG_LITE_ENABLED: bool = False
 
     # BKT Default Parameters (giá trị khởi đầu, chưa hiệu chỉnh theo dữ liệu thật)
     BKT_P_INIT: float = 0.2
