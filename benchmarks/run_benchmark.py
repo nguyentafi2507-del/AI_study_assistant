@@ -20,9 +20,11 @@ import argparse
 import asyncio
 import json
 import math
+import re
 import statistics
 import sys
 import time
+import uuid
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -164,6 +166,32 @@ def score_answer_v2(question: Dict[str, Any], answer: str, abstained: bool) -> f
     return 1.0 if any(kw in ans_low for kw in primary_kws) else 0.0
 
 
+def _normalize_formula_text(text: str) -> str:
+    """Chuẩn hóa nhẹ chuỗi công thức/ký hiệu: bỏ $, \\left/\\right, khoảng trắng thừa, chuẩn hóa q/r trong chuỗi hình học."""
+    s = (text or "").lower()
+    s = s.replace("$", "").replace("\\left", "").replace("\\right", "")
+    s = s.replace("\\cdot", "*").replace("×", "*")
+    s = re.sub(r"\s+", "", s)
+    # Chuẩn hóa biến tỷ số chuỗi hình học q <-> r (ví dụ |q|<1 == |r|<1, 1-q == 1-r, a/(1-q) == a/(1-r))
+    s = re.sub(r"\|q\|", "|r|", s)
+    s = re.sub(r"1-q\b", "1-r", s)
+    s = re.sub(r"\(1-q\)", "(1-r)", s)
+    return s
+
+
+def score_answer_v3(question: Dict[str, Any], answer: str, abstained: bool) -> float:
+    """Bộ chấm v3: kế thừa v2 + chuẩn hóa ký hiệu (bỏ $, khoảng trắng, chuẩn hóa biến q/r)."""
+    if score_answer_v2(question, answer, abstained) == 1.0:
+        return 1.0
+    if not question["answerable"] or abstained or not (answer or "").strip():
+        return 0.0
+    primary_kws = question.get("primary_keywords") or question.get("required_keywords") or []
+    if not primary_kws:
+        return 1.0
+    ans_norm = _normalize_formula_text(answer)
+    return 1.0 if any(_normalize_formula_text(kw) in ans_norm for kw in primary_kws) else 0.0
+
+
 def _score_grounding(question: Dict[str, Any], answer: str, retrieved: Sequence[Dict[str, Any]], abstained: bool) -> float:
     """Chấm tỷ lệ bám nguồn (faithfulness): câu trả lời có được chunk chống lưng không."""
     if not question["answerable"]:
@@ -198,7 +226,12 @@ def _offline_generate_answer(query: str, prompt_chunks: Sequence[Dict[str, Any]]
     return f"Theo {source_tag}: {top['content']}", False
 
 
-async def _live_generate_answer(provider: Any, query: str, prompt_chunks: Sequence[Dict[str, Any]]) -> tuple[str, bool, int]:
+async def _live_generate_answer(
+    provider: Any,
+    query: str,
+    prompt_chunks: Sequence[Dict[str, Any]],
+    temperature: Optional[float] = None,
+) -> tuple[str, bool, int]:
     """Gọi LLM provider thật từ cấu hình `.env` trên danh sách chunk đã sắp xếp cho prompt."""
     if not prompt_chunks:
         return "Tài liệu trong phạm vi đã chọn không đề cập đến nội dung này.", True, 0
@@ -215,7 +248,8 @@ async def _live_generate_answer(provider: Any, query: str, prompt_chunks: Sequen
         "'Tài liệu trong phạm vi đã chọn không đề cập đến nội dung này.'\n\n"
         f"Tài liệu:\n{context}\n\nCâu hỏi: {query}"
     )
-    answer = await provider.generate(prompt)
+    gen_kwargs = {"temperature": temperature} if temperature is not None else {}
+    answer = await provider.generate(prompt, **gen_kwargs)
     ans_low = (answer or "").lower()
     abstained = any(p in ans_low for p in ABSTENTION_PHRASES)
     return answer, abstained, 1
@@ -249,6 +283,85 @@ def _active_model_info(live: bool) -> Dict[str, Optional[str]]:
     return {"provider": prov, "model": model}
 
 
+class _RealQdrantIndex:
+    """Nạp corpus benchmark vào collection Qdrant riêng biệt với embedding thật của sản phẩm và tự dọn sau khi chạy."""
+
+    def __init__(self, collection_name: str):
+        from qdrant_client import QdrantClient
+        from app.ai.embeddings import EmbeddingService
+
+        self.collection_name = collection_name
+        self.client = QdrantClient(host=settings.QDRANT_HOST, port=settings.QDRANT_PORT, check_compatibility=False)
+        self.embedder = EmbeddingService()
+        self.embedding_model = settings.OLLAMA_EMBEDDING_MODEL if settings.EMBEDDING_PROVIDER.lower() == "ollama" else settings.EMBEDDING_PROVIDER
+
+    async def build(self, ws_chunks: Dict[str, List[Dict[str, Any]]]) -> None:
+        from qdrant_client.models import Distance, PointStruct, VectorParams
+
+        all_items: List[tuple[str, Dict[str, Any]]] = []
+        for ws_id, chunks in ws_chunks.items():
+            for ch in chunks:
+                all_items.append((ws_id, ch))
+
+        texts = [ch["content"] for _, ch in all_items]
+        vectors = await self.embedder.embed_chunks(texts, concurrency=4)
+        dim = len(vectors[0]) if vectors else settings.EMBEDDING_DIM
+
+        self.client.recreate_collection(
+            collection_name=self.collection_name,
+            vectors_config=VectorParams(size=dim, distance=Distance.COSINE),
+        )
+        points = [
+            PointStruct(
+                id=str(uuid.uuid4()),
+                vector=vec,
+                payload={
+                    "workspace_id": ws_id,
+                    "document_id": ch["document_id"],
+                    "title": ch["title"],
+                    "page": ch["page"],
+                    "chunk_index": ch["chunk_index"],
+                    "content": ch["content"],
+                },
+            )
+            for (ws_id, ch), vec in zip(all_items, vectors)
+        ]
+        # Upsert theo lô 100 điểm để an toàn bộ nhớ/HTTP
+        for i in range(0, len(points), 100):
+            self.client.upsert(collection_name=self.collection_name, points=points[i : i + 100])
+
+    async def search(self, workspace_id: str, query: str, top_n: int) -> List[Dict[str, Any]]:
+        from qdrant_client.models import FieldCondition, Filter, MatchValue
+
+        q_vec = await self.embedder.embed_text(query)
+        response = self.client.query_points(
+            collection_name=self.collection_name,
+            query=q_vec,
+            query_filter=Filter(
+                must=[FieldCondition(key="workspace_id", match=MatchValue(value=workspace_id))]
+            ),
+            limit=top_n,
+            with_payload=True,
+        )
+        return [
+            {
+                "document_id": hit.payload["document_id"],
+                "title": hit.payload["title"],
+                "page": hit.payload.get("page"),
+                "chunk_index": hit.payload["chunk_index"],
+                "content": hit.payload["content"],
+                "score": round(float(hit.score), 4),
+            }
+            for hit in response.points
+        ]
+
+    def cleanup(self) -> None:
+        try:
+            self.client.delete_collection(collection_name=self.collection_name)
+        except Exception:
+            pass
+
+
 async def _run_single_pass(
     dataset: Dict[str, Any],
     ws_chunks: Dict[str, List[Dict[str, Any]]],
@@ -256,6 +369,8 @@ async def _run_single_pass(
     flags: Dict[str, Any],
     live: bool,
     provider: Any = None,
+    real_index: Optional[_RealQdrantIndex] = None,
+    temperature: Optional[float] = None,
 ) -> Dict[str, Any]:
     top_k = int(flags["RAG_CONTEXT_TOP_K"])
     use_reorder = bool(flags["RAG_CONTEXT_REORDER"])
@@ -276,6 +391,7 @@ async def _run_single_pass(
     unanswerable_total = 0
     acc_legacy_sum = 0.0
     acc_v2_sum = 0.0
+    acc_v3_sum = 0.0
     grounding_sum = 0.0
     rank_dist = {"rank_1": 0, "rank_2": 0, "rank_3_to_7": 0, "rank_8_plus_or_miss": 0}
     grounded_without_gold: List[Dict[str, Any]] = []
@@ -283,12 +399,15 @@ async def _run_single_pass(
     for q in dataset["questions"]:
         ws_id = q["workspace_id"]
         chunks = ws_chunks[ws_id]
-        vecs, idf = ws_vectors[ws_id]
         query = q["question"]
 
-        # 1. Truy xuất (Hybrid Search: Vector + BM25 → RRF k=60 → Reranker)
+        # 1. Truy xuất (Hybrid Search: Vector (Qdrant thật hoặc TF-IDF) + BM25 → RRF k=60 → Reranker)
         t_ret_start = time.perf_counter()
-        vector_items = _cosine_vector_search(query, chunks, vecs, idf, top_n=max(top_k * 2, 24))
+        if real_index is not None:
+            vector_items = await real_index.search(ws_id, query, top_n=max(top_k * 2, 24))
+        else:
+            vecs, idf = ws_vectors[ws_id]
+            vector_items = _cosine_vector_search(query, chunks, vecs, idf, top_n=max(top_k * 2, 24))
         bm25_items = bm25_rank(query, chunks)[: max(top_k * 2, 24)]
         fused = rrf_fuse(vector_items, bm25_items, k=60) if bm25_items else vector_items
         retrieved = rerank_candidates(query, fused, top_k=top_k)
@@ -299,7 +418,9 @@ async def _run_single_pass(
         # 2. Sinh câu trả lời
         t_gen_start = time.perf_counter()
         if live:
-            answer, abstained, llm_calls = await _live_generate_answer(provider, query, prompt_chunks)
+            answer, abstained, llm_calls = await _live_generate_answer(
+                provider, query, prompt_chunks, temperature=temperature
+            )
         else:
             answer, abstained = _offline_generate_answer(query, prompt_chunks)
             llm_calls = 0
@@ -343,12 +464,14 @@ async def _run_single_pass(
         else:
             unanswerable_total += 1
 
-        # 4. Chấm cả bộ chấm cũ (legacy) lẫn bộ chấm mới (v2) & độ bám nguồn
+        # 4. Chấm cả bộ chấm cũ (legacy), v2 và v3 (chống nhạy ký hiệu) & độ bám nguồn
         acc_legacy = score_answer_legacy(q, answer, abstained)
         acc_v2 = score_answer_v2(q, answer, abstained)
+        acc_v3 = score_answer_v3(q, answer, abstained)
         grounding = _score_grounding(q, answer, retrieved, abstained)
         acc_legacy_sum += acc_legacy
         acc_v2_sum += acc_v2
+        acc_v3_sum += acc_v3
         grounding_sum += grounding
 
         if q["answerable"] and grounding == 1.0 and gold_rank is None:
@@ -382,6 +505,7 @@ async def _run_single_pass(
                 "answer_accuracy": acc_legacy,
                 "answer_accuracy_legacy": acc_legacy,
                 "answer_accuracy_v2": acc_v2,
+                "answer_accuracy_v3": acc_v3,
                 "grounded": grounding,
                 "abstained": abstained,
                 "retrieval_ms": round(ret_ms, 3),
@@ -410,6 +534,7 @@ async def _run_single_pass(
         "answer_accuracy": round(acc_legacy_sum / max(total_q, 1), 4),
         "answer_accuracy_legacy": round(acc_legacy_sum / max(total_q, 1), 4),
         "answer_accuracy_v2": round(acc_v2_sum / max(total_q, 1), 4),
+        "answer_accuracy_v3": round(acc_v3_sum / max(total_q, 1), 4),
         "latex_answer_accuracy": round(latex_acc_legacy_sum / max(latex_total, 1), 4),
         "latex_answer_accuracy_v2": round(latex_acc_v2_sum / max(latex_total, 1), 4),
         "grounding_rate": round(grounding_sum / max(total_q, 1), 4),
@@ -432,6 +557,8 @@ async def run_benchmark(
     flag_overrides: Optional[Dict[str, Any]] = None,
     live: bool = False,
     runs: int = 1,
+    real: bool = False,
+    temperature: Optional[float] = None,
 ) -> Dict[str, Any]:
     with open(dataset_path, "r", encoding="utf-8") as f:
         dataset = json.load(f)
@@ -457,7 +584,8 @@ async def run_benchmark(
                     }
                 )
         ws_chunks[ws["id"]] = chunks
-        ws_vectors[ws["id"]] = _build_tfidf_vectors(chunks)
+        if not real:
+            ws_vectors[ws["id"]] = _build_tfidf_vectors(chunks)
         total_chunks += len(chunks)
 
     provider = None
@@ -466,11 +594,30 @@ async def run_benchmark(
 
         provider = build_provider(settings.LLM_PROVIDER)
 
+    real_index: Optional[_RealQdrantIndex] = None
     run_outputs: List[Dict[str, Any]] = []
-    for run_idx in range(num_runs):
-        out = await _run_single_pass(dataset, ws_chunks, ws_vectors, flags, live=live, provider=provider)
-        out["run_index"] = run_idx + 1
-        run_outputs.append(out)
+    try:
+        if real:
+            col_name = f"moon_bench_v3_{uuid.uuid4().hex[:8]}"
+            real_index = _RealQdrantIndex(col_name)
+            await real_index.build(ws_chunks)
+
+        for run_idx in range(num_runs):
+            out = await _run_single_pass(
+                dataset,
+                ws_chunks,
+                ws_vectors,
+                flags,
+                live=live,
+                provider=provider,
+                real_index=real_index,
+                temperature=temperature,
+            )
+            out["run_index"] = run_idx + 1
+            run_outputs.append(out)
+    finally:
+        if real_index is not None:
+            real_index.cleanup()
 
     scalar_keys = (
         "hit_at_k",
@@ -479,6 +626,7 @@ async def run_benchmark(
         "answer_accuracy",
         "answer_accuracy_legacy",
         "answer_accuracy_v2",
+        "answer_accuracy_v3",
         "latex_answer_accuracy",
         "latex_answer_accuracy_v2",
         "grounding_rate",
@@ -513,6 +661,8 @@ async def run_benchmark(
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "dataset_version": dataset.get("version", "2.0"),
         "total_chunks": total_chunks,
+        "retrieval_backend": f"qdrant+{real_index.embedding_model}" if real_index is not None else "tfidf_simulated",
+        "temperature": temperature,
         "evaluation_mode": "live_end_to_end" if live else "offline_retrieval",
         "model_info": _active_model_info(live),
         "runs": num_runs,
@@ -686,6 +836,8 @@ def _parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     parser.add_argument("--compare", type=Path, default=None)
     parser.add_argument("--rescore", type=Path, default=None, help="Chấm lại file baseline đã lưu bằng bộ chấm v2")
     parser.add_argument("--live", action="store_true")
+    parser.add_argument("--real", action="store_true", help="Dùng Qdrant + embedding thật của sản phẩm thay vì TF-IDF mô phỏng")
+    parser.add_argument("--temperature", type=float, default=None, help="Nhiệt độ LLM khi chạy --live (ví dụ 0.3)")
     parser.add_argument("--runs", type=int, default=1)
 
     parser.add_argument("--rag-context-reorder", action=argparse.BooleanOptionalAction, default=None)
@@ -717,7 +869,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "SELF_RAG_GROUNDING_CHECK": args.self_rag_grounding_check,
     }
     result = asyncio.run(
-        run_benchmark(dataset_path=args.dataset, flag_overrides=overrides, live=args.live, runs=args.runs)
+        run_benchmark(
+            dataset_path=args.dataset,
+            flag_overrides=overrides,
+            live=args.live,
+            runs=args.runs,
+            real=args.real,
+            temperature=args.temperature,
+        )
     )
 
     if args.output:
