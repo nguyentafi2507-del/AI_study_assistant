@@ -138,6 +138,7 @@ backend/
     │   ├── vector_store.py      # Qdrant wrapper
     │   ├── retrieval.py         # BM25 tiếng Việt + Reciprocal Rank Fusion (RRF) + Multi-signal Reranker + `reorder_lost_in_the_middle` (Giai đoạn 1)
     │   ├── grounding_check.py   # Bước 4: Kiểm tra bám nguồn nhẹ phi-LLM (ISSUP Self-RAG, tách LaTeX & văn bản bỏ dấu cho OCR, 0 LLM calls)
+    │   ├── prompt_stats.py      # Đo token prompt, hiệu lực `OLLAMA_NUM_CTX` & cảnh báo cắt ngầm (chỉ log thống kê, không log nội dung)
     │   ├── key_pool.py          # Xoay vòng round-robin 3 API key/model & thông báo thời gian chờ khi chạm rate-limit
     │   ├── stream_utils.py      # `ThinkStripper` lọc `<think>...</think>` khi stream
     │   ├── agent/               # LangGraph Multi-Agent System

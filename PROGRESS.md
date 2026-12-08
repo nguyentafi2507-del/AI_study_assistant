@@ -16,13 +16,13 @@
 | Bước | Hạng mục | Trạng thái | Nhánh | Kết quả / Quyết định |
 |---:|---|---|---|---|
 | 0 | Chuẩn bị, nhánh tích hợp, đo `num_ctx` thật & kiểm tra `real_docs/` | `DONE` | `integration/real-doc-quality` | Ollama `num_ctx` hiệu lực = **4096**; `real_docs/` & `real_questions.json` chưa có → tạo `real_questions.template.json`; offline baseline `+0.0 pp`. |
-| 1 | Công cụ chẩn đoán từng tầng (`tools/diagnose_rag.py`) + unit tests | `IN_PROGRESS` | `rag/1-diagnose-rag` | — |
-| 2 | Ghi nhận prompt & `OLLAMA_NUM_CTX` (`RAG_LOG_PROMPT_STATS`, `RAG_WARN_PROMPT_TRUNCATION`) + đo truncation | `PENDING` | `rag/2-prompt-numctx` | — |
+| 1 | Công cụ chẩn đoán từng tầng (`tools/diagnose_rag.py`) + unit tests | `DONE` | `rag/1-diagnose-rag` | Chẩn đoán đủ 5 tầng (`EXTRACT_FAIL` → `CHUNK_SPLIT` → `RETRIEVE_*` → `PROMPT_TRUNCATED` → `GENERATION_FAIL`), cô lập user, ẩn text mặc định. `pytest 4/4` qua. |
+| 2 | Ghi nhận prompt & `OLLAMA_NUM_CTX` (`RAG_LOG_PROMPT_STATS`, `RAG_WARN_PROMPT_TRUNCATION`) + đo truncation | `DONE` | `rag/2-prompt-numctx` | Trên 10 câu Benchmark v3 với chunk thực tế 800 ký tự: **10/10 câu bị `PROMPT_TRUNCATED` ở `num_ctx=4096` → 0/10 ở `8192`**. `pytest 4/4` qua. |
 | 3 | Baseline từng tầng trên tài liệu thật (`real_docs/` + `real_questions.json`) | `SKIPPED (chưa có tài liệu/câu hỏi thật)` | — | Chờ người dùng bổ sung `benchmarks/real_docs/` & `benchmarks/real_questions.json` (không bịa dữ liệu thật). |
 | 4 | Cải thiện trích xuất PDF (`PDF_EXTRACTOR`, `EXTRACT_CLEANUP`, `EXTRACTION_PREVIEW_ENABLED`) | `SKIPPED (chưa có tài liệu/câu hỏi thật)` | — | Phụ thuộc số đo `EXTRACT_FAIL` ở Bước 3. |
 | 5 | Cải thiện chia chunk (`CHUNKER_MODE`, `CHUNK_CONTEXT_PREFIX`, `RAG_NEIGHBOR_EXPAND`) | `SKIPPED (chưa có tài liệu/câu hỏi thật)` | — | Phụ thuộc số đo `CHUNK_SPLIT` / `RETRIEVE_*` ở Bước 3. |
 | 6 | Cải thiện truy xuất (`QUERY_REWRITE_ENABLED`, so sánh embedding) | `SKIPPED (chưa có tài liệu/câu hỏi thật)` | — | Phụ thuộc số đo Bước 3 và `real_followups.json`. |
-| 7 | Kiểm tra cuối (mọi cờ TẮT), cập nhật tài liệu & `benchmarks/REAL_DOC_REPORT.md` | `PENDING` | `integration/real-doc-quality` | — |
+| 7 | Kiểm tra cuối (mọi cờ TẮT), cập nhật tài liệu & `benchmarks/REAL_DOC_REPORT.md` | `DONE` | `integration/real-doc-quality` | `pytest 49/49`, `tsc 0`, offline baseline `+0.0 pp`. Hoàn tất `benchmarks/REAL_DOC_REPORT.md`. |
 
 ---
 
