@@ -1,6 +1,7 @@
 "use client";
 
-import { use, useRef, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   FileQuestion,
   CheckCircle,
@@ -15,13 +16,17 @@ import {
   RotateCcw,
   Flame,
   Flag,
+  HelpCircle,
   ListChecks,
+  Timer,
   Trash2,
 } from "lucide-react";
 import { RightPanel } from "@/components/layout/RightPanel";
 import { CompletionCard, gradeFor, type Suggestion } from "@/components/study/CompletionCard";
 import { CollapsibleCard } from "@/components/study/CollapsibleCard";
 import { ExportMenu } from "@/components/study/ExportMenu";
+import { MockExamSection } from "@/components/study/MockExamSection";
+import { InteractiveExercisesSection } from "@/components/study/InteractiveExercisesSection";
 import {
   useCreateFlashcardsFromMistakes,
   useCreateManualQuiz,
@@ -44,6 +49,16 @@ const selectStyle = {
 
 export default function QuizPage({ params }: { params: Promise<{ chatId: string }> }) {
   const { chatId } = use(params);
+  const searchParams = useSearchParams();
+  const qTab = searchParams.get("tab");
+  const [quizTab, setQuizTab] = useState<"quiz" | "exam" | "exercises">(
+    qTab === "exam" || qTab === "exercises" ? qTab : "quiz"
+  );
+  useEffect(() => {
+    if (qTab === "exam" || qTab === "exercises" || qTab === "quiz") {
+      setQuizTab(qTab);
+    }
+  }, [qTab]);
   const { data: quizzes = [], isLoading } = useQuizzes(chatId);
   const readyDocs = useReadyDocs(chatId);
   const generate = useGenerateQuiz(chatId);
@@ -442,26 +457,72 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
             </div>
             <div>
               <h1 className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>
-                Quiz trắc nghiệm
+                Quiz, Thi thử &amp; Bài tập tương tác
               </h1>
               <p className="text-sm mt-0.5" style={{ color: "var(--text-secondary)" }}>
-                Kiểm tra kiến thức, nhận phản hồi và lời giải chi tiết từ tài liệu của bạn
+                Làm trắc nghiệm, thi thử bấm giờ và luyện bài tập tương tác có gợi ý + AI chấm từ tài liệu của bạn
               </p>
             </div>
           </div>
-          <button
-            onClick={() => setShowForm((v) => !v)}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white hover:brightness-110 transition-all"
-            style={{
-              background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))",
-              boxShadow: "0 6px 20px rgba(109,94,252,0.35)",
-            }}
-          >
-            <Plus size={15} />
-            Tạo Quiz mới
-          </button>
+          {quizTab === "quiz" && (
+            <button
+              onClick={() => setShowForm((v) => !v)}
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white hover:brightness-110 transition-all cursor-pointer"
+              style={{
+                background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))",
+                boxShadow: "0 6px 20px rgba(109,94,252,0.35)",
+              }}
+            >
+              <Plus size={15} />
+              Tạo Quiz mới
+            </button>
+          )}
         </div>
 
+        {/* Chuyển chế độ: Trắc nghiệm / Thi thử bấm giờ / Bài tập tương tác */}
+        <div className="flex flex-wrap gap-2 mb-6">
+          {(
+            [
+              { id: "quiz", label: "Trắc nghiệm (Quiz)", icon: FileQuestion },
+              { id: "exam", label: "Thi thử bấm giờ", icon: Timer },
+              { id: "exercises", label: "Bài tập tương tác", icon: HelpCircle },
+            ] as const
+          ).map((t) => {
+            const Icon = t.icon;
+            const activeTab = quizTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setQuizTab(t.id)}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer"
+                style={
+                  activeTab
+                    ? {
+                        background: "linear-gradient(135deg, rgba(109,94,252,0.42), rgba(160,107,255,0.22))",
+                        border: "1px solid rgba(160,140,255,0.45)",
+                        color: "var(--text-primary)",
+                      }
+                    : {
+                        background: "rgba(13,13,38,0.65)",
+                        border: "1px solid var(--border-subtle)",
+                        color: "var(--text-secondary)",
+                      }
+                }
+              >
+                <Icon size={14} style={{ color: activeTab ? "#c4b5fd" : "#8f86e0" }} />
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {quizTab === "exam" ? (
+          <MockExamSection chatId={chatId} />
+        ) : quizTab === "exercises" ? (
+          <InteractiveExercisesSection chatId={chatId} />
+        ) : (
+          <>
         {showForm && (
           <div className="card-night p-5 mb-6 space-y-4">
             <div className="inline-flex gap-1 p-1 rounded-xl" style={{ background: "rgba(8,8,24,0.7)", border: "1px solid var(--border-subtle)" }}>
@@ -806,6 +867,8 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
               </CollapsibleCard>
             ))}
           </div>
+        )}
+          </>
         )}
       </div>
 

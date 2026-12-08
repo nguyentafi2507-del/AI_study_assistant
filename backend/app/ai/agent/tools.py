@@ -149,6 +149,11 @@ def build_study_tools(ctx: AgentContext) -> List[BaseTool]:
             return _friendly_error(exc)
 
         if not items:
+            if ctx.allow_external:
+                return (
+                    "Không tìm thấy đoạn văn bản nào khớp trực tiếp trong tài liệu. "
+                    "Hãy trả lời người học bằng kiến thức bên ngoài và ghi chú rõ đây là kiến thức bổ sung bên ngoài."
+                )
             return "Không tìm thấy đoạn văn bản nào khớp với truy vấn trong tài liệu."
 
         # Lưu lại các nguồn theo ĐÚNG thứ tự xếp hạng gốc để tầng API trả về SourceOut cho Frontend

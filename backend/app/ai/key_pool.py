@@ -56,10 +56,10 @@ MODEL_CATALOG: List[Dict[str, str]] = [
     {"provider": "gemini", "model": "gemini-2.5-flash", "label": "Gemini 2.5 Flash (Nhanh · Miễn phí)", "tier": "free"},
     {"provider": "gemini", "model": "gemini-2.5-pro", "label": "Gemini 2.5 Pro (Suy luận mạnh)", "tier": "pro"},
     {"provider": "gemini", "model": "gemini-2.0-flash", "label": "Gemini 2.0 Flash (Ổn định)", "tier": "free"},
-    # Groq (3 keys)
-    {"provider": "groq", "model": "llama-3.3-70b-versatile", "label": "Groq · Llama 3.3 70B (Cực nhanh)", "tier": "free"},
-    {"provider": "groq", "model": "llama-3.1-8b-instant", "label": "Groq · Llama 3.1 8B (Siêu tốc)", "tier": "free"},
-    {"provider": "groq", "model": "qwen/qwen3-32b", "label": "Groq · Qwen3 32B", "tier": "free"},
+    # Groq (3 keys — các model đang hoạt động thực tế trên Groq)
+    {"provider": "groq", "model": "openai/gpt-oss-120b", "label": "Groq · GPT-OSS 120B (Mạnh · Miễn phí)", "tier": "free"},
+    {"provider": "groq", "model": "qwen/qwen3.8-27b", "label": "Groq · Qwen 3.8 27B (Nhanh · Miễn phí)", "tier": "free"},
+    {"provider": "groq", "model": "openai/gpt-oss-20b", "label": "Groq · GPT-OSS 20B (Siêu tốc · Miễn phí)", "tier": "free"},
     # OpenRouter (3 keys)
     {"provider": "openrouter", "model": "deepseek/deepseek-chat-v3-0324:free", "label": "OpenRouter · DeepSeek V3 (Free)", "tier": "free"},
     {"provider": "openrouter", "model": "meta-llama/llama-3.3-70b-instruct:free", "label": "OpenRouter · Llama 3.3 70B (Free)", "tier": "free"},

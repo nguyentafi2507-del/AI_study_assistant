@@ -1,0 +1,38 @@
+{
+  "_instructions": [
+    "1. Đặt các file PDF/DOCX/TXT thật của bạn vào thư mục benchmarks/real_docs/ (khuyến nghị >= 3 tài liệu đa dạng: có công thức, bảng/hai cột, bản scan nếu có).",
+    "2. Sao chép file này thành benchmarks/real_questions.json và điền 20–30 câu hỏi thật về các tài liệu đó.",
+    "3. Mỗi câu hỏi gồm: id, doc (tên file trong benchmarks/real_docs/), gold_page (số trang bắt đầu từ 1 chứa đáp án), gold_snippet (một đoạn ngắn nguyên văn chứa đáp án từ trang đó để chẩn đoán EXTRACT_FAIL / CHUNK_SPLIT), expected_answer_keywords (danh sách từ khóa chính/đồng nghĩa), và type (fact | formula | table | multi_chunk | broad).",
+    "4. Chạy chẩn đoán từng tầng: python tools/diagnose_rag.py --user-id <USER_UUID> --workspace-id <WS_UUID> --questions-file benchmarks/real_questions.json"
+  ],
+  "version": "real-1.0-template",
+  "questions": [
+    {
+      "id": "real_01",
+      "doc": "ten_tai_lieu_1.pdf",
+      "question": "Điền câu hỏi thực tế số 1 về tài liệu của bạn...",
+      "gold_page": 1,
+      "gold_snippet": "Trích nguyên văn một cụm 8–20 từ chứa đáp án trên trang gold_page",
+      "expected_answer_keywords": ["từ khóa 1", "từ đồng nghĩa 1"],
+      "type": "fact"
+    },
+    {
+      "id": "real_02",
+      "doc": "ten_tai_lieu_1.pdf",
+      "question": "Điền câu hỏi về công thức toán học...",
+      "gold_page": 5,
+      "gold_snippet": "Trích nguyên văn công thức hoặc câu chứa công thức trên trang 5",
+      "expected_answer_keywords": ["công thức", "ký hiệu chính"],
+      "type": "formula"
+    },
+    {
+      "id": "real_03",
+      "doc": "ten_tai_lieu_2.pdf",
+      "question": "Điền câu hỏi đọc giá trị từ bảng biểu...",
+      "gold_page": 12,
+      "gold_snippet": "Trích nguyên văn dòng/ô chứa số liệu trong bảng",
+      "expected_answer_keywords": ["giá trị số", "tên cột"],
+      "type": "table"
+    }
+  ]
+}

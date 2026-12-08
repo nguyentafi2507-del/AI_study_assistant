@@ -193,13 +193,17 @@ async function streamAnswer(p: {
     });
   } catch (error: any) {
     if (error?.name !== "AbortError") {
-      toast.error(
+      const errMsg =
         error instanceof StreamHttpError
           ? error.message
           : error instanceof TypeError
             ? "Không kết nối được tới máy chủ"
-            : "Gửi tin nhắn thất bại, thử lại sau."
-      );
+            : "Gửi tin nhắn thất bại, thử lại sau.";
+      toast.error(errMsg);
+      const cur = useStreamStore.getState().active;
+      if (cur && !cur.content.trim()) {
+        useStreamStore.getState().append(`⚠️ **Không thể tạo câu trả lời:** ${errMsg}`);
+      }
     }
   } finally {
     clearInterval(tick);
@@ -217,6 +221,11 @@ async function streamAnswer(p: {
         pendingPrompt: final.pendingActions.length > 0 ? p.message : undefined,
         evaluation: final.evaluation ?? undefined,
         groundingNote: final.groundingNote ?? undefined,
+      });
+    } else if (final && !controller.signal.aborted) {
+      chat.addMessage(p.conversationId, p.sessionId, {
+        role: "assistant",
+        content: "⚠️ Không nhận được phản hồi từ mô hình AI. Bạn hãy thử gửi lại hoặc đổi mô hình khác nhé.",
       });
     }
     useStreamStore.getState().end();

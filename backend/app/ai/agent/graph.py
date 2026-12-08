@@ -68,11 +68,8 @@ TUTOR_MODE_PROMPTS = {
 }
 
 _MAGICORE_KEYWORDS = (
-    "giải", "giảng", "trình bày", "phân tích", "chứng minh", "tính", "so sánh",
-    "tại sao", "vì sao", "như thế nào", "cách làm", "hướng dẫn", "ví dụ",
-    "bài tập", "câu hỏi", "khái niệm", "định nghĩa", "công thức", "thuật toán",
-    "lập trình", "viết code", "explain", "solve", "prove", "derive", "step by step",
-    "how", "why",
+    "chứng minh", "giải chi tiết", "giải bài tập", "từng bước chi tiết",
+    "derive", "prove", "step by step",
 )
 
 _PLANNING_KEYWORDS = (
@@ -155,9 +152,9 @@ class AgentState(TypedDict):
 
 def _needs_magicore(user_message: str) -> bool:
     text = (user_message or "").strip().lower()
-    if len(text) < 12:
+    if len(text) < 16:
         return False
-    return any(kw in text for kw in _MAGICORE_KEYWORDS) or len(text) >= 60
+    return any(kw in text for kw in _MAGICORE_KEYWORDS)
 
 
 def _needs_planning(user_message: str) -> bool:
@@ -321,9 +318,10 @@ def build_study_agent_graph(
     scope_desc = scope_labels.get(ctx.document_scope, scope_labels["workspace"])
     if ctx.allow_external:
         knowledge_policy_instruction = (
-            f"**Phạm vi tri thức:** {scope_desc}. **Kiến thức bên ngoài: ĐANG BẬT.** "
-            "Bạn được phép kết hợp tài liệu cá nhân với kiến thức bên ngoài, nhưng PHẢI phân tách rõ hai phần: "
-            "**Theo tài liệu của bạn** (kèm trích dẫn nguồn) và **Kiến thức bổ sung bên ngoài**."
+            f"**Phạm vi tri thức:** {scope_desc}. **Nguyên tắc ưu tiên tài liệu:** "
+            "LUÔN ưu tiên tìm kiếm (`search_documents`) và trả lời dựa trên tài liệu trong phạm vi trước (kèm trích dẫn nguồn). "
+            "CHỈ khi tài liệu không có thông tin hoặc chỉ có một phần thì mới tự động bổ sung bằng kiến thức bên ngoài, "
+            "và phân tách rõ phần **Theo tài liệu của bạn** với phần **Kiến thức bổ sung bên ngoài**."
         )
     else:
         knowledge_policy_instruction = (
@@ -713,3 +711,8 @@ async def stream_study_agent(
         }
     elif not streamed_any_token and latest_draft:
         yield {"type": "token", "text": latest_draft}
+    elif not streamed_any_token:
+        yield {
+            "type": "token",
+            "text": "Xin lỗi, mô hình AI vừa trả về phản hồi rỗng. Bạn hãy thử gửi lại hoặc chọn mô hình khác ở góc trên nhé.",
+        }

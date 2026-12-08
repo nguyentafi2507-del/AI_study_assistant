@@ -41,10 +41,10 @@ import { truncate } from "@/lib/utils";
 
 const WORKSPACE_CHILD_ITEMS = [
   { key: "chat", slug: "", label: "Trò chuyện AI", icon: MessageSquare },
-  { key: "quiz", slug: "quiz", label: "Quiz", icon: FileQuestion },
+  { key: "quiz", slug: "quiz", label: "Quiz & Thi thử", icon: FileQuestion },
   { key: "flashcards", slug: "flashcards", label: "Flashcards", icon: Brain },
   { key: "learning-path", slug: "learning-path", label: "Lộ trình học", icon: Map },
-  { key: "adaptive", slug: "adaptive", label: "Học thích ứng", icon: Sparkles },
+  { key: "adaptive", slug: "adaptive", label: "Ôn tập thông minh", icon: Sparkles },
   { key: "progress", slug: "progress", label: "Thống kê", icon: BarChart3 },
 ] as const;
 

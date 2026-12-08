@@ -163,6 +163,105 @@ def _objectives_line(step: LearningPathStep) -> str:
     return "Mục tiêu của chặng:\n" + "\n".join(f"- {o}" for o in step.objectives) + "\n"
 
 
+GOAL_RELEVANCE_PROMPT = """Bạn là bộ kiểm tra mức độ phù hợp của mục tiêu học tập với Không gian học tập (Workspace).
+Hãy đánh giá xem mục tiêu học tập của người dùng có liên quan tới chủ đề/môn học của Không gian học tập hay không.
+
+Thông tin Không gian học tập:
+- Tên không gian: {ws_name}
+- Môn học / lĩnh vực: {ws_subject}
+- Mô tả: {ws_desc}
+- Tài liệu trong không gian: {ws_docs}
+
+Mục tiêu lộ trình người dùng nhập: "{goal}"
+
+Quy tắc:
+- Trả về `relevant: true` nếu mục tiêu cùng lĩnh vực, là chủ đề con, kiến thức nền tảng hoặc ứng dụng liên quan đến không gian học tập.
+- Trả về `relevant: false` nếu mục tiêu hoàn toàn khác ngành/khác chủ đề (ví dụ: không gian về RL / Học tăng cường nhưng mục tiêu là trở thành phiên dịch viên, nấu ăn, kế toán...).
+- Chỉ trả về DUY NHẤT 1 JSON hợp lệ: {{"relevant": true/false, "reason": "giải thích ngắn gọn 1 câu bằng tiếng Việt"}}
+
+JSON:"""
+
+_GENERIC_WS_NAMES = frozenset({"không gian mặc định", "default workspace", "chung", "general"})
+
+
+async def _validate_goal_against_workspace(
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    conversation_id: str,
+    goal: str,
+    docs: List[Document],
+    ai: AIService,
+) -> Optional[uuid.UUID]:
+    """Kiểm tra mục tiêu lộ trình có phù hợp với Không gian học tập hiện tại hay không."""
+    from app.ai.retrieval import tokenize
+    from app.models.workspace import StudyWorkspace
+    from app.services import workspace_service
+
+    ws_id = await workspace_service.validate_conversation_workspace(
+        db, user_id, workspace_id=None, conversation_id=conversation_id
+    )
+    if ws_id is None:
+        return None
+
+    ws = (
+        await db.execute(
+            select(StudyWorkspace).where(
+                StudyWorkspace.id == ws_id,
+                StudyWorkspace.user_id == user_id,
+                StudyWorkspace.deleted_at.is_(None),
+            )
+        )
+    ).scalar_one_or_none()
+    if ws is None:
+        return ws_id
+
+    ws_name = (ws.name or "").strip()
+    ws_subject = (ws.subject or "").strip()
+    ws_desc = (ws.description or ws.learning_goal or "").strip()
+    if not ws_name or (ws_name.lower() in _GENERIC_WS_NAMES and not ws_subject and not docs):
+        return ws_id
+
+    # Fast-pass từ vựng: nếu goal trùng trực tiếp từ khóa đặc trưng với tên/môn học/tài liệu workspace -> cho qua ngay (0 LLM call)
+    goal_tokens = {t for t in tokenize(goal) if len(t) >= 2}
+    ws_tokens = {
+        t
+        for t in tokenize(f"{ws_name} {ws_subject} " + " ".join(d.title or "" for d in docs))
+        if len(t) >= 2
+    } - {"học", "tập", "môn", "không", "gian", "lộ", "trình", "cơ", "bản", "nâng", "cao", "tài", "liệu", "ôn", "thi"}
+    if goal_tokens & ws_tokens:
+        return ws_id
+
+    doc_titles = ", ".join((d.title or "")[:80] for d in docs[:6]) or "(Chưa có tài liệu)"
+    try:
+        raw = await ai.provider.generate(
+            GOAL_RELEVANCE_PROMPT.format(
+                ws_name=ws_name,
+                ws_subject=ws_subject or "Chưa ghi rõ",
+                ws_desc=ws_desc or "Không có",
+                ws_docs=doc_titles,
+                goal=goal,
+            )
+        )
+        verdict = parse_llm_json(raw)
+        if verdict.get("relevant") is False:
+            reason = str(verdict.get("reason") or "chủ đề không liên quan đến không gian học tập hiện tại").strip()
+            ws_label = f"{ws_name} ({ws_subject})" if ws_subject else ws_name
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Mục tiêu '{goal}' không phù hợp với không gian học tập '{ws_label}': {reason}. "
+                    "Hãy chuyển sang hoặc tạo một không gian học tập phù hợp hơn!"
+                ),
+            )
+    except HTTPException:
+        raise
+    except Exception:
+        # Lỗi parse/mạng thoáng qua không chặn người dùng tạo lộ trình hợp lệ
+        pass
+
+    return ws_id
+
+
 async def generate_learning_path(
     db: AsyncSession,
     user_id: uuid.UUID,
@@ -179,6 +278,10 @@ async def generate_learning_path(
         docs = await get_ready_documents(db, user_id, conversation_id, document_ids)
         if len(docs) != len(set(document_ids)):
             raise HTTPException(status_code=400, detail="Có tài liệu không thuộc đoạn chat này hoặc chưa sẵn sàng.")
+
+    ws_id = await _validate_goal_against_workspace(db, user_id, conversation_id, goal, docs, ai)
+
+    if docs:
         chunks = await ai.retrieve_across_documents(docs, goal, total_k=max(8, len(docs) * 3), label=len(docs) > 1)
         if not chunks:
             raise HTTPException(status_code=404, detail="Không tìm thấy nội dung liên quan trong tài liệu.")
