@@ -47,11 +47,9 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
     return localStorage.getItem("moon-selected-model") || "";
   });
 
-  const visibleModels = (() => {
-    const all = modelsData?.models ?? [];
-    const withKeys = all.filter((m) => m.configured && m.key_count > 0);
-    return withKeys.length > 0 ? withKeys : all.filter((m) => m.configured);
-  })();
+  const visibleModels = (modelsData?.models ?? []).filter(
+    (m) => m.configured && (m.key_count > 0 || m.provider === "ollama")
+  );
 
   useEffect(() => {
     if (!visibleModels.length) return;
