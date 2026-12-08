@@ -92,6 +92,8 @@ async function streamAnswer(p: {
   documentScope?: "selected" | "workspace" | "all_allowed";
   allowExternal?: boolean;
   workspaceId?: string;
+  llmProvider?: string;
+  llmModel?: string;
   onArtifacts?: (artifacts: AgentArtifact[]) => void;
 }) {
   const chat = useChatStore.getState();
@@ -127,6 +129,8 @@ async function streamAnswer(p: {
         use_agent: true,
         require_approval: !!p.requireApproval,
         tutor_mode: p.tutorMode || "default",
+        llm_provider: p.llmProvider || undefined,
+        llm_model: p.llmModel || undefined,
       },
       controller.signal
     );
@@ -250,6 +254,8 @@ export function useChat() {
       documentScope?: "selected" | "workspace" | "all_allowed";
       allowExternal?: boolean;
       workspaceId?: string;
+      llmProvider?: string;
+      llmModel?: string;
     }
   ) => {
     const text = content.trim();
@@ -283,6 +289,8 @@ export function useChat() {
       documentScope: options?.documentScope,
       allowExternal: options?.allowExternal,
       workspaceId: options?.workspaceId,
+      llmProvider: options?.llmProvider,
+      llmModel: options?.llmModel,
       onArtifacts: (arts) => {
         for (const a of arts) {
           if (a.type === "quiz") queryClient.invalidateQueries({ queryKey: quizzesKey(convId) });

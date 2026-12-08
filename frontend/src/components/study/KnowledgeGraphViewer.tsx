@@ -16,7 +16,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import type { KGNode, KnowledgeGraphData } from "@/hooks/useAdaptive";
+import type { ConceptMasteryItem, KGNode, KnowledgeGraphData } from "@/hooks/useAdaptive";
 
 export type MasteryStatus = "mastered" | "learning" | "weak";
 
@@ -24,6 +24,8 @@ interface KnowledgeGraphViewerProps {
   graph: KnowledgeGraphData;
   chatId: string;
   weakConcepts?: { id: string; front: string; box: number }[];
+  conceptMastery?: ConceptMasteryItem[];
+  bktDisclaimer?: string;
 }
 
 const NODE_W = 196;
@@ -193,6 +195,8 @@ export function KnowledgeGraphViewer({
   graph,
   chatId,
   weakConcepts = [],
+  conceptMastery = [],
+  bktDisclaimer,
 }: KnowledgeGraphViewerProps) {
   const storageKey = `moon-kg-status-${graph.id}`;
 
@@ -215,7 +219,25 @@ export function KnowledgeGraphViewer({
   const movedDuringDrag = useRef(false);
   const dragStart = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
 
-  // Khởi tạo trạng thái nắm vững (tự nhận diện khái niệm yếu từ Flashcards Leitner Hộp 1-2 nếu trùng tên)
+  // Ánh xạ dữ liệu BKT vào từng node theo tên khái niệm chuẩn hóa (nếu có)
+  const bktByNodeId = useMemo(() => {
+    const map: Record<string, ConceptMasteryItem> = {};
+    if (!conceptMastery.length) return map;
+    for (const n of graph.nodes) {
+      const normLabel = normalizeVi(n.label);
+      const exact = conceptMastery.find((c) => normalizeVi(c.concept) === normLabel);
+      const fuzzy =
+        exact ||
+        conceptMastery.find((c) => {
+          const nc = normalizeVi(c.concept);
+          return nc.length >= 4 && (nc.includes(normLabel) || normLabel.includes(nc));
+        });
+      if (fuzzy) map[n.id] = fuzzy;
+    }
+    return map;
+  }, [graph.nodes, conceptMastery]);
+
+  // Khởi tạo trạng thái nắm vững (ưu tiên ước lượng BKT nếu đủ dữ liệu, tiếp đến saved localStorage, tiếp đến Flashcards yếu)
   useEffect(() => {
     let saved: Record<string, MasteryStatus> = {};
     try {
@@ -227,19 +249,22 @@ export function KnowledgeGraphViewer({
     const weakNorms = weakConcepts.map((w) => normalizeVi(w.front));
     const init: Record<string, MasteryStatus> = {};
     for (const n of graph.nodes) {
-      if (saved[n.id]) {
+      const bkt = bktByNodeId[n.id];
+      if (bkt && bkt.attempts > 0) {
+        init[n.id] = bkt.p_known_estimate < 0.45 ? "weak" : bkt.p_known_estimate < 0.75 ? "learning" : "mastered";
+      } else if (saved[n.id]) {
         init[n.id] = saved[n.id];
       } else {
         const normLabel = normalizeVi(n.label);
         const isWeak = weakNorms.some((w) => w && (w.includes(normLabel) || normLabel.includes(w)));
-        init[n.id] = isWeak ? "weak" : n.group === "core" ? "learning" : "learning";
+        init[n.id] = isWeak ? "weak" : "learning";
       }
     }
     setStatuses(init);
     setSelectedId(null);
     setZoom(1);
     setPan({ x: 0, y: 0 });
-  }, [graph.id, graph.nodes, storageKey, weakConcepts]);
+  }, [graph.id, graph.nodes, storageKey, weakConcepts, bktByNodeId]);
 
   const updateNodeStatus = (nodeId: string, next: MasteryStatus) => {
     setStatuses((prev) => {
@@ -1065,6 +1090,28 @@ export function KnowledgeGraphViewer({
                   <p className="text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
                     {selectedNode.summary || "Chưa có mô tả chi tiết cho khái niệm này."}
                   </p>
+                  {bktByNodeId[selectedNode.id] && (
+                    <div
+                      className="p-2.5 rounded-xl text-xs space-y-1"
+                      style={{
+                        background: "rgba(139, 92, 246, 0.12)",
+                        border: "1px solid rgba(139, 92, 246, 0.28)",
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold" style={{ color: "#c4b5fd" }}>
+                          Ước lượng BKT: {bktByNodeId[selectedNode.id].mastery_label}
+                        </span>
+                        <span className="font-bold" style={{ color: "var(--text-primary)" }}>
+                          ~{Math.round(bktByNodeId[selectedNode.id].p_known_estimate * 100)}% ({bktByNodeId[selectedNode.id].attempts} lần)
+                        </span>
+                      </div>
+                      <p className="text-[11px] leading-snug" style={{ color: "var(--text-muted)" }}>
+                        {bktDisclaimer ||
+                          "Giá trị ước lượng từ tham số khởi đầu BKT, chưa hiệu chỉnh theo dữ liệu thật."}
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 {/* Chỉnh mức độ nắm vững của khái niệm */}

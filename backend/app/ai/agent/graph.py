@@ -304,10 +304,12 @@ def build_study_agent_graph(
     memory_context: str,
     tutor_mode: str = "default",
     provider_name: Optional[str] = None,
+    model_name: Optional[str] = None,
+    api_key: Optional[str] = None,
 ):
     """Dựng và compile Multi-Agent LangGraph StateGraph."""
     tools = build_study_tools(ctx)
-    llm = build_chat_model(provider_name)
+    llm = build_chat_model(provider_name, model_name=model_name, api_key=api_key)
     llm_with_tools = llm.bind_tools(tools)
 
     tutor_mode_instruction = TUTOR_MODE_PROMPTS.get((tutor_mode or "default").lower().strip(), "")
@@ -541,6 +543,8 @@ async def run_study_agent(
     history: Optional[List[Dict[str, str]]] = None,
     focus_note: str = "",
     provider_name: Optional[str] = None,
+    model_name: Optional[str] = None,
+    api_key: Optional[str] = None,
     require_approval: bool = False,
     language: Optional[str] = None,
     tutor_mode: str = "default",
@@ -548,7 +552,13 @@ async def run_study_agent(
     """Chạy Multi-Agent Study System (non-streaming)."""
     lang_instr, mem_ctx = await _load_memory_prompt(ctx, language_override=language)
     graph = build_study_agent_graph(
-        ctx, lang_instr, mem_ctx, tutor_mode=tutor_mode, provider_name=provider_name
+        ctx,
+        lang_instr,
+        mem_ctx,
+        tutor_mode=tutor_mode,
+        provider_name=provider_name,
+        model_name=model_name,
+        api_key=api_key,
     )
     state = _initial_state(user_message, history=history, focus_note=focus_note, require_approval=require_approval)
 
@@ -584,6 +594,8 @@ async def stream_study_agent(
     history: Optional[List[Dict[str, str]]] = None,
     focus_note: str = "",
     provider_name: Optional[str] = None,
+    model_name: Optional[str] = None,
+    api_key: Optional[str] = None,
     require_approval: bool = False,
     language: Optional[str] = None,
     tutor_mode: str = "default",
@@ -591,7 +603,13 @@ async def stream_study_agent(
     """Chạy Multi-Agent Study System dạng stream SSE."""
     lang_instr, mem_ctx = await _load_memory_prompt(ctx, language_override=language)
     graph = build_study_agent_graph(
-        ctx, lang_instr, mem_ctx, tutor_mode=tutor_mode, provider_name=provider_name
+        ctx,
+        lang_instr,
+        mem_ctx,
+        tutor_mode=tutor_mode,
+        provider_name=provider_name,
+        model_name=model_name,
+        api_key=api_key,
     )
     state = _initial_state(user_message, history=history, focus_note=focus_note, require_approval=require_approval)
     use_magicore = state["enable_magicore"]

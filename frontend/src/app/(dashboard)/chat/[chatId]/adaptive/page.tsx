@@ -30,6 +30,7 @@ import { KnowledgeGraphViewer } from "@/components/study/KnowledgeGraphViewer";
 import { Markdown } from "@/components/study/Markdown";
 import {
   useAdaptiveRecommendations,
+  useConceptMastery,
   useCreateNote,
   useDeleteNote,
   useDeletePlanItem,
@@ -48,6 +49,7 @@ import {
   type MockExamData,
 } from "@/hooks/useAdaptive";
 import { useSubmitQuizAttempt } from "@/hooks/useProgress";
+import { useWorkspaceByConversation } from "@/hooks/useStudyWorkspaces";
 
 type TabId = "adaptive" | "graph" | "exam" | "exercises" | "planner" | "notes";
 
@@ -78,8 +80,10 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
   const qTab = (searchParams.get("tab") as TabId) || "adaptive";
   const [tab, setTab] = useState<TabId>(TABS.some((t) => t.id === qTab) ? qTab : "adaptive");
 
-  // 1. Adaptive Recommendations
+  // 1. Adaptive Recommendations & BKT Concept Mastery
   const rec = useAdaptiveRecommendations(chatId);
+  const wsLookup = useWorkspaceByConversation(chatId);
+  const conceptMastery = useConceptMastery(wsLookup.data?.id);
 
   // 2. Knowledge Graph
   const kg = useKnowledgeGraph(chatId);
@@ -235,6 +239,29 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
         {/* ═════════ 1. ADAPTIVE LEARNING ═════════ */}
         {tab === "adaptive" && (
           <div className="space-y-5">
+            {!kg.isLoading && !kg.data && (
+              <div
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl text-xs"
+                style={{
+                  background: "rgba(139, 92, 246, 0.12)",
+                  border: "1px solid rgba(139, 92, 246, 0.28)",
+                  color: "var(--text-primary)",
+                }}
+              >
+                <span className="flex items-center gap-2">
+                  <Network size={14} style={{ color: "#c4b5fd" }} />
+                  Tạo Knowledge Graph để theo dõi mức nắm vững theo khái niệm
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setTab("graph")}
+                  className="px-3 py-1 rounded-lg font-semibold cursor-pointer"
+                  style={{ background: "rgba(139, 92, 246, 0.25)", color: "#e9d5ff" }}
+                >
+                  Tạo ngay →
+                </button>
+              </div>
+            )}
             {rec.isLoading ? (
               <Loader2 size={20} className="animate-spin" style={{ color: "#c4b5fd" }} />
             ) : rec.data ? (
@@ -349,6 +376,8 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
                 graph={kg.data}
                 chatId={chatId}
                 weakConcepts={rec.data?.weak_concepts ?? []}
+                conceptMastery={conceptMastery.data?.items ?? []}
+                bktDisclaimer={conceptMastery.data?.disclaimer}
               />
             ) : (
               <div className="card-night p-10 text-center">

@@ -22,16 +22,20 @@ def _text_of(content: Any) -> str:
 class GeminiProvider(BaseLLMProvider):
     """Implement BaseLLMProvider cho Google Gemini (via langchain-google-genai)."""
 
-    def __init__(self):
-        if not settings.GEMINI_API_KEY:
+    def __init__(self, api_key: str | None = None, model_name: str | None = None):
+        from app.ai.key_pool import get_api_key
+
+        resolved_key = api_key or get_api_key("gemini")
+        if not resolved_key:
             raise ValueError(
-                "GEMINI_API_KEY chưa được cấu hình trong .env. "
-                "Hãy đặt LLM_PROVIDER=gemini và cung cấp GEMINI_API_KEY."
+                "GEMINI_API_KEY chưa được cấu hình trong .env (hỗ trợ GEMINI_API_KEY_1..3). "
+                "Lấy key tại https://aistudio.google.com/apikey"
             )
-        self.model_name = getattr(settings, "GEMINI_MODEL", "gemini-1.5-flash")
+        self.api_key = resolved_key
+        self.model_name = model_name or getattr(settings, "GEMINI_MODEL", "gemini-2.5-flash")
         self.client = ChatGoogleGenerativeAI(
             model=self.model_name,
-            google_api_key=settings.GEMINI_API_KEY,
+            google_api_key=self.api_key,
             temperature=0.7,
         )
 

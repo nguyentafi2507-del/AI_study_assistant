@@ -61,8 +61,30 @@ export interface InteractiveExercise {
   id: string;
   type: "fill_blank" | "short_answer";
   prompt: string;
+  concept?: string | null;
   hints: string[];
   model_answer: string;
+}
+
+export interface ConceptMasteryItem {
+  concept: string;
+  p_known: number;
+  p_known_estimate: number;
+  mastery_label: string;
+  attempts: number;
+  correct_count: number;
+  sufficient_data: boolean;
+  is_legacy_node?: boolean;
+  node_status?: "active" | "legacy";
+  updated_at: string | null;
+}
+
+export interface ConceptMasteryResponse {
+  bkt_enabled: boolean;
+  has_knowledge_graph?: boolean;
+  disclaimer: string;
+  min_attempts_for_recommendation: number;
+  items: ConceptMasteryItem[];
 }
 
 export interface SmartNoteItem {
@@ -79,6 +101,16 @@ export function useAdaptiveRecommendations(chatId: string) {
     queryFn: async () =>
       (await api.get<AdaptiveRecommendations>("/adaptive/recommendations", { params: { conversation_id: chatId } }))
         .data,
+  });
+}
+
+export function useConceptMastery(workspaceId?: string | null) {
+  return useQuery({
+    queryKey: ["adaptive", "concept-mastery", workspaceId],
+    queryFn: async () =>
+      (await api.get<ConceptMasteryResponse>("/adaptive/concept-mastery", { params: { workspace_id: workspaceId } }))
+        .data,
+    enabled: !!workspaceId,
   });
 }
 

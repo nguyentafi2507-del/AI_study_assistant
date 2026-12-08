@@ -1,0 +1,419 @@
+{
+  "evaluation_mode": "offline_retrieval",
+  "baseline_file": "baseline.json",
+  "baseline_metrics": {
+    "total_questions": 36,
+    "answerable_questions": 30,
+    "unanswerable_questions": 6,
+    "latex_questions": 20,
+    "rank_distribution": {
+      "rank_1": 14,
+      "rank_2": 11,
+      "rank_3_to_7": 4,
+      "rank_8_plus_or_miss": 1
+    },
+    "total_llm_calls": 0,
+    "hit_at_k": 0.9667,
+    "recall_at_k": 0.9667,
+    "mrr": 0.6944,
+    "answer_accuracy": 0.4167,
+    "latex_answer_accuracy": 0.5,
+    "grounding_rate": 0.8333,
+    "unanswerable_abstention_rate": 0.0,
+    "retrieval_p50_ms": 1.855,
+    "retrieval_p95_ms": 2.21,
+    "generation_p50_ms": 0.021,
+    "generation_p95_ms": 0.03,
+    "total_p50_ms": 1.895,
+    "total_p95_ms": 2.234,
+    "avg_llm_calls_per_turn": 0.0,
+    "answer_accuracy_legacy": 0.4167,
+    "answer_accuracy_v2": 0.4167,
+    "latex_answer_accuracy_v2": 0.5,
+    "grounded_without_gold_chunk": [
+      {
+        "id": "math_05",
+        "answer_accuracy_v2": 0.0,
+        "answer_preview": "Theo [Giai_tich_1_Dao_ham_Tich_phan.pdf, trang 32]: Ghi chú bài giảng về chuỗi vô hạn: Khi khảo sát một tổng vô hạn các số hạng có tỷ số giữa hai số hạng liên tiếp không đổi, cần kiểm tra điều kiện độ"
+      }
+    ]
+  },
+  "combos": [
+    {
+      "label": "k=5, reorder=OFF",
+      "k": 5,
+      "reorder": false,
+      "metrics": {
+        "total_questions": 36,
+        "answerable_questions": 30,
+        "unanswerable_questions": 6,
+        "latex_questions": 20,
+        "rank_distribution": {
+          "rank_1": 14,
+          "rank_2": 11,
+          "rank_3_to_7": 4,
+          "rank_8_plus_or_miss": 1
+        },
+        "grounded_without_gold_chunk": [
+          {
+            "id": "math_05",
+            "answer_accuracy_v2": 0.0,
+            "answer_preview": "Theo [Giai_tich_1_Dao_ham_Tich_phan.pdf, trang 32]: Ghi chú bài giảng về chuỗi vô hạn: Khi khảo sát một tổng vô hạn các số hạng có tỷ số giữa hai số hạng liên tiếp không đổi, cần kiểm tra điều kiện độ"
+          }
+        ],
+        "total_llm_calls": 0,
+        "hit_at_k": 0.9667,
+        "recall_at_k": 0.9667,
+        "mrr": 0.6944,
+        "answer_accuracy": 0.4167,
+        "answer_accuracy_legacy": 0.4167,
+        "answer_accuracy_v2": 0.4167,
+        "latex_answer_accuracy": 0.5,
+        "latex_answer_accuracy_v2": 0.5,
+        "grounding_rate": 0.8333,
+        "unanswerable_abstention_rate": 0.0,
+        "retrieval_p50_ms": 1.876,
+        "retrieval_p95_ms": 2.176,
+        "generation_p50_ms": 0.021,
+        "generation_p95_ms": 0.029,
+        "total_p50_ms": 1.9,
+        "total_p95_ms": 2.198,
+        "avg_llm_calls_per_turn": 0.0
+      },
+      "flips_v2": {
+        "correct_to_wrong": [],
+        "wrong_to_correct": []
+      },
+      "flips_legacy": {
+        "correct_to_wrong": [],
+        "wrong_to_correct": []
+      }
+    },
+    {
+      "label": "k=5, reorder=ON",
+      "k": 5,
+      "reorder": true,
+      "metrics": {
+        "total_questions": 36,
+        "answerable_questions": 30,
+        "unanswerable_questions": 6,
+        "latex_questions": 20,
+        "rank_distribution": {
+          "rank_1": 14,
+          "rank_2": 11,
+          "rank_3_to_7": 4,
+          "rank_8_plus_or_miss": 1
+        },
+        "grounded_without_gold_chunk": [
+          {
+            "id": "math_05",
+            "answer_accuracy_v2": 0.0,
+            "answer_preview": "Theo [Giai_tich_1_Dao_ham_Tich_phan.pdf, trang 32]: Ghi chú bài giảng về chuỗi vô hạn: Khi khảo sát một tổng vô hạn các số hạng có tỷ số giữa hai số hạng liên tiếp không đổi, cần kiểm tra điều kiện độ"
+          }
+        ],
+        "total_llm_calls": 0,
+        "hit_at_k": 0.9667,
+        "recall_at_k": 0.9667,
+        "mrr": 0.6944,
+        "answer_accuracy": 0.4167,
+        "answer_accuracy_legacy": 0.4167,
+        "answer_accuracy_v2": 0.4167,
+        "latex_answer_accuracy": 0.5,
+        "latex_answer_accuracy_v2": 0.5,
+        "grounding_rate": 0.8333,
+        "unanswerable_abstention_rate": 0.0,
+        "retrieval_p50_ms": 1.845,
+        "retrieval_p95_ms": 2.062,
+        "generation_p50_ms": 0.02,
+        "generation_p95_ms": 0.024,
+        "total_p50_ms": 1.865,
+        "total_p95_ms": 2.085,
+        "avg_llm_calls_per_turn": 0.0
+      },
+      "flips_v2": {
+        "correct_to_wrong": [],
+        "wrong_to_correct": []
+      },
+      "flips_legacy": {
+        "correct_to_wrong": [],
+        "wrong_to_correct": []
+      }
+    },
+    {
+      "label": "k=8, reorder=OFF",
+      "k": 8,
+      "reorder": false,
+      "metrics": {
+        "total_questions": 36,
+        "answerable_questions": 30,
+        "unanswerable_questions": 6,
+        "latex_questions": 20,
+        "rank_distribution": {
+          "rank_1": 14,
+          "rank_2": 11,
+          "rank_3_to_7": 4,
+          "rank_8_plus_or_miss": 1
+        },
+        "grounded_without_gold_chunk": [
+          {
+            "id": "math_05",
+            "answer_accuracy_v2": 0.0,
+            "answer_preview": "Theo [Giai_tich_1_Dao_ham_Tich_phan.pdf, trang 32]: Ghi chú bài giảng về chuỗi vô hạn: Khi khảo sát một tổng vô hạn các số hạng có tỷ số giữa hai số hạng liên tiếp không đổi, cần kiểm tra điều kiện độ"
+          }
+        ],
+        "total_llm_calls": 0,
+        "hit_at_k": 0.9667,
+        "recall_at_k": 0.9667,
+        "mrr": 0.6944,
+        "answer_accuracy": 0.4167,
+        "answer_accuracy_legacy": 0.4167,
+        "answer_accuracy_v2": 0.4167,
+        "latex_answer_accuracy": 0.5,
+        "latex_answer_accuracy_v2": 0.5,
+        "grounding_rate": 0.8333,
+        "unanswerable_abstention_rate": 0.0,
+        "retrieval_p50_ms": 2.06,
+        "retrieval_p95_ms": 3.328,
+        "generation_p50_ms": 0.022,
+        "generation_p95_ms": 0.043,
+        "total_p50_ms": 2.088,
+        "total_p95_ms": 3.37,
+        "avg_llm_calls_per_turn": 0.0
+      },
+      "flips_v2": {
+        "correct_to_wrong": [],
+        "wrong_to_correct": []
+      },
+      "flips_legacy": {
+        "correct_to_wrong": [],
+        "wrong_to_correct": []
+      }
+    },
+    {
+      "label": "k=8, reorder=ON",
+      "k": 8,
+      "reorder": true,
+      "metrics": {
+        "total_questions": 36,
+        "answerable_questions": 30,
+        "unanswerable_questions": 6,
+        "latex_questions": 20,
+        "rank_distribution": {
+          "rank_1": 14,
+          "rank_2": 11,
+          "rank_3_to_7": 4,
+          "rank_8_plus_or_miss": 1
+        },
+        "grounded_without_gold_chunk": [
+          {
+            "id": "math_05",
+            "answer_accuracy_v2": 0.0,
+            "answer_preview": "Theo [Giai_tich_1_Dao_ham_Tich_phan.pdf, trang 32]: Ghi chú bài giảng về chuỗi vô hạn: Khi khảo sát một tổng vô hạn các số hạng có tỷ số giữa hai số hạng liên tiếp không đổi, cần kiểm tra điều kiện độ"
+          }
+        ],
+        "total_llm_calls": 0,
+        "hit_at_k": 0.9667,
+        "recall_at_k": 0.9667,
+        "mrr": 0.6944,
+        "answer_accuracy": 0.4167,
+        "answer_accuracy_legacy": 0.4167,
+        "answer_accuracy_v2": 0.4167,
+        "latex_answer_accuracy": 0.5,
+        "latex_answer_accuracy_v2": 0.5,
+        "grounding_rate": 0.8333,
+        "unanswerable_abstention_rate": 0.0,
+        "retrieval_p50_ms": 2.202,
+        "retrieval_p95_ms": 3.919,
+        "generation_p50_ms": 0.025,
+        "generation_p95_ms": 0.099,
+        "total_p50_ms": 2.26,
+        "total_p95_ms": 3.98,
+        "avg_llm_calls_per_turn": 0.0
+      },
+      "flips_v2": {
+        "correct_to_wrong": [],
+        "wrong_to_correct": []
+      },
+      "flips_legacy": {
+        "correct_to_wrong": [],
+        "wrong_to_correct": []
+      }
+    },
+    {
+      "label": "k=16, reorder=OFF",
+      "k": 16,
+      "reorder": false,
+      "metrics": {
+        "total_questions": 36,
+        "answerable_questions": 30,
+        "unanswerable_questions": 6,
+        "latex_questions": 20,
+        "rank_distribution": {
+          "rank_1": 14,
+          "rank_2": 11,
+          "rank_3_to_7": 4,
+          "rank_8_plus_or_miss": 1
+        },
+        "grounded_without_gold_chunk": [],
+        "total_llm_calls": 0,
+        "hit_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "mrr": 0.6972,
+        "answer_accuracy": 0.4167,
+        "answer_accuracy_legacy": 0.4167,
+        "answer_accuracy_v2": 0.4167,
+        "latex_answer_accuracy": 0.5,
+        "latex_answer_accuracy_v2": 0.5,
+        "grounding_rate": 0.8333,
+        "unanswerable_abstention_rate": 0.0,
+        "retrieval_p50_ms": 2.047,
+        "retrieval_p95_ms": 2.425,
+        "generation_p50_ms": 0.022,
+        "generation_p95_ms": 0.028,
+        "total_p50_ms": 2.07,
+        "total_p95_ms": 2.454,
+        "avg_llm_calls_per_turn": 0.0
+      },
+      "flips_v2": {
+        "correct_to_wrong": [],
+        "wrong_to_correct": []
+      },
+      "flips_legacy": {
+        "correct_to_wrong": [],
+        "wrong_to_correct": []
+      }
+    },
+    {
+      "label": "k=16, reorder=ON",
+      "k": 16,
+      "reorder": true,
+      "metrics": {
+        "total_questions": 36,
+        "answerable_questions": 30,
+        "unanswerable_questions": 6,
+        "latex_questions": 20,
+        "rank_distribution": {
+          "rank_1": 14,
+          "rank_2": 11,
+          "rank_3_to_7": 4,
+          "rank_8_plus_or_miss": 1
+        },
+        "grounded_without_gold_chunk": [],
+        "total_llm_calls": 0,
+        "hit_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "mrr": 0.6972,
+        "answer_accuracy": 0.4167,
+        "answer_accuracy_legacy": 0.4167,
+        "answer_accuracy_v2": 0.4167,
+        "latex_answer_accuracy": 0.5,
+        "latex_answer_accuracy_v2": 0.5,
+        "grounding_rate": 0.8333,
+        "unanswerable_abstention_rate": 0.0,
+        "retrieval_p50_ms": 2.132,
+        "retrieval_p95_ms": 2.401,
+        "generation_p50_ms": 0.022,
+        "generation_p95_ms": 0.027,
+        "total_p50_ms": 2.155,
+        "total_p95_ms": 2.425,
+        "avg_llm_calls_per_turn": 0.0
+      },
+      "flips_v2": {
+        "correct_to_wrong": [],
+        "wrong_to_correct": []
+      },
+      "flips_legacy": {
+        "correct_to_wrong": [],
+        "wrong_to_correct": []
+      }
+    },
+    {
+      "label": "k=20, reorder=OFF",
+      "k": 20,
+      "reorder": false,
+      "metrics": {
+        "total_questions": 36,
+        "answerable_questions": 30,
+        "unanswerable_questions": 6,
+        "latex_questions": 20,
+        "rank_distribution": {
+          "rank_1": 14,
+          "rank_2": 11,
+          "rank_3_to_7": 4,
+          "rank_8_plus_or_miss": 1
+        },
+        "grounded_without_gold_chunk": [],
+        "total_llm_calls": 0,
+        "hit_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "mrr": 0.6972,
+        "answer_accuracy": 0.4167,
+        "answer_accuracy_legacy": 0.4167,
+        "answer_accuracy_v2": 0.4167,
+        "latex_answer_accuracy": 0.5,
+        "latex_answer_accuracy_v2": 0.5,
+        "grounding_rate": 0.8333,
+        "unanswerable_abstention_rate": 0.0,
+        "retrieval_p50_ms": 2.269,
+        "retrieval_p95_ms": 2.656,
+        "generation_p50_ms": 0.022,
+        "generation_p95_ms": 0.027,
+        "total_p50_ms": 2.29,
+        "total_p95_ms": 2.681,
+        "avg_llm_calls_per_turn": 0.0
+      },
+      "flips_v2": {
+        "correct_to_wrong": [],
+        "wrong_to_correct": []
+      },
+      "flips_legacy": {
+        "correct_to_wrong": [],
+        "wrong_to_correct": []
+      }
+    },
+    {
+      "label": "k=20, reorder=ON",
+      "k": 20,
+      "reorder": true,
+      "metrics": {
+        "total_questions": 36,
+        "answerable_questions": 30,
+        "unanswerable_questions": 6,
+        "latex_questions": 20,
+        "rank_distribution": {
+          "rank_1": 14,
+          "rank_2": 11,
+          "rank_3_to_7": 4,
+          "rank_8_plus_or_miss": 1
+        },
+        "grounded_without_gold_chunk": [],
+        "total_llm_calls": 0,
+        "hit_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "mrr": 0.6972,
+        "answer_accuracy": 0.4167,
+        "answer_accuracy_legacy": 0.4167,
+        "answer_accuracy_v2": 0.4167,
+        "latex_answer_accuracy": 0.5,
+        "latex_answer_accuracy_v2": 0.5,
+        "grounding_rate": 0.8333,
+        "unanswerable_abstention_rate": 0.0,
+        "retrieval_p50_ms": 2.269,
+        "retrieval_p95_ms": 2.667,
+        "generation_p50_ms": 0.022,
+        "generation_p95_ms": 0.027,
+        "total_p50_ms": 2.299,
+        "total_p95_ms": 2.691,
+        "avg_llm_calls_per_turn": 0.0
+      },
+      "flips_v2": {
+        "correct_to_wrong": [],
+        "wrong_to_correct": []
+      },
+      "flips_legacy": {
+        "correct_to_wrong": [],
+        "wrong_to_correct": []
+      }
+    }
+  ]
+}

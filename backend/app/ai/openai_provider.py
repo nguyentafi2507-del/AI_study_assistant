@@ -14,14 +14,23 @@ logger = logging.getLogger(__name__)
 class OpenAIProvider(BaseLLMProvider):
     """Implement BaseLLMProvider cho OpenAI GPT (via openai Python SDK)."""
 
-    def __init__(self):
-        if not settings.OPENAI_API_KEY:
+    def __init__(
+        self,
+        api_key: str | None = None,
+        base_url: str | None = None,
+        model_name: str | None = None,
+        provider_label: str = "OPENAI",
+    ):
+        from app.ai.key_pool import get_api_key
+
+        resolved_key = api_key or get_api_key(provider_label.lower())
+        if not resolved_key:
             raise ValueError(
-                "OPENAI_API_KEY chưa được cấu hình trong .env. "
-                "Hãy đặt LLM_PROVIDER=openai và cung cấp OPENAI_API_KEY."
+                f"{provider_label}_API_KEY chưa được cấu hình trong .env "
+                f"(hỗ trợ {provider_label}_API_KEY_1..3)."
             )
-        self.client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
-        self.llm_model = settings.OPENAI_MODEL
+        self.client = AsyncOpenAI(api_key=resolved_key, base_url=base_url)
+        self.llm_model = model_name or settings.OPENAI_MODEL
         self.embedding_model = settings.OPENAI_EMBEDDING_MODEL
 
     async def generate(self, prompt: str, system_prompt: str = None, **kwargs) -> str:

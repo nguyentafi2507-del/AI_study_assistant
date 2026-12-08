@@ -1,0 +1,673 @@
+{
+  "evaluation_mode": "live_end_to_end",
+  "baseline_file": "baseline_live.json",
+  "baseline_metrics": {
+    "total_questions": 36,
+    "answerable_questions": 30,
+    "unanswerable_questions": 6,
+    "latex_questions": 20,
+    "rank_distribution": {
+      "rank_1": 14,
+      "rank_2": 11,
+      "rank_3_to_7": 4,
+      "rank_8_plus_or_miss": 1
+    },
+    "total_llm_calls": 108,
+    "hit_at_k": 0.9667,
+    "recall_at_k": 0.9667,
+    "mrr": 0.6944,
+    "answer_accuracy": 0.8333,
+    "latex_answer_accuracy": 0.9,
+    "grounding_rate": 0.9722,
+    "unanswerable_abstention_rate": 1.0,
+    "retrieval_p50_ms": 3.185,
+    "retrieval_p95_ms": 7.026,
+    "generation_p50_ms": 2224.531,
+    "generation_p95_ms": 3773.021,
+    "total_p50_ms": 2227.816,
+    "total_p95_ms": 3778.105,
+    "avg_llm_calls_per_turn": 1.0,
+    "answer_accuracy_legacy": 0.8333,
+    "answer_accuracy_v2": 0.9444,
+    "latex_answer_accuracy_v2": 0.95,
+    "grounded_without_gold_chunk": [
+      {
+        "id": "math_05",
+        "answer_accuracy_v2": 1.0,
+        "answer_preview": "Để tổng vô hạn cấp số nhân không bị phân kỳ, điều kiện là công bội $|r| < 1$. Khi đó, giá trị giới hạn của tổng là $\\frac{a}{1 - r}$, trong đó $a$ là số hạng đầu tiên của chuỗi (trích dẫn từ [Giai_tic"
+      }
+    ]
+  },
+  "combos": [
+    {
+      "label": "k=5, reorder=OFF",
+      "k": 5,
+      "reorder": false,
+      "metrics": {
+        "total_questions": 36,
+        "answerable_questions": 30,
+        "unanswerable_questions": 6,
+        "latex_questions": 20,
+        "rank_distribution": {
+          "rank_1": 14,
+          "rank_2": 11,
+          "rank_3_to_7": 4,
+          "rank_8_plus_or_miss": 1
+        },
+        "grounded_without_gold_chunk": [
+          {
+            "id": "math_05",
+            "answer_accuracy_v2": 1.0,
+            "answer_preview": "Điều kiện để tổng vô hạn cấp số nhân không bị phân kỳ là công bội $|r| < 1$. Giá trị giới hạn của tổng đó là $\\frac{a}{1 - r}$, trong đó $a$ là số hạng đầu tiên của cấp số nhân (trích dẫn từ Giai_tich"
+          }
+        ],
+        "total_llm_calls": 36,
+        "hit_at_k": 0.9667,
+        "recall_at_k": 0.9667,
+        "mrr": 0.6944,
+        "answer_accuracy": 0.8611,
+        "answer_accuracy_legacy": 0.8611,
+        "answer_accuracy_v2": 0.9444,
+        "latex_answer_accuracy": 0.9,
+        "latex_answer_accuracy_v2": 0.95,
+        "grounding_rate": 0.9722,
+        "unanswerable_abstention_rate": 1.0,
+        "retrieval_p50_ms": 3.844,
+        "retrieval_p95_ms": 8.652,
+        "generation_p50_ms": 2165.609,
+        "generation_p95_ms": 3754.052,
+        "total_p50_ms": 2168.765,
+        "total_p95_ms": 3762.17,
+        "avg_llm_calls_per_turn": 1.0
+      },
+      "flips_v2": {
+        "correct_to_wrong": [
+          {
+            "id": "ml_08",
+            "gold_rank_baseline": 3,
+            "gold_rank_current": 3,
+            "gold_prompt_pos_current": 3,
+            "baseline_excerpt": "Nếu không chia cho $\\sqrt{d_k}$ trước khi tính softmax trong cơ chế chú ý, tích vô hướng $Q K^T$ sẽ có phương sai quá lớn khi $d_k$ lớn, dẫn đến việc hàm softmax rơi vào vùng bão h",
+            "current_excerpt": "Nếu không chia cho $\\sqrt{d_k}$ trước khi tính softmax trong cơ chế chú ý, gradient sẽ gặp trục trặc **bùng nổ gradient** (Exploding Gradient). Điều này được đề cập trong tài liệu "
+          }
+        ],
+        "wrong_to_correct": [
+          {
+            "id": "ml_06",
+            "gold_rank_baseline": 3,
+            "gold_rank_current": 3,
+            "gold_prompt_pos_current": 3,
+            "baseline_excerpt": "Khi tỷ lệ hai lớp dữ liệu lệch nhau rất mạnh, chỉ số Accuracy bị đánh lừa vì nó chỉ phản ánh tỷ lệ dự đoán đúng mà không xét đến sự mất cân bằng lớp. Ví dụ, nếu 98% mẫu thuộc lớp â",
+            "current_excerpt": "Khi tỷ lệ hai lớp dữ liệu lệch nhau rất mạnh, chỉ số Accuracy bị đánh lừa vì nó có thể đạt giá trị cao dù mô hình bỏ sót hoàn toàn lớp thiểu số. Nên thay bằng thước đo kết hợp gồm "
+          }
+        ]
+      },
+      "flips_legacy": {
+        "correct_to_wrong": [
+          {
+            "id": "ml_08",
+            "gold_rank_baseline": 3,
+            "gold_rank_current": 3,
+            "gold_prompt_pos_current": 3,
+            "baseline_excerpt": "Nếu không chia cho $\\sqrt{d_k}$ trước khi tính softmax trong cơ chế chú ý, tích vô hướng $Q K^T$ sẽ có phương sai quá lớn khi $d_k$ lớn, dẫn đến việc hàm softmax rơi vào vùng bão h",
+            "current_excerpt": "Nếu không chia cho $\\sqrt{d_k}$ trước khi tính softmax trong cơ chế chú ý, gradient sẽ gặp trục trặc **bùng nổ gradient** (Exploding Gradient). Điều này được đề cập trong tài liệu "
+          }
+        ],
+        "wrong_to_correct": [
+          {
+            "id": "math_03",
+            "gold_rank_baseline": 3,
+            "gold_rank_current": 3,
+            "gold_prompt_pos_current": 3,
+            "baseline_excerpt": "Công thức tích phân từng phần (Integration by Parts): $\\int u \\, dv = u v - \\int v \\, du$ (trích dẫn từ Giai_tich_1_Dao_ham_Tich_phan.pdf, trang 3).",
+            "current_excerpt": "Để tính nguyên hàm của tích giữa một đa thức và hàm mũ $ e^x $, cần áp dụng công thức tích phân từng phần (Integration by Parts): $\\int u \\, dv = u v - \\int v \\, du$ (trích dẫn từ "
+          },
+          {
+            "id": "sys_04",
+            "gold_rank_baseline": 2,
+            "gold_rank_current": 2,
+            "gold_prompt_pos_current": 2,
+            "baseline_excerpt": "Cơ chế quảng bá được sử dụng là **ARP Request** (Address Resolution Protocol), được mô tả trong tài liệu [Mang_May_Tinh_TCP_IP.pdf, trang 6].",
+            "current_excerpt": "Cơ chế quảng bá được sử dụng là **ARP (Address Resolution Protocol)**. ARP ánh xạ địa chỉ IP (tầng Network) sang địa chỉ MAC vật lý (tầng Data Link) trong cùng một mạng cục bộ LAN "
+          }
+        ]
+      }
+    },
+    {
+      "label": "k=5, reorder=ON",
+      "k": 5,
+      "reorder": true,
+      "metrics": {
+        "total_questions": 36,
+        "answerable_questions": 30,
+        "unanswerable_questions": 6,
+        "latex_questions": 20,
+        "rank_distribution": {
+          "rank_1": 14,
+          "rank_2": 11,
+          "rank_3_to_7": 4,
+          "rank_8_plus_or_miss": 1
+        },
+        "grounded_without_gold_chunk": [
+          {
+            "id": "math_05",
+            "answer_accuracy_v2": 0.0,
+            "answer_preview": "Điều kiện về công bội để tổng vô hạn cấp số nhân không bị phân kỳ là $|q| < 1$, và giá trị giới hạn của tổng đó là $\\sum_{n=0}^{\\infty} a q^n = \\frac{a}{1 - q}$ (trích dẫn từ Giai_tich_1_Dao_ham_Tich_"
+          }
+        ],
+        "total_llm_calls": 36,
+        "hit_at_k": 0.9667,
+        "recall_at_k": 0.9667,
+        "mrr": 0.6944,
+        "answer_accuracy": 0.8611,
+        "answer_accuracy_legacy": 0.8611,
+        "answer_accuracy_v2": 0.9444,
+        "latex_answer_accuracy": 0.9,
+        "latex_answer_accuracy_v2": 0.95,
+        "grounding_rate": 0.9722,
+        "unanswerable_abstention_rate": 1.0,
+        "retrieval_p50_ms": 4.529,
+        "retrieval_p95_ms": 8.364,
+        "generation_p50_ms": 2254.879,
+        "generation_p95_ms": 3561.578,
+        "total_p50_ms": 2260.743,
+        "total_p95_ms": 3565.335,
+        "avg_llm_calls_per_turn": 1.0
+      },
+      "flips_v2": {
+        "correct_to_wrong": [
+          {
+            "id": "math_05",
+            "gold_rank_baseline": null,
+            "gold_rank_current": null,
+            "gold_prompt_pos_current": null,
+            "baseline_excerpt": "Để tổng vô hạn cấp số nhân không bị phân kỳ, điều kiện là công bội $|r| < 1$. Khi đó, giá trị giới hạn của tổng là $\\frac{a}{1 - r}$, trong đó $a$ là số hạng đầu tiên của chuỗi (tr",
+            "current_excerpt": "Điều kiện về công bội để tổng vô hạn cấp số nhân không bị phân kỳ là $|q| < 1$, và giá trị giới hạn của tổng đó là $\\sum_{n=0}^{\\infty} a q^n = \\frac{a}{1 - q}$ (trích dẫn từ Giai_"
+          }
+        ],
+        "wrong_to_correct": [
+          {
+            "id": "ml_06",
+            "gold_rank_baseline": 3,
+            "gold_rank_current": 3,
+            "gold_prompt_pos_current": 2,
+            "baseline_excerpt": "Khi tỷ lệ hai lớp dữ liệu lệch nhau rất mạnh, chỉ số Accuracy bị đánh lừa vì nó chỉ phản ánh tỷ lệ dự đoán đúng mà không xét đến sự mất cân bằng lớp. Ví dụ, nếu 98% mẫu thuộc lớp â",
+            "current_excerpt": "Khi tỷ lệ hai lớp dữ liệu lệch nhau rất mạnh, chỉ số Accuracy bị đánh lừa vì nó có thể đạt giá trị cao dù mô hình bỏ sót hoàn toàn lớp thiểu số. Nên thay bằng thước đo kết hợp như "
+          }
+        ]
+      },
+      "flips_legacy": {
+        "correct_to_wrong": [
+          {
+            "id": "ml_01",
+            "gold_rank_baseline": 2,
+            "gold_rank_current": 2,
+            "gold_prompt_pos_current": 5,
+            "baseline_excerpt": "Khi bước nhảy học ($\\eta$) quá lớn, quá trình cập nhật trọng số dao động mạnh quanh điểm cực tiểu hoặc thậm chí phân kỳ; nếu $\\eta$ quá nhỏ, hội tụ sẽ rất chậm. Công thức cập nhật ",
+            "current_excerpt": "Khi bước nhảy học ($\\eta$) quá lớn, quá trình cập nhật trọng số theo chiều ngược đạo hàm có thể dao động mạnh quanh điểm cực tiểu hoặc thậm chí phân kỳ. Ngược lại, nếu $\\eta$ quá n"
+          }
+        ],
+        "wrong_to_correct": [
+          {
+            "id": "math_03",
+            "gold_rank_baseline": 3,
+            "gold_rank_current": 3,
+            "gold_prompt_pos_current": 2,
+            "baseline_excerpt": "Công thức tích phân từng phần (Integration by Parts): $\\int u \\, dv = u v - \\int v \\, du$ (trích dẫn từ Giai_tich_1_Dao_ham_Tich_phan.pdf, trang 3).",
+            "current_excerpt": "Để tính nguyên hàm của tích giữa một đa thức và hàm mũ $ e^x $, ta áp dụng phương pháp tích phân từng phần (Integration by Parts), được nêu trong tài liệu **Giai_tich_1_Dao_ham_Tic"
+          },
+          {
+            "id": "sys_04",
+            "gold_rank_baseline": 2,
+            "gold_rank_current": 2,
+            "gold_prompt_pos_current": 5,
+            "baseline_excerpt": "Cơ chế quảng bá được sử dụng là **ARP Request** (Address Resolution Protocol), được mô tả trong tài liệu [Mang_May_Tinh_TCP_IP.pdf, trang 6].",
+            "current_excerpt": "Cơ chế quảng bá được sử dụng là **ARP (Address Resolution Protocol)**. ARP ánh xạ địa chỉ IP (tầng Network) sang địa chỉ MAC vật lý (tầng Data Link) trong cùng một mạng cục bộ LAN "
+          }
+        ]
+      }
+    },
+    {
+      "label": "k=8, reorder=OFF",
+      "k": 8,
+      "reorder": false,
+      "metrics": {
+        "total_questions": 36,
+        "answerable_questions": 30,
+        "unanswerable_questions": 6,
+        "latex_questions": 20,
+        "rank_distribution": {
+          "rank_1": 14,
+          "rank_2": 11,
+          "rank_3_to_7": 4,
+          "rank_8_plus_or_miss": 1
+        },
+        "grounded_without_gold_chunk": [
+          {
+            "id": "math_05",
+            "answer_accuracy_v2": 1.0,
+            "answer_preview": "Để tổng vô hạn cấp số nhân không bị phân kỳ, điều kiện là công bội $|r| < 1$. Giá trị giới hạn của tổng đó là $\\frac{a}{1 - r}$, trong đó $a$ là số hạng đầu tiên của chuỗi (trích dẫn từ [Giai_tich_1_D"
+          }
+        ],
+        "total_llm_calls": 36,
+        "hit_at_k": 0.9667,
+        "recall_at_k": 0.9667,
+        "mrr": 0.6944,
+        "answer_accuracy": 0.8333,
+        "answer_accuracy_legacy": 0.8333,
+        "answer_accuracy_v2": 0.9722,
+        "latex_answer_accuracy": 0.9,
+        "latex_answer_accuracy_v2": 1.0,
+        "grounding_rate": 0.9722,
+        "unanswerable_abstention_rate": 1.0,
+        "retrieval_p50_ms": 4.505,
+        "retrieval_p95_ms": 8.96,
+        "generation_p50_ms": 2460.116,
+        "generation_p95_ms": 3592.889,
+        "total_p50_ms": 2466.026,
+        "total_p95_ms": 3597.445,
+        "avg_llm_calls_per_turn": 1.0
+      },
+      "flips_v2": {
+        "correct_to_wrong": [],
+        "wrong_to_correct": [
+          {
+            "id": "ml_06",
+            "gold_rank_baseline": 3,
+            "gold_rank_current": 3,
+            "gold_prompt_pos_current": 3,
+            "baseline_excerpt": "Khi tỷ lệ hai lớp dữ liệu lệch nhau rất mạnh, chỉ số Accuracy bị đánh lừa vì nó chỉ phản ánh tỷ lệ dự đoán đúng mà không xét đến sự mất cân bằng lớp. Ví dụ, nếu 98% mẫu thuộc lớp â",
+            "current_excerpt": "Khi tỷ lệ hai lớp dữ liệu lệch nhau rất mạnh, chỉ số Accuracy bị đánh lừa vì nó chỉ phản ánh tỷ lệ dự đoán đúng mà không xét đến sự mất cân bằng lớp. Ví dụ, trong trường hợp 98% mẫ"
+          }
+        ]
+      },
+      "flips_legacy": {
+        "correct_to_wrong": [],
+        "wrong_to_correct": []
+      }
+    },
+    {
+      "label": "k=8, reorder=ON",
+      "k": 8,
+      "reorder": true,
+      "metrics": {
+        "total_questions": 36,
+        "answerable_questions": 30,
+        "unanswerable_questions": 6,
+        "latex_questions": 20,
+        "rank_distribution": {
+          "rank_1": 14,
+          "rank_2": 11,
+          "rank_3_to_7": 4,
+          "rank_8_plus_or_miss": 1
+        },
+        "grounded_without_gold_chunk": [
+          {
+            "id": "math_05",
+            "answer_accuracy_v2": 1.0,
+            "answer_preview": "Để tổng vô hạn cấp số nhân không bị phân kỳ, công bội $ r $ phải thỏa mãn điều kiện $ |r| < 1 $. Khi đó, giá trị giới hạn của tổng là $ \\frac{a}{1 - r} $, với $ a $ là số hạng đầu tiên của chuỗi. (Trí"
+          }
+        ],
+        "total_llm_calls": 36,
+        "hit_at_k": 0.9667,
+        "recall_at_k": 0.9667,
+        "mrr": 0.6944,
+        "answer_accuracy": 0.8333,
+        "answer_accuracy_legacy": 0.8333,
+        "answer_accuracy_v2": 1.0,
+        "latex_answer_accuracy": 0.85,
+        "latex_answer_accuracy_v2": 1.0,
+        "grounding_rate": 0.9722,
+        "unanswerable_abstention_rate": 1.0,
+        "retrieval_p50_ms": 5.047,
+        "retrieval_p95_ms": 8.857,
+        "generation_p50_ms": 1956.169,
+        "generation_p95_ms": 3914.696,
+        "total_p50_ms": 1962.124,
+        "total_p95_ms": 3918.494,
+        "avg_llm_calls_per_turn": 1.0
+      },
+      "flips_v2": {
+        "correct_to_wrong": [],
+        "wrong_to_correct": [
+          {
+            "id": "ml_06",
+            "gold_rank_baseline": 3,
+            "gold_rank_current": 3,
+            "gold_prompt_pos_current": 2,
+            "baseline_excerpt": "Khi tỷ lệ hai lớp dữ liệu lệch nhau rất mạnh, chỉ số Accuracy bị đánh lừa vì nó chỉ phản ánh tỷ lệ dự đoán đúng mà không xét đến sự mất cân bằng lớp. Ví dụ, nếu 98% mẫu thuộc lớp â",
+            "current_excerpt": "Khi tỷ lệ hai lớp dữ liệu lệch nhau rất mạnh, chỉ số Accuracy bị đánh lừa vì nó có thể đạt giá trị cao dù mô hình bỏ sót hoàn toàn lớp thiểu số. Ví dụ, với dữ liệu có 98% mẫu âm, d"
+          },
+          {
+            "id": "sys_09",
+            "gold_rank_baseline": 2,
+            "gold_rank_current": 2,
+            "gold_prompt_pos_current": 8,
+            "baseline_excerpt": "Khi tăng số khung nhớ vật lý, thuật toán đẩy trang ít được dùng gần đây nhất (LRU) **không bị tăng lỗi trang** như thuật toán FIFO, vì LRU có khả năng dự đoán tốt hơn sự sử dụng tư",
+            "current_excerpt": "Thuật toán đẩy trang ít được dùng gần đây nhất ra khỏi RAM (LRU) **không bị tăng lỗi trang** khi cấp thêm khung nhớ như hàng đợi vào trước ra trước (FIFO), vì LRU không mắc nghịch "
+          }
+        ]
+      },
+      "flips_legacy": {
+        "correct_to_wrong": [
+          {
+            "id": "ml_01",
+            "gold_rank_baseline": 2,
+            "gold_rank_current": 2,
+            "gold_prompt_pos_current": 8,
+            "baseline_excerpt": "Khi bước nhảy học ($\\eta$) quá lớn, quá trình cập nhật trọng số dao động mạnh quanh điểm cực tiểu hoặc thậm chí phân kỳ; nếu $\\eta$ quá nhỏ, hội tụ sẽ rất chậm. Công thức cập nhật ",
+            "current_excerpt": "Khi bước nhảy học ($\\eta$) quá lớn, việc cập nhật trọng số theo chiều ngược đạo hàm có thể dẫn đến dao động mạnh quanh điểm cực tiểu hoặc thậm chí phân kỳ. Ngược lại, nếu $\\eta$ qu"
+          }
+        ],
+        "wrong_to_correct": [
+          {
+            "id": "sys_09",
+            "gold_rank_baseline": 2,
+            "gold_rank_current": 2,
+            "gold_prompt_pos_current": 8,
+            "baseline_excerpt": "Khi tăng số khung nhớ vật lý, thuật toán đẩy trang ít được dùng gần đây nhất (LRU) **không bị tăng lỗi trang** như thuật toán FIFO, vì LRU có khả năng dự đoán tốt hơn sự sử dụng tư",
+            "current_excerpt": "Thuật toán đẩy trang ít được dùng gần đây nhất ra khỏi RAM (LRU) **không bị tăng lỗi trang** khi cấp thêm khung nhớ như hàng đợi vào trước ra trước (FIFO), vì LRU không mắc nghịch "
+          }
+        ]
+      }
+    },
+    {
+      "label": "k=16, reorder=OFF",
+      "k": 16,
+      "reorder": false,
+      "metrics": {
+        "total_questions": 36,
+        "answerable_questions": 30,
+        "unanswerable_questions": 6,
+        "latex_questions": 20,
+        "rank_distribution": {
+          "rank_1": 14,
+          "rank_2": 11,
+          "rank_3_to_7": 4,
+          "rank_8_plus_or_miss": 1
+        },
+        "grounded_without_gold_chunk": [],
+        "total_llm_calls": 36,
+        "hit_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "mrr": 0.6972,
+        "answer_accuracy": 0.8333,
+        "answer_accuracy_legacy": 0.8333,
+        "answer_accuracy_v2": 0.9722,
+        "latex_answer_accuracy": 0.9,
+        "latex_answer_accuracy_v2": 1.0,
+        "grounding_rate": 0.9722,
+        "unanswerable_abstention_rate": 1.0,
+        "retrieval_p50_ms": 5.34,
+        "retrieval_p95_ms": 9.069,
+        "generation_p50_ms": 2600.481,
+        "generation_p95_ms": 4066.611,
+        "total_p50_ms": 2604.809,
+        "total_p95_ms": 4073.611,
+        "avg_llm_calls_per_turn": 1.0
+      },
+      "flips_v2": {
+        "correct_to_wrong": [],
+        "wrong_to_correct": [
+          {
+            "id": "ml_06",
+            "gold_rank_baseline": 3,
+            "gold_rank_current": 3,
+            "gold_prompt_pos_current": 3,
+            "baseline_excerpt": "Khi tỷ lệ hai lớp dữ liệu lệch nhau rất mạnh, chỉ số Accuracy bị đánh lừa vì nó chỉ phản ánh tỷ lệ dự đoán đúng mà không xét đến sự mất cân bằng lớp. Ví dụ, nếu 98% mẫu thuộc lớp â",
+            "current_excerpt": "Khi tỷ lệ hai lớp dữ liệu lệch nhau rất mạnh, chỉ số Accuracy dễ bị đánh lừa vì mô hình có thể đạt tỷ lệ cao bằng cách dự đoán toàn bộ lớp chiếm đa số, dù bỏ sót hoàn toàn lớp hiếm"
+          }
+        ]
+      },
+      "flips_legacy": {
+        "correct_to_wrong": [],
+        "wrong_to_correct": []
+      }
+    },
+    {
+      "label": "k=16, reorder=ON",
+      "k": 16,
+      "reorder": true,
+      "metrics": {
+        "total_questions": 36,
+        "answerable_questions": 30,
+        "unanswerable_questions": 6,
+        "latex_questions": 20,
+        "rank_distribution": {
+          "rank_1": 14,
+          "rank_2": 11,
+          "rank_3_to_7": 4,
+          "rank_8_plus_or_miss": 1
+        },
+        "grounded_without_gold_chunk": [],
+        "total_llm_calls": 36,
+        "hit_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "mrr": 0.6972,
+        "answer_accuracy": 0.7778,
+        "answer_accuracy_legacy": 0.7778,
+        "answer_accuracy_v2": 0.9444,
+        "latex_answer_accuracy": 0.8,
+        "latex_answer_accuracy_v2": 1.0,
+        "grounding_rate": 0.9722,
+        "unanswerable_abstention_rate": 1.0,
+        "retrieval_p50_ms": 3.957,
+        "retrieval_p95_ms": 8.324,
+        "generation_p50_ms": 2430.382,
+        "generation_p95_ms": 4519.367,
+        "total_p50_ms": 2436.331,
+        "total_p95_ms": 4525.642,
+        "avg_llm_calls_per_turn": 1.0
+      },
+      "flips_v2": {
+        "correct_to_wrong": [
+          {
+            "id": "sys_05",
+            "gold_rank_baseline": 1,
+            "gold_rank_current": 1,
+            "gold_prompt_pos_current": 1,
+            "baseline_excerpt": "OSPF sử dụng thuật toán định tuyến trạng thái liên kết (Link-State) như Dijkstra, trong khi RIP sử dụng thuật toán định tuyến vector khoảng cách (Distance-Vector) như Bellman-Ford ",
+            "current_excerpt": "OSPF sử dụng thuật toán định tuyến trạng thái liên kết (Link-State), trong khi RIP sử dụng thuật toán định tuyến vector khoảng cách (Distance-Vector) (Nguồn: Mang_May_Tinh_TCP_IP.p"
+          }
+        ],
+        "wrong_to_correct": [
+          {
+            "id": "ml_06",
+            "gold_rank_baseline": 3,
+            "gold_rank_current": 3,
+            "gold_prompt_pos_current": 2,
+            "baseline_excerpt": "Khi tỷ lệ hai lớp dữ liệu lệch nhau rất mạnh, chỉ số Accuracy bị đánh lừa vì nó chỉ phản ánh tỷ lệ dự đoán đúng mà không xét đến sự mất cân bằng lớp. Ví dụ, nếu 98% mẫu thuộc lớp â",
+            "current_excerpt": "Khi tỷ lệ hai lớp dữ liệu lệch nhau rất mạnh, chỉ số Accuracy bị đánh lừa vì nó chỉ phản ánh tỷ lệ phân loại đúng mà không xét đến sự mất cân bằng lớp. Ví dụ, nếu 98% mẫu là lớp âm"
+          }
+        ]
+      },
+      "flips_legacy": {
+        "correct_to_wrong": [
+          {
+            "id": "ml_01",
+            "gold_rank_baseline": 2,
+            "gold_rank_current": 2,
+            "gold_prompt_pos_current": 16,
+            "baseline_excerpt": "Khi bước nhảy học ($\\eta$) quá lớn, quá trình cập nhật trọng số dao động mạnh quanh điểm cực tiểu hoặc thậm chí phân kỳ; nếu $\\eta$ quá nhỏ, hội tụ sẽ rất chậm. Công thức cập nhật ",
+            "current_excerpt": "Khi bước nhảy học ($\\eta$) quá lớn, quá trình cập nhật trọng số theo chiều ngược đạo hàm có thể dao động mạnh quanh điểm cực tiểu hoặc thậm chí phân kỳ. Ngược lại, nếu $\\eta$ quá n"
+          },
+          {
+            "id": "math_08",
+            "gold_rank_baseline": 3,
+            "gold_rank_current": 3,
+            "gold_prompt_pos_current": 2,
+            "baseline_excerpt": "Mối liên hệ giữa giá trị tuyệt đối tích trong của hai vector với tích độ dài của chúng được phát biểu bởi bất đẳng thức Cauchy-Schwarz: $|\\langle u, v \\rangle| \\le \\|u\\| \\|v\\|$ (tr",
+            "current_excerpt": "Bất đẳng thức giữa giá trị tuyệt đối tích trong của hai vector với tích độ dài của chúng được phát biểu như sau: $|\\langle u, v \\rangle| \\le \\|u\\| \\|v\\|$ với mọi vector $u, v$ (Ngu"
+          },
+          {
+            "id": "sys_05",
+            "gold_rank_baseline": 1,
+            "gold_rank_current": 1,
+            "gold_prompt_pos_current": 1,
+            "baseline_excerpt": "OSPF sử dụng thuật toán định tuyến trạng thái liên kết (Link-State) như Dijkstra, trong khi RIP sử dụng thuật toán định tuyến vector khoảng cách (Distance-Vector) như Bellman-Ford ",
+            "current_excerpt": "OSPF sử dụng thuật toán định tuyến trạng thái liên kết (Link-State), trong khi RIP sử dụng thuật toán định tuyến vector khoảng cách (Distance-Vector) (Nguồn: Mang_May_Tinh_TCP_IP.p"
+          }
+        ],
+        "wrong_to_correct": [
+          {
+            "id": "sys_04",
+            "gold_rank_baseline": 2,
+            "gold_rank_current": 2,
+            "gold_prompt_pos_current": 16,
+            "baseline_excerpt": "Cơ chế quảng bá được sử dụng là **ARP Request** (Address Resolution Protocol), được mô tả trong tài liệu [Mang_May_Tinh_TCP_IP.pdf, trang 6].",
+            "current_excerpt": "Dùng cơ chế quảng bá ARP (Address Resolution Protocol) để ánh xạ địa chỉ IP (tầng Network) sang địa chỉ MAC vật lý (tầng Data Link) trong cùng một mạng cục bộ LAN. (Nguồn: Mang_May"
+          }
+        ]
+      }
+    },
+    {
+      "label": "k=20, reorder=OFF",
+      "k": 20,
+      "reorder": false,
+      "metrics": {
+        "total_questions": 36,
+        "answerable_questions": 30,
+        "unanswerable_questions": 6,
+        "latex_questions": 20,
+        "rank_distribution": {
+          "rank_1": 14,
+          "rank_2": 11,
+          "rank_3_to_7": 4,
+          "rank_8_plus_or_miss": 1
+        },
+        "grounded_without_gold_chunk": [],
+        "total_llm_calls": 36,
+        "hit_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "mrr": 0.6972,
+        "answer_accuracy": 0.8611,
+        "answer_accuracy_legacy": 0.8611,
+        "answer_accuracy_v2": 0.9722,
+        "latex_answer_accuracy": 0.9,
+        "latex_answer_accuracy_v2": 1.0,
+        "grounding_rate": 0.9722,
+        "unanswerable_abstention_rate": 1.0,
+        "retrieval_p50_ms": 3.954,
+        "retrieval_p95_ms": 7.631,
+        "generation_p50_ms": 3094.538,
+        "generation_p95_ms": 5046.153,
+        "total_p50_ms": 3100.231,
+        "total_p95_ms": 5049.027,
+        "avg_llm_calls_per_turn": 1.0
+      },
+      "flips_v2": {
+        "correct_to_wrong": [],
+        "wrong_to_correct": [
+          {
+            "id": "ml_06",
+            "gold_rank_baseline": 3,
+            "gold_rank_current": 3,
+            "gold_prompt_pos_current": 3,
+            "baseline_excerpt": "Khi tỷ lệ hai lớp dữ liệu lệch nhau rất mạnh, chỉ số Accuracy bị đánh lừa vì nó chỉ phản ánh tỷ lệ dự đoán đúng mà không xét đến sự mất cân bằng lớp. Ví dụ, nếu 98% mẫu thuộc lớp â",
+            "current_excerpt": "Khi tỷ lệ hai lớp dữ liệu lệch nhau rất mạnh, chỉ số Accuracy bị đánh lừa vì nó chỉ phản ánh tỷ lệ dự đoán đúng mà không xem xét sự mất cân bằng lớp. Ví dụ, trong trường hợp 98% mẫ"
+          }
+        ]
+      },
+      "flips_legacy": {
+        "correct_to_wrong": [],
+        "wrong_to_correct": [
+          {
+            "id": "sys_04",
+            "gold_rank_baseline": 2,
+            "gold_rank_current": 2,
+            "gold_prompt_pos_current": 2,
+            "baseline_excerpt": "Cơ chế quảng bá được sử dụng là **ARP Request** (Address Resolution Protocol), được mô tả trong tài liệu [Mang_May_Tinh_TCP_IP.pdf, trang 6].",
+            "current_excerpt": "Dùng cơ chế quảng bá ARP (Address Resolution Protocol) để ánh xạ địa chỉ IP sang địa chỉ MAC vật lý, như được nêu trong [Mang_May_Tinh_TCP_IP.pdf, trang 6]."
+          }
+        ]
+      }
+    },
+    {
+      "label": "k=20, reorder=ON",
+      "k": 20,
+      "reorder": true,
+      "metrics": {
+        "total_questions": 36,
+        "answerable_questions": 30,
+        "unanswerable_questions": 6,
+        "latex_questions": 20,
+        "rank_distribution": {
+          "rank_1": 14,
+          "rank_2": 11,
+          "rank_3_to_7": 4,
+          "rank_8_plus_or_miss": 1
+        },
+        "grounded_without_gold_chunk": [],
+        "total_llm_calls": 36,
+        "hit_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "mrr": 0.6972,
+        "answer_accuracy": 0.8056,
+        "answer_accuracy_legacy": 0.8056,
+        "answer_accuracy_v2": 0.9444,
+        "latex_answer_accuracy": 0.85,
+        "latex_answer_accuracy_v2": 0.95,
+        "grounding_rate": 0.9444,
+        "unanswerable_abstention_rate": 1.0,
+        "retrieval_p50_ms": 4.427,
+        "retrieval_p95_ms": 8.647,
+        "generation_p50_ms": 3003.224,
+        "generation_p95_ms": 5119.481,
+        "total_p50_ms": 3009.869,
+        "total_p95_ms": 5124.179,
+        "avg_llm_calls_per_turn": 1.0
+      },
+      "flips_v2": {
+        "correct_to_wrong": [
+          {
+            "id": "math_03",
+            "gold_rank_baseline": 3,
+            "gold_rank_current": 3,
+            "gold_prompt_pos_current": 2,
+            "baseline_excerpt": "Công thức tích phân từng phần (Integration by Parts): $\\int u \\, dv = u v - \\int v \\, du$ (trích dẫn từ Giai_tich_1_Dao_ham_Tich_phan.pdf, trang 3).",
+            "current_excerpt": "Áp dụng quy tắc tích phân từng phần (Integration by Parts) với thứ tự ưu tiên chọn $u$ theo quy tắc LIATE. Tài liệu trong phạm vi đã chọn không đề cập đến nội dung này."
+          },
+          {
+            "id": "sys_03",
+            "gold_rank_baseline": 2,
+            "gold_rank_current": 2,
+            "gold_prompt_pos_current": 20,
+            "baseline_excerpt": "Trong giai đoạn khởi đầu kết nối, cửa sổ gửi tăng theo cấp số nhân ở pha **Slow Start** rồi chuyển sang tăng tuyến tính ở pha **Congestion Avoidance** (trích dẫn từ [Mang_May_Tinh_",
+            "current_excerpt": "Trong giai đoạn khởi đầu kết nối, bên gửi dò băng thông bằng cách tăng nhanh kích thước cửa sổ gửi rồi chuyển sang tăng chậm tuyến tính để tránh làm ngập hàng đợi router (Nguồn: Ma"
+          }
+        ],
+        "wrong_to_correct": [
+          {
+            "id": "ml_06",
+            "gold_rank_baseline": 3,
+            "gold_rank_current": 3,
+            "gold_prompt_pos_current": 2,
+            "baseline_excerpt": "Khi tỷ lệ hai lớp dữ liệu lệch nhau rất mạnh, chỉ số Accuracy bị đánh lừa vì nó chỉ phản ánh tỷ lệ dự đoán đúng mà không xét đến sự mất cân bằng lớp. Ví dụ, nếu 98% mẫu thuộc lớp â",
+            "current_excerpt": "Khi tỷ lệ hai lớp dữ liệu lệch nhau rất mạnh, chỉ số Accuracy bị đánh lừa vì nó chỉ phản ánh tỷ lệ dự đoán đúng mà không xét đến sự mất cân bằng lớp. Ví dụ, trong trường hợp 98% mẫ"
+          },
+          {
+            "id": "sys_09",
+            "gold_rank_baseline": 2,
+            "gold_rank_current": 2,
+            "gold_prompt_pos_current": 20,
+            "baseline_excerpt": "Khi tăng số khung nhớ vật lý, thuật toán đẩy trang ít được dùng gần đây nhất (LRU) **không bị tăng lỗi trang** như thuật toán FIFO, vì LRU có khả năng dự đoán tốt hơn sự sử dụng tư",
+            "current_excerpt": "Thuật toán đẩy trang lâu chưa được dùng nhất ra khỏi RAM (OPT/Belady) **không bị tăng lỗi trang** khi cấp thêm khung nhớ so với thuật toán hàng đợi vào trước ra trước (FIFO). Điều "
+          }
+        ]
+      },
+      "flips_legacy": {
+        "correct_to_wrong": [
+          {
+            "id": "ml_01",
+            "gold_rank_baseline": 2,
+            "gold_rank_current": 2,
+            "gold_prompt_pos_current": 20,
+            "baseline_excerpt": "Khi bước nhảy học ($\\eta$) quá lớn, quá trình cập nhật trọng số dao động mạnh quanh điểm cực tiểu hoặc thậm chí phân kỳ; nếu $\\eta$ quá nhỏ, hội tụ sẽ rất chậm. Công thức cập nhật ",
+            "current_excerpt": "Khi bước nhảy học ($\\eta$) quá lớn, quá trình cập nhật trọng số theo chiều ngược đạo hàm có thể dao động mạnh quanh điểm cực tiểu hoặc thậm chí phân kỳ. Ngược lại, nếu $\\eta$ quá n"
+          }
+        ],
+        "wrong_to_correct": []
+      }
+    }
+  ]
+}

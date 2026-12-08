@@ -24,11 +24,12 @@ Yêu cầu:
 - "front": thuật ngữ hoặc câu hỏi ngắn.
 - "back": định nghĩa hoặc câu trả lời súc tích.
 - "mnemonic_hint": một mẹo ghi nhớ ngắn (liên tưởng, viết tắt, hình ảnh).
+{concept_instruction}
 - Chỉ trả về một mảng JSON, không thêm chữ nào khác, không dùng markdown.
 
 Định dạng:
 [
-  {{"front": "...", "back": "...", "mnemonic_hint": "..."}}
+  {{"front": "...", "back": "...", "mnemonic_hint": "...", "concept": null}}
 ]
 
 === NỘI DUNG TÀI LIỆU ===
@@ -60,13 +61,28 @@ async def generate_flashcards(
     if not chunks:
         raise HTTPException(status_code=404, detail="Không tìm thấy nội dung trong tài liệu.")
 
-    raw = await ai.generate_with_context(FLASHCARD_PROMPT, chunks, num_cards=num_cards)
+    from app.services import bkt_service, workspace_service
+
+    ws_id = await workspace_service.validate_conversation_workspace(
+        db, user_id, workspace_id=None, conversation_id=conversation_id
+    )
+    kg_labels = await bkt_service.get_workspace_kg_labels(db, user_id, ws_id)
+    concept_instruction = bkt_service.build_kg_concept_instruction(kg_labels)
+
+    raw = await ai.generate_with_context(
+        FLASHCARD_PROMPT, chunks, num_cards=num_cards, concept_instruction=concept_instruction
+    )
     try:
         items = parse_llm_json(raw)
         if isinstance(items, dict):
             items = items.get("cards", [])
         cards = [
-            Flashcard(front=str(it["front"]), back=str(it["back"]), mnemonic_hint=it.get("mnemonic_hint"))
+            Flashcard(
+                front=str(it["front"]),
+                back=str(it["back"]),
+                mnemonic_hint=it.get("mnemonic_hint"),
+                concept=bkt_service.match_allowed_kg_concept(it.get("concept"), kg_labels),
+            )
             for it in items[:num_cards]
         ]
     except (ValueError, KeyError, TypeError, AttributeError) as e:
@@ -169,6 +185,44 @@ async def review_flashcard(
     card.next_review_at = datetime.now(timezone.utc) + timedelta(days=days)
     await db.commit()
     await db.refresh(card)
+
+    # Cập nhật BKT (chỉ khi BKT_ENABLED=True và thẻ có concept; lỗi BKT không làm hỏng ôn thẻ)
+    try:
+        from app.config import settings
+        from app.services import bkt_service
+
+        if settings.BKT_ENABLED and card.concept:
+            bkt_correct: Optional[bool] = None
+            if rating == "forgot":
+                bkt_correct = False
+            elif rating in ("good", "easy"):
+                bkt_correct = True
+            elif rating == "hard":
+                if settings.BKT_FLASHCARD_HARD_POLICY == "wrong":
+                    bkt_correct = False
+                # mặc định "skip": không cập nhật BKT cho đánh giá 'hard'
+            else:
+                bkt_correct = bool(know)
+
+            if bkt_correct is not None:
+                ws_id = (
+                    await db.execute(
+                        select(FlashcardSet.workspace_id).where(FlashcardSet.id == card.set_id)
+                    )
+                ).scalar_one_or_none()
+                await bkt_service.record_bkt_observation(
+                    db=db,
+                    user_id=user_id,
+                    workspace_id=ws_id,
+                    raw_concept=card.concept,
+                    correct=bkt_correct,
+                    item_type="flashcard",
+                    item_key=str(card.id),
+                    question_type="OPEN",
+                )
+    except Exception:
+        pass
+
     return card
 
 
@@ -298,13 +352,28 @@ async def generate_flashcards_from_context(
 ) -> FlashcardSet:
     """Tạo bộ thẻ từ một đoạn nội dung cho sẵn (vd. bài giảng của một chặng)."""
     ai = AIService()
-    raw = await ai.generate_with_context(FLASHCARD_PROMPT, chunks, num_cards=num_cards)
+    from app.services import bkt_service, workspace_service
+
+    ws_id = await workspace_service.validate_conversation_workspace(
+        db, user_id, workspace_id=None, conversation_id=conversation_id
+    )
+    kg_labels = await bkt_service.get_workspace_kg_labels(db, user_id, ws_id)
+    concept_instruction = bkt_service.build_kg_concept_instruction(kg_labels)
+
+    raw = await ai.generate_with_context(
+        FLASHCARD_PROMPT, chunks, num_cards=num_cards, concept_instruction=concept_instruction
+    )
     try:
         items = parse_llm_json(raw)
         if isinstance(items, dict):
             items = items.get("cards", [])
         cards = [
-            Flashcard(front=str(it["front"]), back=str(it["back"]), mnemonic_hint=it.get("mnemonic_hint"))
+            Flashcard(
+                front=str(it["front"]),
+                back=str(it["back"]),
+                mnemonic_hint=it.get("mnemonic_hint"),
+                concept=bkt_service.match_allowed_kg_concept(it.get("concept"), kg_labels),
+            )
             for it in items[:num_cards]
         ]
     except (ValueError, KeyError, TypeError, AttributeError) as e:

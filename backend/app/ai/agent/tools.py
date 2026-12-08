@@ -138,18 +138,26 @@ def build_study_tools(ctx: AgentContext) -> List[BaseTool]:
             )
 
         try:
+            from app.ai.retrieval import reorder_lost_in_the_middle
+            from app.config import settings
+
             ai = AIService()
-            items = await ai.retrieve_with_sources(docs, query, total_k=8, db=ctx.db)
+            items = await ai.retrieve_with_sources(
+                docs, query, total_k=settings.RAG_CONTEXT_TOP_K, db=ctx.db
+            )
         except Exception as exc:
             return _friendly_error(exc)
 
         if not items:
             return "Không tìm thấy đoạn văn bản nào khớp với truy vấn trong tài liệu."
 
-        # Lưu lại các nguồn đã tìm được để tầng API trả về SourceOut cho Frontend
+        # Lưu lại các nguồn theo ĐÚNG thứ tự xếp hạng gốc để tầng API trả về SourceOut cho Frontend
         ctx.collected_sources.extend(items)
 
-        ordered = sorted(items, key=lambda i: (i["title"], i["document_id"], i["chunk_index"]))
+        if settings.RAG_CONTEXT_REORDER:
+            ordered = reorder_lost_in_the_middle(items)
+        else:
+            ordered = sorted(items, key=lambda i: (i["title"], i["document_id"], i["chunk_index"]))
         blocks = []
         for it in ordered:
             where = f"{it['title']}, trang {it['page']}" if it.get("page") else it["title"]

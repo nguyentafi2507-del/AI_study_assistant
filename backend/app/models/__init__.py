@@ -13,7 +13,7 @@ from app.models.workspace import (
     WorkspaceDocument,
     Conversation,
 )
-from app.models.adaptive import SmartNote, StudyPlanItem, KnowledgeGraphSnapshot
+from app.models.adaptive import SmartNote, StudyPlanItem, KnowledgeGraphSnapshot, ConceptMastery, BktDailyItemLog
 
 __all__ = [
     "Base",

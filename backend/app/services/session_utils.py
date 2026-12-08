@@ -103,8 +103,29 @@ async def delete_study_content_for_conversation(db: AsyncSession, user_id: uuid.
     await db.flush()
 
 
+_LATEX_COLLISION_RE = re.compile(
+    r'(?<!\\)((?:\\\\)*)\\(frac|forall|theta|text|times|to|tau|tanh|beta|begin|boxed|bar|bf|binom|nabla|neq|ne|nu|norm|not|rho|right|rangle|rightarrow)(?![a-zA-Z])'
+)
+_INVALID_JSON_ESCAPE_RE = re.compile(
+    r'(?<!\\)((?:\\\\)*)\\(?!["\\/bfnrt]|u[0-9a-fA-F]{4})'
+)
+
+
+def _repair_latex_backslashes_in_json(snippet: str) -> str:
+    """Sửa lỗi backslash LaTeX đơn (\\sigma, \\frac, \\theta, \\nabla...) trong JSON do LLM sinh.
+
+    - Giữ nguyên các escape JSON hợp lệ (\\n, \\t, \\\", \\\\) và các chuỗi đã double-escape (\\\\frac).
+    - Double-escape các lệnh LaTeX bắt đầu bằng f/t/b/n/r (như \\frac, \\theta, \\beta, \\nabla, \\rho)
+      để json.loads không hiểu nhầm thành ký tự điều khiển (form-feed/tab/backspace/newline/CR).
+    - Double-escape mọi backslash đơn không phải escape JSON hợp lệ (như \\sigma, \\hat, \\sum, \\int, \\sqrt).
+    """
+    repaired = _LATEX_COLLISION_RE.sub(r"\1\\\\\2", snippet)
+    repaired = _INVALID_JSON_ESCAPE_RE.sub(r"\1\\\\", repaired)
+    return repaired
+
+
 def parse_llm_json(raw: str) -> Any:
-    """Lấy JSON từ câu trả lời LLM (bỏ ```json fence, bỏ chữ thừa quanh JSON)."""
+    """Lấy JSON từ câu trả lời LLM (bỏ ```json fence, bỏ chữ thừa quanh JSON, an toàn với LaTeX)."""
     text = re.sub(r"```(?:json)?", "", raw).strip()
     starts = [i for i in (text.find("["), text.find("{")) if i != -1]
     if not starts:
@@ -113,4 +134,9 @@ def parse_llm_json(raw: str) -> Any:
     end = max(text.rfind("]"), text.rfind("}"))
     if end <= start:
         raise ValueError("JSON của AI bị cắt giữa chừng")
-    return json.loads(text[start : end + 1])
+    snippet = text[start : end + 1]
+    repaired = _repair_latex_backslashes_in_json(snippet)
+    try:
+        return json.loads(repaired)
+    except json.JSONDecodeError:
+        return json.loads(snippet)

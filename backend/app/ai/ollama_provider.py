@@ -42,9 +42,9 @@ def _extract_json(content: str) -> Dict[str, Any]:
 class OllamaProvider(BaseLLMProvider):
     """Implement BaseLLMProvider cho Ollama (chạy LLM local)."""
 
-    def __init__(self):
+    def __init__(self, model_name: str | None = None):
         self.client = ollama.AsyncClient(host=settings.OLLAMA_BASE_URL)
-        self.llm_model = settings.OLLAMA_LLM_MODEL
+        self.llm_model = model_name or settings.OLLAMA_LLM_MODEL
         self.embedding_model = settings.OLLAMA_EMBEDDING_MODEL
 
     async def _chat(self, **kwargs):

@@ -1,0 +1,461 @@
+{
+  "kg_constrained_tagging": {
+    "model": "ollama:qwen3:8b",
+    "total_questions": 36,
+    "in_scope_total": 30,
+    "in_scope_correct_node": 24,
+    "in_scope_correct_rate": 0.8,
+    "in_scope_null": 5,
+    "in_scope_wrong_node": 1,
+    "out_of_scope_total": 6,
+    "out_of_scope_correct_null": 6,
+    "out_of_scope_wrong_node": 0,
+    "overall_exact_accuracy": 0.8333,
+    "overall_null_rate": 0.3056,
+    "overall_wrong_label_count": 1,
+    "overall_wrong_label_rate": 0.0278,
+    "wrong_items": [
+      {
+        "id": "ml_08",
+        "scope": "in_scope",
+        "selected": "gradient descent",
+        "gold": "scaled dot-product attention",
+        "raw": "Gradient Descent"
+      }
+    ],
+    "items": [
+      {
+        "id": "ml_01",
+        "workspace_id": "ws_ml",
+        "gold": "gradient descent",
+        "raw_llm_concept": null,
+        "selected_after_filter": null,
+        "status": "null",
+        "latency_ms": 4357.3
+      },
+      {
+        "id": "ml_02",
+        "workspace_id": "ws_ml",
+        "gold": "hồi quy tuyến tính",
+        "raw_llm_concept": null,
+        "selected_after_filter": null,
+        "status": "null",
+        "latency_ms": 169.8
+      },
+      {
+        "id": "ml_03",
+        "workspace_id": "ws_ml",
+        "gold": "overfitting",
+        "raw_llm_concept": "Overfitting",
+        "selected_after_filter": "overfitting",
+        "status": "correct",
+        "latency_ms": 253.0
+      },
+      {
+        "id": "ml_04",
+        "workspace_id": "ws_ml",
+        "gold": "hồi quy logistic",
+        "raw_llm_concept": "Hồi quy Logistic",
+        "selected_after_filter": "hồi quy logistic",
+        "status": "correct",
+        "latency_ms": 285.9
+      },
+      {
+        "id": "ml_05",
+        "workspace_id": "ws_ml",
+        "gold": "decision tree",
+        "raw_llm_concept": "Decision Tree",
+        "selected_after_filter": "decision tree",
+        "status": "correct",
+        "latency_ms": 225.5
+      },
+      {
+        "id": "ml_06",
+        "workspace_id": "ws_ml",
+        "gold": "đánh giá phân loại mất cân bằng",
+        "raw_llm_concept": "Đánh giá phân loại mất cân bằng",
+        "selected_after_filter": "đánh giá phân loại mất cân bằng",
+        "status": "correct",
+        "latency_ms": 351.8
+      },
+      {
+        "id": "ml_07",
+        "workspace_id": "ws_ml",
+        "gold": "scaled dot-product attention",
+        "raw_llm_concept": "Scaled Dot-Product Attention",
+        "selected_after_filter": "scaled dot-product attention",
+        "status": "correct",
+        "latency_ms": 268.0
+      },
+      {
+        "id": "ml_08",
+        "workspace_id": "ws_ml",
+        "gold": "scaled dot-product attention",
+        "raw_llm_concept": "Gradient Descent",
+        "selected_after_filter": "gradient descent",
+        "status": "wrong",
+        "latency_ms": 243.5
+      },
+      {
+        "id": "ml_09",
+        "workspace_id": "ws_ml",
+        "gold": "hàm kích hoạt relu",
+        "raw_llm_concept": "Hàm kích hoạt ReLU",
+        "selected_after_filter": "hàm kích hoạt relu",
+        "status": "correct",
+        "latency_ms": 342.8
+      },
+      {
+        "id": "ml_10",
+        "workspace_id": "ws_ml",
+        "gold": "positional encoding",
+        "raw_llm_concept": "Positional Encoding",
+        "selected_after_filter": "positional encoding",
+        "status": "correct",
+        "latency_ms": 239.0
+      },
+      {
+        "id": "ml_11",
+        "workspace_id": "ws_ml",
+        "gold": null,
+        "raw_llm_concept": null,
+        "selected_after_filter": null,
+        "status": "correct_null",
+        "latency_ms": 191.6
+      },
+      {
+        "id": "ml_12",
+        "workspace_id": "ws_ml",
+        "gold": null,
+        "raw_llm_concept": "null",
+        "selected_after_filter": null,
+        "status": "correct_null",
+        "latency_ms": 201.4
+      },
+      {
+        "id": "math_01",
+        "workspace_id": "ws_math",
+        "gold": "định nghĩa đạo hàm",
+        "raw_llm_concept": null,
+        "selected_after_filter": null,
+        "status": "null",
+        "latency_ms": 261.8
+      },
+      {
+        "id": "math_02",
+        "workspace_id": "ws_math",
+        "gold": "quy tắc l'hôpital",
+        "raw_llm_concept": "Quy tắc L'Hôpital",
+        "selected_after_filter": "quy tắc l'hôpital",
+        "status": "correct",
+        "latency_ms": 352.9
+      },
+      {
+        "id": "math_03",
+        "workspace_id": "ws_math",
+        "gold": "tích phân từng phần",
+        "raw_llm_concept": null,
+        "selected_after_filter": null,
+        "status": "null",
+        "latency_ms": 197.0
+      },
+      {
+        "id": "math_04",
+        "workspace_id": "ws_math",
+        "gold": "định lý lagrange",
+        "raw_llm_concept": "Định lý Lagrange",
+        "selected_after_filter": "định lý lagrange",
+        "status": "correct",
+        "latency_ms": 283.1
+      },
+      {
+        "id": "math_05",
+        "workspace_id": "ws_math",
+        "gold": "chuỗi hình học",
+        "raw_llm_concept": "Chuỗi hình học",
+        "selected_after_filter": "chuỗi hình học",
+        "status": "correct",
+        "latency_ms": 281.8
+      },
+      {
+        "id": "math_06",
+        "workspace_id": "ws_math",
+        "gold": "trị riêng và vector riêng",
+        "raw_llm_concept": "Trị riêng và Vector riêng",
+        "selected_after_filter": "trị riêng và vector riêng",
+        "status": "correct",
+        "latency_ms": 313.3
+      },
+      {
+        "id": "math_07",
+        "workspace_id": "ws_math",
+        "gold": "phân tích svd",
+        "raw_llm_concept": "Phân tích SVD",
+        "selected_after_filter": "phân tích svd",
+        "status": "correct",
+        "latency_ms": 273.2
+      },
+      {
+        "id": "math_08",
+        "workspace_id": "ws_math",
+        "gold": "bất đẳng thức cauchy-schwarz",
+        "raw_llm_concept": "Bất đẳng thức Cauchy-Schwarz",
+        "selected_after_filter": "bất đẳng thức cauchy-schwarz",
+        "status": "correct",
+        "latency_ms": 391.0
+      },
+      {
+        "id": "math_09",
+        "workspace_id": "ws_math",
+        "gold": "định lý hạng-số khuyết",
+        "raw_llm_concept": "Định lý Hạng-Số khuyết",
+        "selected_after_filter": "định lý hạng-số khuyết",
+        "status": "correct",
+        "latency_ms": 364.1
+      },
+      {
+        "id": "math_10",
+        "workspace_id": "ws_math",
+        "gold": "định lý phổ",
+        "raw_llm_concept": "Định lý Phổ",
+        "selected_after_filter": "định lý phổ",
+        "status": "correct",
+        "latency_ms": 291.8
+      },
+      {
+        "id": "math_11",
+        "workspace_id": "ws_math",
+        "gold": null,
+        "raw_llm_concept": null,
+        "selected_after_filter": null,
+        "status": "correct_null",
+        "latency_ms": 178.5
+      },
+      {
+        "id": "math_12",
+        "workspace_id": "ws_math",
+        "gold": null,
+        "raw_llm_concept": null,
+        "selected_after_filter": null,
+        "status": "correct_null",
+        "latency_ms": 191.6
+      },
+      {
+        "id": "sys_01",
+        "workspace_id": "ws_sys",
+        "gold": "bắt tay 3 bước tcp",
+        "raw_llm_concept": "Bắt tay 3 bước TCP",
+        "selected_after_filter": "bắt tay 3 bước tcp",
+        "status": "correct",
+        "latency_ms": 469.5
+      },
+      {
+        "id": "sys_02",
+        "workspace_id": "ws_sys",
+        "gold": "so sánh tcp và udp",
+        "raw_llm_concept": "So sánh TCP và UDP",
+        "selected_after_filter": "so sánh tcp và udp",
+        "status": "correct",
+        "latency_ms": 317.4
+      },
+      {
+        "id": "sys_03",
+        "workspace_id": "ws_sys",
+        "gold": "kiểm soát tắc nghẽn tcp",
+        "raw_llm_concept": null,
+        "selected_after_filter": null,
+        "status": "null",
+        "latency_ms": 187.9
+      },
+      {
+        "id": "sys_04",
+        "workspace_id": "ws_sys",
+        "gold": "giao thức arp",
+        "raw_llm_concept": "Giao thức ARP",
+        "selected_after_filter": "giao thức arp",
+        "status": "correct",
+        "latency_ms": 267.3
+      },
+      {
+        "id": "sys_05",
+        "workspace_id": "ws_sys",
+        "gold": "định tuyến ospf và rip",
+        "raw_llm_concept": "Định tuyến OSPF và RIP",
+        "selected_after_filter": "định tuyến ospf và rip",
+        "status": "correct",
+        "latency_ms": 321.9
+      },
+      {
+        "id": "sys_06",
+        "workspace_id": "ws_sys",
+        "gold": "điều kiện deadlock",
+        "raw_llm_concept": "Điều kiện Deadlock",
+        "selected_after_filter": "điều kiện deadlock",
+        "status": "correct",
+        "latency_ms": 330.6
+      },
+      {
+        "id": "sys_07",
+        "workspace_id": "ws_sys",
+        "gold": "lập lịch round-robin",
+        "raw_llm_concept": "Lập lịch Round-Robin",
+        "selected_after_filter": "lập lịch round-robin",
+        "status": "correct",
+        "latency_ms": 328.2
+      },
+      {
+        "id": "sys_08",
+        "workspace_id": "ws_sys",
+        "gold": "bộ đệm tlb",
+        "raw_llm_concept": "Bộ đệm TLB",
+        "selected_after_filter": "bộ đệm tlb",
+        "status": "correct",
+        "latency_ms": 318.7
+      },
+      {
+        "id": "sys_09",
+        "workspace_id": "ws_sys",
+        "gold": "thay thế trang lru",
+        "raw_llm_concept": "Thay thế trang LRU",
+        "selected_after_filter": "thay thế trang lru",
+        "status": "correct",
+        "latency_ms": 363.9
+      },
+      {
+        "id": "sys_10",
+        "workspace_id": "ws_sys",
+        "gold": "hiện tượng thrashing",
+        "raw_llm_concept": "Hiện tượng Thrashing",
+        "selected_after_filter": "hiện tượng thrashing",
+        "status": "correct",
+        "latency_ms": 301.5
+      },
+      {
+        "id": "sys_11",
+        "workspace_id": "ws_sys",
+        "gold": null,
+        "raw_llm_concept": null,
+        "selected_after_filter": null,
+        "status": "correct_null",
+        "latency_ms": 175.2
+      },
+      {
+        "id": "sys_12",
+        "workspace_id": "ws_sys",
+        "gold": null,
+        "raw_llm_concept": null,
+        "selected_after_filter": null,
+        "status": "correct_null",
+        "latency_ms": 189.9
+      }
+    ]
+  },
+  "generation_quality_comparison": {
+    "quiz_before": {
+      "valid_questions": 3,
+      "all_have_4_options": true,
+      "all_have_explanation": true,
+      "concepts": [
+        null,
+        null,
+        null
+      ],
+      "sample_questions": [
+        {
+          "question_text": "Hàm mất mát nào được sử dụng trong hồi quy tuyến tính để tối ưu tham số?",
+          "correct_answer": "Mean Squared Error (MSE)",
+          "concept": null
+        },
+        {
+          "question_text": "Điều gì có thể xảy ra nếu tốc độ học (learning rate) trong Gradient Descent quá lớn?",
+          "correct_answer": "Quá trình tối ưu dao động mạnh hoặc phân kỳ",
+          "concept": null
+        },
+        {
+          "question_text": "Hàm nào được sử dụng để ánh xạ đầu ra của hồi quy logistic vào khoảng (0, 1)?",
+          "correct_answer": "Sigmoid",
+          "concept": null
+        }
+      ]
+    },
+    "quiz_after": {
+      "valid_questions": 3,
+      "all_have_4_options": true,
+      "all_have_explanation": true,
+      "concepts": [
+        "gradient descent",
+        "hồi quy tuyến tính",
+        "overfitting"
+      ],
+      "sample_questions": [
+        {
+          "question_text": "Thuật toán nào cập nhật tham số theo hướng ngược gradient dựa trên độ dốc của hàm mất mát?",
+          "correct_answer": "Gradient Descent",
+          "concept": "gradient descent"
+        },
+        {
+          "question_text": "Phương pháp nào được sử dụng để giải bài toán hồi quy tuyến tính mà không cần sử dụng thuật toán tối ưu hóa?",
+          "correct_answer": "Hồi quy tuyến tính",
+          "concept": "hồi quy tuyến tính"
+        },
+        {
+          "question_text": "Kỹ thuật nào giúp giảm hiện tượng overfitting bằng cách làm cho mô hình không quá phụ thuộc vào các đặc trưng cụ thể?",
+          "correct_answer": "Dropout",
+          "concept": "overfitting"
+        }
+      ]
+    },
+    "flashcard_before": {
+      "valid_cards": 3,
+      "all_have_mnemonic": true,
+      "concepts": [
+        null,
+        null,
+        null
+      ],
+      "sample_cards": [
+        {
+          "front": "Học có giám sát là gì?",
+          "back": "Là phương pháp học sử dụng tập dữ liệu có nhãn (x_i, y_i) để học hàm ánh xạ f: X → Y.",
+          "concept": null
+        },
+        {
+          "front": "Hàm mất mát Mean Squared Error (MSE) là gì?",
+          "back": "Là hàm mất mát trong hồi quy tuyến tính, tính trung bình bình phương sai số giữa giá trị thực và dự đoán.",
+          "concept": null
+        },
+        {
+          "front": "Gradient Descent là gì?",
+          "back": "Là thuật toán cập nhật tham số theo hướng ngược gradient để tối ưu hàm mất mát.",
+          "concept": null
+        }
+      ]
+    },
+    "flashcard_after": {
+      "valid_cards": 3,
+      "all_have_mnemonic": true,
+      "concepts": [
+        "hồi quy tuyến tính",
+        "gradient descent",
+        "overfitting"
+      ],
+      "sample_cards": [
+        {
+          "front": "Hồi quy tuyến tính là gì?",
+          "back": "Hồi quy tuyến tính là phương pháp dự đoán $\\hat{y} = w^T x + b$ bằng cách tối thiểu hóa Mean Squared Error.",
+          "concept": "hồi quy tuyến tính"
+        },
+        {
+          "front": "Gradient Descent là gì?",
+          "back": "Thuật toán Gradient Descent cập nhật tham số theo hướng ngược gradient: $\theta_{t+1} = \theta_t - \\eta \nabla_\theta L(\thet",
+          "concept": "gradient descent"
+        },
+        {
+          "front": "Overfitting là gì?",
+          "back": "Overfitting xảy ra khi mô hình học quá khớp nhiễu trên tập huấn luyện, dẫn đến sai số train thấp nhưng sai số validation",
+          "concept": "overfitting"
+        }
+      ]
+    }
+  }
+}

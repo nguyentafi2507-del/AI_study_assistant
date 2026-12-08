@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useChat } from "@/hooks/useChat";
 import { useConversationDocuments } from "@/hooks/useDocuments";
 import { useStudyTimer } from "@/hooks/useProgress";
+import { useAvailableModels } from "@/hooks/useStudy";
 import { useStreamStore } from "@/store/streamStore";
 import { MessageList } from "@/components/chat/MessageList";
 import { ChatInput } from "@/components/chat/ChatInput";
@@ -41,6 +42,29 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
   const [tutorMode, setTutorMode] = useState("default");
   const [documentScope, setDocumentScope] = useState<"selected" | "workspace" | "all_allowed">("workspace");
   const [allowExternal, setAllowExternal] = useState(false);
+  const { data: modelsData } = useAvailableModels();
+  const [selectedModelId, setSelectedModelId] = useState<string>(() => {
+    if (typeof window === "undefined") return "";
+    return localStorage.getItem("moon-selected-model") || "";
+  });
+
+  useEffect(() => {
+    if (!modelsData?.models?.length) return;
+    if (!selectedModelId || !modelsData.models.some((m) => m.id === selectedModelId)) {
+      const def = modelsData.models.find((m) => m.is_default) || modelsData.models[0];
+      if (def) setSelectedModelId(def.id);
+    }
+  }, [modelsData, selectedModelId]);
+
+  const activeModelObj = modelsData?.models?.find((m) => m.id === selectedModelId);
+  const handleModelChange = (nextId: string) => {
+    setSelectedModelId(nextId);
+    try {
+      localStorage.setItem("moon-selected-model", nextId);
+    } catch {
+      // ignore storage errors
+    }
+  };
   const {
     activeConversation,
     activeConversationId,
@@ -77,6 +101,8 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
       tutorMode,
       documentScope,
       allowExternal,
+      llmProvider: activeModelObj?.provider,
+      llmModel: activeModelObj?.model,
     });
   };
 
@@ -86,6 +112,8 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
       tutorMode,
       documentScope,
       allowExternal,
+      llmProvider: activeModelObj?.provider,
+      llmModel: activeModelObj?.model,
     });
   };
 
@@ -99,6 +127,18 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
       {/* ─── Chat area ─── */}
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* Thanh trạng thái phiên chat gọn nhẹ */}
+        {activeModelObj?.rate_limited && activeModelObj.rate_limit_message && (
+          <div
+            className="px-6 py-2 text-xs font-medium flex items-center justify-between gap-3 flex-shrink-0"
+            style={{
+              background: "rgba(245, 158, 11, 0.14)",
+              borderBottom: "1px solid rgba(251, 191, 36, 0.35)",
+              color: "#fde68a",
+            }}
+          >
+            <span>⏳ {activeModelObj.rate_limit_message}</span>
+          </div>
+        )}
         <div
           className="flex items-center justify-between gap-3 px-6 py-2.5 flex-shrink-0"
           style={{
@@ -127,6 +167,37 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
           </div>
 
           <div className="flex items-center gap-2 flex-wrap justify-end flex-shrink-0">
+            {modelsData && modelsData.models.length > 0 && (
+              <select
+                value={selectedModelId}
+                onChange={(e) => handleModelChange(e.target.value)}
+                title="Chọn Model AI sử dụng cho lượt trò chuyện"
+                className="px-2.5 py-1 rounded-lg text-xs font-medium focus:outline-none max-w-[230px]"
+                style={{
+                  background: "rgba(13, 13, 38, 0.85)",
+                  border: "1px solid rgba(56, 189, 248, 0.4)",
+                  color: "#bae6fd",
+                }}
+              >
+                {modelsData.models.map((m) => (
+                  <option
+                    key={m.id}
+                    value={m.id}
+                    disabled={!m.configured}
+                    style={{ background: "#0d0d26", color: m.configured ? "#eeeaff" : "#64748b" }}
+                  >
+                    {m.label}
+                    {m.provider === "ollama"
+                      ? ""
+                      : !m.configured
+                        ? " (Chưa có key)"
+                        : m.rate_limited
+                          ? ` (Hết limit · đợi ~${m.retry_after_seconds ?? 60}s)`
+                          : ` (${m.available_key_count ?? m.key_count}/${m.key_count} key)`}
+                  </option>
+                ))}
+              </select>
+            )}
             <select
               value={documentScope}
               onChange={(e) => setDocumentScope(e.target.value as "selected" | "workspace" | "all_allowed")}

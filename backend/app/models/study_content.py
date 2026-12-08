@@ -43,6 +43,7 @@ class QuizQuestion(Base):
     options: Mapped[list] = mapped_column(JSON, nullable=True)  # list of choices for MCQ
     correct_answer: Mapped[str] = mapped_column(Text, nullable=False)
     explanation: Mapped[str] = mapped_column(Text, nullable=True)
+    concept: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
 
     quiz = relationship("Quiz", back_populates="questions")
 
@@ -76,6 +77,7 @@ class Flashcard(Base):
     front: Mapped[str] = mapped_column(Text, nullable=False)  # Question or Term
     back: Mapped[str] = mapped_column(Text, nullable=False)  # Answer or Definition
     mnemonic_hint: Mapped[str] = mapped_column(Text, nullable=True)
+    concept: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     box: Mapped[int] = mapped_column(Integer, default=1)  # Dùng cho Spaced Repetition (Leitner system)
     next_review_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
