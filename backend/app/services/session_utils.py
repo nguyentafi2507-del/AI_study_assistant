@@ -106,6 +106,10 @@ async def delete_study_content_for_conversation(db: AsyncSession, user_id: uuid.
 _LATEX_COLLISION_RE = re.compile(
     r'(?<!\\)((?:\\\\)*)\\(frac|forall|theta|text|times|to|tau|tanh|beta|begin|boxed|bar|bf|binom|nabla|neq|ne|nu|norm|not|rho|right|rangle|rightarrow)(?![a-zA-Z])'
 )
+_LATEX_WITH_ARG_RE = re.compile(
+    r'(?<!\\)((?:\\\\)*)\\(frac|theta|text|beta|begin|boxed|nabla|rho|tau|binom)(?=[\{_\^\(])'
+)
+_MATH_SPAN_RE = re.compile(r"(\$\$[^$]+\$\$|\$[^$\n]+\$)")
 _INVALID_JSON_ESCAPE_RE = re.compile(
     r'(?<!\\)((?:\\\\)*)\\(?!["\\/bfnrt]|u[0-9a-fA-F]{4})'
 )
@@ -114,12 +118,15 @@ _INVALID_JSON_ESCAPE_RE = re.compile(
 def _repair_latex_backslashes_in_json(snippet: str) -> str:
     """Sửa lỗi backslash LaTeX đơn (\\sigma, \\frac, \\theta, \\nabla...) trong JSON do LLM sinh.
 
-    - Giữ nguyên các escape JSON hợp lệ (\\n, \\t, \\\", \\\\) và các chuỗi đã double-escape (\\\\frac).
-    - Double-escape các lệnh LaTeX bắt đầu bằng f/t/b/n/r (như \\frac, \\theta, \\beta, \\nabla, \\rho)
-      để json.loads không hiểu nhầm thành ký tự điều khiển (form-feed/tab/backspace/newline/CR).
-    - Double-escape mọi backslash đơn không phải escape JSON hợp lệ (như \\sigma, \\hat, \\sum, \\int, \\sqrt).
+    - CHỈ áp dụng sửa lệnh LaTeX trùng escape JSON (\\f, \\t, \\b, \\n, \\r)
+      KHI nằm bên trong `$...$` / `$$...$$` HOẶC theo sau trực tiếp bởi `{`, `_`, `^`, `(`.
+    - Tuyệt đối giữ nguyên `\\n`, `\\t` thật trong văn xuôi (`"\\nto be continued"`, `"\\ntext"`, `"\\tbeta"`).
     """
-    repaired = _LATEX_COLLISION_RE.sub(r"\1\\\\\2", snippet)
+    repaired = _MATH_SPAN_RE.sub(
+        lambda m: _LATEX_COLLISION_RE.sub(r"\1\\\\\2", m.group(0)),
+        snippet,
+    )
+    repaired = _LATEX_WITH_ARG_RE.sub(r"\1\\\\\2", repaired)
     repaired = _INVALID_JSON_ESCAPE_RE.sub(r"\1\\\\", repaired)
     return repaired
 
