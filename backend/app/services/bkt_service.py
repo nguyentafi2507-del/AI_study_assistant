@@ -362,28 +362,45 @@ async def get_bkt_adaptive_recommendations(
     conversation_id: str,
 ) -> Dict[str, Any]:
     """Bổ sung khuyến nghị khái niệm yếu từ BKT (chỉ khi BKT_ENABLED=True và đủ attempts >= ngưỡng).
-    Ưu tiên khái niệm tiên quyết yếu trước nếu Knowledge Graph có quan hệ tiên quyết."""
+    - Loại trừ node `legacy` (không còn trong Knowledge Graph hiện tại).
+    - Diễn giải đúng chiều quan hệ tiên quyết:
+      * A yếu và A là tiên quyết của B -> "A đang yếu và là nền tảng của B".
+      * Tiên quyết P của A đang yếu -> "Khái niệm tiên quyết P của A đang yếu — nên củng cố P trước".
+    """
     if not settings.BKT_ENABLED or workspace_id is None:
         return {"weak_concepts": [], "actions": []}
 
     min_att = settings.BKT_MIN_ATTEMPTS_FOR_RECOMMENDATION
-    rows = (
+    all_rows = (
         await db.execute(
             select(ConceptMastery)
             .where(
                 ConceptMastery.user_id == user_id,
                 ConceptMastery.workspace_id == workspace_id,
-                ConceptMastery.attempts >= min_att,
-                ConceptMastery.p_known < 0.70,
             )
             .order_by(ConceptMastery.p_known.asc())
         )
     ).scalars().all()
+    if not all_rows:
+        return {"weak_concepts": [], "actions": []}
+
+    active_labels = await get_workspace_kg_labels(db, user_id, workspace_id)
+    active_norm_set = {normalize_concept(lbl) for lbl in active_labels if normalize_concept(lbl)}
+    has_kg = len(active_norm_set) > 0
+
+    rows = [
+        r
+        for r in all_rows
+        if r.attempts >= min_att
+        and r.p_known < 0.70
+        and (not has_kg or r.concept in active_norm_set)
+    ]
     if not rows:
         return {"weak_concepts": [], "actions": []}
 
-    # Kiểm tra quan hệ tiên quyết từ Knowledge Graph để ưu tiên khái niệm nền tảng yếu trước
-    prereq_counts: Dict[str, int] = {}
+    row_by_concept = {r.concept: r for r in all_rows}
+    outgoing: Dict[str, List[str]] = {}
+    incoming: Dict[str, List[str]] = {}
     snapshots = await _load_workspace_kg_snapshots(db, user_id, workspace_id)
     for snap in snapshots:
         id_to_label: Dict[str, str] = {}
@@ -396,15 +413,16 @@ async def get_bkt_adaptive_recommendations(
             if not isinstance(e, dict):
                 continue
             src = id_to_label.get(str(e.get("source", "")))
+            tgt = id_to_label.get(str(e.get("target", "")))
             rel = str(e.get("relation") or e.get("label") or "").lower()
-            if src and (not rel or any(k in rel for k in ("tiên quyết", "nền tảng", "dẫn tới", "cần", "prereq", "builds"))):
-                prereq_counts[src] = prereq_counts.get(src, 0) + 1
+            is_prereq_rel = not rel or any(
+                k in rel for k in ("tiên quyết", "nền tảng", "dẫn tới", "cần", "prereq", "builds", "cơ sở", "trước")
+            )
+            if src and tgt and src != tgt and is_prereq_rel:
+                outgoing.setdefault(src, []).append(tgt)
+                incoming.setdefault(tgt, []).append(src)
 
-    # Sắp xếp: ưu tiên khái niệm vừa là tiên quyết của nhiều khái niệm khác vừa có p_known thấp
-    ordered = sorted(
-        rows,
-        key=lambda r: (0 if prereq_counts.get(r.concept, 0) > 0 else 1, r.p_known),
-    )
+    ordered = sorted(rows, key=lambda r: (0 if outgoing.get(r.concept) else 1, r.p_known))
 
     weak_concepts = [
         {
@@ -412,20 +430,45 @@ async def get_bkt_adaptive_recommendations(
             "p_known_estimate": round_p_known_display(r.p_known),
             "mastery_label": mastery_label(r.p_known, r.attempts, min_att),
             "attempts": r.attempts,
-            "is_prerequisite": prereq_counts.get(r.concept, 0) > 0,
+            "is_prerequisite": bool(outgoing.get(r.concept)),
+            "dependent_concepts": outgoing.get(r.concept, []),
+            "weak_prerequisites": [
+                p
+                for p in incoming.get(r.concept, [])
+                if p in row_by_concept and row_by_concept[p].attempts >= min_att and row_by_concept[p].p_known < 0.70
+            ],
         }
         for r in ordered[:5]
     ]
 
     top_c = weak_concepts[0]
-    prereq_note = " (là kiến thức tiên quyết cho khái niệm khác)" if top_c["is_prerequisite"] else ""
+    concept_name = top_c["concept"]
+    weak_prereqs = top_c["weak_prerequisites"]
+    dependents = [
+        d
+        for d in top_c["dependent_concepts"]
+        if d not in row_by_concept
+        or row_by_concept[d].attempts < min_att
+        or row_by_concept[d].p_known < 0.70
+    ]
+
+    if weak_prereqs:
+        relation_msg = (
+            f"Khái niệm tiên quyết '{weak_prereqs[0]}' của '{concept_name}' đang yếu — "
+            f"nên củng cố '{weak_prereqs[0]}' trước."
+        )
+    elif dependents:
+        relation_msg = f"'{concept_name}' đang yếu và là nền tảng của '{dependents[0]}'."
+    else:
+        relation_msg = f"'{concept_name}' hiện ở mức {top_c['mastery_label']}."
+
     actions = [
         {
             "type": "bkt_concept",
-            "title": f"Ôn ưu tiên khái niệm '{top_c['concept']}' ({top_c['mastery_label']} ~{int(top_c['p_known_estimate']*100)}%)",
+            "title": f"Ôn ưu tiên khái niệm '{concept_name}' ({top_c['mastery_label']} ~{int(top_c['p_known_estimate']*100)}%)",
             "reason": (
-                f"Ước lượng BKT qua {top_c['attempts']} lần luyện tập{prereq_note}. "
-                "Lưu ý: đây là ước lượng với tham số khởi đầu, chưa hiệu chỉnh theo dữ liệu thật."
+                f"{relation_msg} Ước lượng BKT qua {top_c['attempts']} lần luyện tập. "
+                "Lưu ý: tham số BKT khởi đầu chưa hiệu chỉnh theo dữ liệu thật."
             ),
             "url": f"/chat/{conversation_id}/adaptive",
         }

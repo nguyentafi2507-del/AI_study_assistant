@@ -775,9 +775,13 @@ export function KnowledgeGraphViewer({
                   const tx = pEnd.x;
                   const ty = pEnd.y;
 
+                  const isPrereqTypeEdge =
+                    !e.relation ||
+                    /tiên quyết|nền tảng|dẫn tới|cần|prereq|builds|cơ sở|trước/i.test(e.relation);
+
                   let stroke = "rgba(167, 139, 250, 0.38)";
                   let strokeWidth = 1.6;
-                  let marker = "url(#arrow-default)";
+                  let marker: string | undefined = isPrereqTypeEdge ? "url(#arrow-default)" : undefined;
                   let opacity = bothVisible ? 0.88 : 0.14;
 
                   if (isPrereqEdge) {
@@ -788,7 +792,7 @@ export function KnowledgeGraphViewer({
                   } else if (isRelatedEdge) {
                     stroke = "#38bdf8";
                     strokeWidth = 2.6;
-                    marker = "url(#arrow-related)";
+                    marker = isPrereqTypeEdge ? "url(#arrow-related)" : undefined;
                     opacity = 1;
                   } else if (isHoverEdge) {
                     stroke = "#c4b5fd";
@@ -1106,7 +1110,7 @@ export function KnowledgeGraphViewer({
                           ~{Math.round(bktByNodeId[selectedNode.id].p_known_estimate * 100)}% ({bktByNodeId[selectedNode.id].attempts} lần)
                         </span>
                       </div>
-                      <p className="text-[11px] leading-snug" style={{ color: "var(--text-muted)" }}>
+                      <p className="text-[11px] leading-snug" style={{ color: "#cbd5e1" }}>
                         {bktDisclaimer ||
                           "Giá trị ước lượng từ tham số khởi đầu BKT, chưa hiệu chỉnh theo dữ liệu thật."}
                       </p>

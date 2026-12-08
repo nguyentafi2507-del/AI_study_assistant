@@ -343,3 +343,83 @@ async def test_bkt_kg_regeneration_marks_legacy_nodes(db_session, monkeypatch):
     assert res_v2["items"][0]["attempts"] == 1  # Không mất lịch sử
     assert res_v2["items"][0]["is_legacy_node"] is True
     assert res_v2["items"][0]["node_status"] == "legacy"
+
+
+def test_parse_llm_json_negative_preserves_real_newlines_and_tabs():
+    """Test âm: JSON hợp lệ có \\n và \\t thật theo sau bởi chữ cái phải giữ nguyên xuống dòng/tab."""
+    from app.services.session_utils import parse_llm_json
+
+    raw = (
+        '{"a": "Line 1\\nto be continued", '
+        '"b": "Intro\\ntext here", '
+        '"c": "Step\\nupdate now", '
+        '"d": "Check\\nrule 1", '
+        '"e": "Col1\\tbeta", '
+        '"f": "Tab\\to be", '
+        '"g": "Tab\\text prose"}'
+    )
+    parsed = parse_llm_json(raw)
+    assert parsed["a"] == "Line 1\nto be continued"
+    assert parsed["b"] == "Intro\ntext here"
+    assert parsed["c"] == "Step\nupdate now"
+    assert parsed["d"] == "Check\nrule 1"
+    assert parsed["e"] == "Col1\tbeta"
+    assert parsed["f"] == "Tab\to be"
+    assert parsed["g"] == "Tab\text prose"
+
+
+@pytest.mark.asyncio
+async def test_bkt_recommendations_exclude_legacy_and_fix_edge_directions(db_session, monkeypatch):
+    """Kiểm tra: loại node legacy khỏi đề xuất + diễn giải đúng cả 2 chiều cạnh tiên quyết."""
+    user, ws, conv = await _make_user_ws_conv(db_session, "bkt_dir@example.com")
+    monkeypatch.setattr(settings, "BKT_ENABLED", True)
+    monkeypatch.setattr(settings, "BKT_MIN_ATTEMPTS_FOR_RECOMMENDATION", 3)
+
+    db_session.add(
+        KnowledgeGraphSnapshot(
+            user_id=user.id,
+            conversation_id=conv.id,
+            title="KG Calc",
+            nodes=[
+                {"id": "n1", "label": "Đạo hàm", "group": "core", "summary": "..."},
+                {"id": "n2", "label": "Tích phân", "group": "concept", "summary": "..."},
+            ],
+            edges=[{"source": "n1", "target": "n2", "relation": "là kiến thức tiên quyết của"}],
+        )
+    )
+    db_session.add(
+        ConceptMastery(
+            user_id=user.id, workspace_id=ws.id, concept="khái niệm cũ", p_known=0.10, attempts=5, correct_count=0
+        )
+    )
+    db_session.add(
+        ConceptMastery(
+            user_id=user.id, workspace_id=ws.id, concept="đạo hàm", p_known=0.25, attempts=4, correct_count=1
+        )
+    )
+    db_session.add(
+        ConceptMastery(
+            user_id=user.id, workspace_id=ws.id, concept="tích phân", p_known=0.20, attempts=4, correct_count=0
+        )
+    )
+    await db_session.commit()
+
+    rec1 = await bkt_service.get_bkt_adaptive_recommendations(db_session, user.id, ws.id, conv.id)
+    concepts_returned = [c["concept"] for c in rec1["weak_concepts"]]
+    assert "khái niệm cũ" not in concepts_returned
+    assert rec1["weak_concepts"][0]["concept"] == "đạo hàm"
+    assert "đang yếu và là nền tảng của 'tích phân'" in rec1["actions"][0]["reason"]
+
+    b_entry = next(c for c in rec1["weak_concepts"] if c["concept"] == "tích phân")
+    assert "đạo hàm" in b_entry["weak_prerequisites"]
+
+    row_a = (
+        await db_session.execute(
+            select(ConceptMastery).where(ConceptMastery.user_id == user.id, ConceptMastery.concept == "đạo hàm")
+        )
+    ).scalar_one()
+    row_a.p_known = 0.90
+    await db_session.commit()
+    rec2 = await bkt_service.get_bkt_adaptive_recommendations(db_session, user.id, ws.id, conv.id)
+    assert rec2["weak_concepts"][0]["concept"] == "tích phân"
+    assert "nền tảng của" not in rec2["actions"][0]["reason"]
