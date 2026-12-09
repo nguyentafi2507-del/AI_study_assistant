@@ -29,11 +29,12 @@ Yêu cầu:
 - Mỗi câu có đúng 4 lựa chọn, trong đó có 1 đáp án đúng.
 - "correct_answer" phải là NGUYÊN VĂN nội dung của đáp án đúng (không phải chữ cái A/B/C/D).
 - "explanation" giải thích ngắn gọn vì sao đáp án đó đúng.
+{concept_instruction}
 - Chỉ trả về một mảng JSON, không thêm chữ nào khác, không dùng markdown.
 
 Định dạng:
 [
-  {{"question_text": "Câu hỏi?", "options": ["nội dung lựa chọn 1", "nội dung lựa chọn 2", "nội dung lựa chọn 3", "nội dung lựa chọn 4"], "correct_answer": "nội dung lựa chọn 2", "explanation": "..."}}
+  {{"question_text": "Câu hỏi?", "options": ["nội dung lựa chọn 1", "nội dung lựa chọn 2", "nội dung lựa chọn 3", "nội dung lựa chọn 4"], "correct_answer": "nội dung lựa chọn 2", "explanation": "...", "concept": null}}
 ]
 
 === NỘI DUNG TÀI LIỆU ===
@@ -43,7 +44,7 @@ Yêu cầu:
 JSON:"""
 
 
-def _normalize_question(it) -> QuizQuestion | None:
+def _normalize_question(it, allowed_kg_labels: Optional[List[str]] = None) -> QuizQuestion | None:
     """Chuẩn hóa 1 câu hỏi từ AI. Trả None nếu không cứu được."""
     if not isinstance(it, dict):
         return None
@@ -67,12 +68,15 @@ def _normalize_question(it) -> QuizQuestion | None:
         if correct not in options:
             return None
 
+    from app.services.bkt_service import match_allowed_kg_concept
+
     return QuizQuestion(
         question_text=str(text),
         question_type="MCQ" if options else "OPEN",
         options=options or None,
         correct_answer=correct,
         explanation=it.get("explanation"),
+        concept=match_allowed_kg_concept(it.get("concept"), allowed_kg_labels or []),
     )
 
 
@@ -99,7 +103,21 @@ async def generate_quiz(
     if not chunks:
         raise HTTPException(status_code=404, detail="Không tìm thấy nội dung trong tài liệu.")
 
-    raw = await ai.generate_with_context(QUIZ_PROMPT, chunks, num_questions=num_questions, difficulty=difficulty)
+    from app.services import bkt_service, workspace_service
+
+    ws_id = await workspace_service.validate_conversation_workspace(
+        db, user_id, workspace_id=None, conversation_id=conversation_id
+    )
+    kg_labels = await bkt_service.get_workspace_kg_labels(db, user_id, ws_id)
+    concept_instruction = bkt_service.build_kg_concept_instruction(kg_labels)
+
+    raw = await ai.generate_with_context(
+        QUIZ_PROMPT,
+        chunks,
+        num_questions=num_questions,
+        difficulty=difficulty,
+        concept_instruction=concept_instruction,
+    )
     try:
         items = parse_llm_json(raw)
         if isinstance(items, dict):
@@ -109,9 +127,23 @@ async def generate_quiz(
             )
         questions: List[QuizQuestion] = []
         for it in items[:num_questions]:
-            q = _normalize_question(it)
+            q = _normalize_question(it, allowed_kg_labels=kg_labels)
             if q:
                 questions.append(q)
+        if kg_labels and any(q.concept for q in questions):
+            from app.config import settings as app_settings
+
+            if app_settings.BKT_ENABLED:
+                node_emb_cache: Dict[str, List[float]] = {}
+                for q in questions:
+                    if q.concept:
+                        q.concept = await bkt_service.verify_bkt_concept_label_with_embedding(
+                            question_text=q.question_text,
+                            answer_text=q.correct_answer,
+                            selected_concept=q.concept,
+                            kg_nodes=kg_labels,
+                            node_embeddings=node_emb_cache,
+                        )
     except (ValueError, KeyError, TypeError, AttributeError) as e:
         logger.warning("Raw LLM output (parse lỗi): %s", raw[:1500])
         raise HTTPException(status_code=502, detail=f"AI trả về định dạng không hợp lệ, hãy thử lại. ({str(e)[:100]})")
@@ -175,15 +207,29 @@ async def generate_quiz_from_context(
     difficulty: str,
 ) -> Quiz:
     """Tạo quiz từ một đoạn nội dung cho sẵn (vd. bài giảng của một chặng)."""
+    from app.services import bkt_service, workspace_service
+
+    ws_id = await workspace_service.validate_conversation_workspace(
+        db, user_id, workspace_id=None, conversation_id=conversation_id
+    )
+    kg_labels = await bkt_service.get_workspace_kg_labels(db, user_id, ws_id)
+    concept_instruction = bkt_service.build_kg_concept_instruction(kg_labels)
+
     ai = AIService()
-    raw = await ai.generate_with_context(QUIZ_PROMPT, chunks, num_questions=num_questions, difficulty=difficulty)
+    raw = await ai.generate_with_context(
+        QUIZ_PROMPT,
+        chunks,
+        num_questions=num_questions,
+        difficulty=difficulty,
+        concept_instruction=concept_instruction,
+    )
     try:
         items = parse_llm_json(raw)
         if isinstance(items, dict):
             items = items.get("questions") or next(
                 (v for v in items.values() if isinstance(v, list)), [items]
             )
-        questions = [q for q in (_normalize_question(it) for it in items[:num_questions]) if q]
+        questions = [q for q in (_normalize_question(it, allowed_kg_labels=kg_labels) for it in items[:num_questions]) if q]
     except (ValueError, KeyError, TypeError, AttributeError) as e:
         raise HTTPException(status_code=502, detail=f"AI trả về định dạng không hợp lệ, hãy thử lại. ({str(e)[:100]})")
     if not questions:

@@ -10,7 +10,9 @@ from __future__ import annotations
 import math
 import re
 from collections import Counter
-from typing import Any, Dict, List, Sequence
+from typing import Any, Dict, List, Sequence, TypeVar
+
+T = TypeVar("T")
 
 _TOKEN_RE = re.compile(r"[^\W_]+", re.UNICODE)
 
@@ -124,3 +126,19 @@ def rerank_candidates(
 
     reranked.sort(key=lambda x: x["rerank_score"], reverse=True)
     return reranked[:top_k]
+
+
+def reorder_lost_in_the_middle(chunks: Sequence[T]) -> List[T]:
+    """Sắp xếp lại danh sách chunk đã xếp hạng theo Liu et al. (2023) — *Lost in the Middle*.
+
+    Chunk hạng 1 đặt ở đầu, hạng 2 đặt ở cuối, các chunk yếu hơn dồn vào giữa:
+    Ví dụ [1, 2, 3, 4, 5, 6] -> [1, 3, 5, 6, 4, 2].
+    Hàm thuần: không thay đổi danh sách gốc, giữ nguyên tập phần tử, không trùng lặp.
+    """
+    n = len(chunks)
+    if n <= 2:
+        return list(chunks)
+    left = [chunks[i] for i in range(0, n, 2)]
+    right = [chunks[i] for i in range(1, n, 2)]
+    right.reverse()
+    return left + right

@@ -1,5 +1,5 @@
 import os
-from typing import Optional
+from typing import Literal, Optional
 from pydantic import AnyHttpUrl, EmailStr, validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -27,13 +27,42 @@ class Settings(BaseSettings):
     EMBEDDING_DIM: int = 768            # PHẢI khớp model embedding đang dùng
     GEMINI_EMBEDDING_MODEL: str = "models/text-embedding-004"
 
-    # API Keys for Fallback/Other providers
+    # API Keys for Fallback/Other providers (hỗ trợ tối đa 3 key/provider để xoay vòng)
     OPENAI_API_KEY: Optional[str] = None
-    OPENAI_MODEL: str = "gpt-4o"
+    OPENAI_API_KEY_1: Optional[str] = None
+    OPENAI_API_KEY_2: Optional[str] = None
+    OPENAI_API_KEY_3: Optional[str] = None
+    OPENAI_API_KEYS: Optional[str] = None
+    OPENAI_MODEL: str = "gpt-4o-mini"
     OPENAI_EMBEDDING_MODEL: str = "text-embedding-3-small"
     
     GEMINI_API_KEY: Optional[str] = None
+    GEMINI_API_KEY_1: Optional[str] = None
+    GEMINI_API_KEY_2: Optional[str] = None
+    GEMINI_API_KEY_3: Optional[str] = None
+    GEMINI_API_KEYS: Optional[str] = None
     GEMINI_MODEL: str = "gemini-2.5-flash"
+
+    GROQ_API_KEY: Optional[str] = None
+    GROQ_API_KEY_1: Optional[str] = None
+    GROQ_API_KEY_2: Optional[str] = None
+    GROQ_API_KEY_3: Optional[str] = None
+    GROQ_API_KEYS: Optional[str] = None
+    GROQ_MODEL: str = "llama-3.3-70b-versatile"
+
+    OPENROUTER_API_KEY: Optional[str] = None
+    OPENROUTER_API_KEY_1: Optional[str] = None
+    OPENROUTER_API_KEY_2: Optional[str] = None
+    OPENROUTER_API_KEY_3: Optional[str] = None
+    OPENROUTER_API_KEYS: Optional[str] = None
+    OPENROUTER_MODEL: str = "deepseek/deepseek-chat-v3-0324:free"
+
+    DEEPSEEK_API_KEY: Optional[str] = None
+    DEEPSEEK_API_KEY_1: Optional[str] = None
+    DEEPSEEK_API_KEY_2: Optional[str] = None
+    DEEPSEEK_API_KEY_3: Optional[str] = None
+    DEEPSEEK_API_KEYS: Optional[str] = None
+    DEEPSEEK_MODEL: str = "deepseek-chat"
     
     # Qdrant Config
     QDRANT_HOST: str = "localhost"
@@ -55,6 +84,33 @@ class Settings(BaseSettings):
     SMTP_PORT: Optional[int] = 587
     SMTP_USER: Optional[str] = None
     SMTP_PASSWORD: Optional[str] = None
+
+    # Research Integration Feature Flags (tất cả mặc định TẮT để giữ nguyên hành vi hiện tại)
+    RAG_CONTEXT_REORDER: bool = False
+    RAG_CONTEXT_TOP_K: int = 8
+    BKT_ENABLED: bool = False
+    RERANKER_MODE: Literal["rule", "cross_encoder"] = "rule"
+    # No-op: không triển khai chấm liên quan Self-RAG (từ chối bịa đã đạt 6/6 trên LLM thật; xem ROADMAP.md)
+    SELF_RAG_RELEVANCE_GRADING: bool = False
+    SELF_RAG_GROUNDING_CHECK: bool = False
+    GRAPHRAG_LITE_ENABLED: bool = False
+    # Real-Doc Quality / Prompt Observability Flags (mặc định TẮT / rỗng để giữ nguyên hành vi hiện tại)
+    RAG_LOG_PROMPT_STATS: bool = False
+    OLLAMA_NUM_CTX: Optional[int] = None
+    RAG_WARN_PROMPT_TRUNCATION: bool = False
+
+    # BKT Default Parameters (giá trị khởi đầu, chưa hiệu chỉnh theo dữ liệu thật)
+    BKT_P_INIT: float = 0.2
+    BKT_LEARN: float = 0.15
+    BKT_SLIP: float = 0.1
+    BKT_GUESS_MCQ: float = 0.25
+    BKT_GUESS_TRUE_FALSE: float = 0.5
+    BKT_GUESS_OPEN: float = 0.1
+    BKT_EXERCISE_PASS_SCORE: float = 6.0
+    BKT_FLASHCARD_HARD_POLICY: Literal["skip", "wrong"] = "skip"
+    BKT_MIN_ATTEMPTS_FOR_RECOMMENDATION: int = 3
+    BKT_LABEL_MIN_SIM: float = 0.45
+    BKT_LABEL_MARGIN: float = 0.02
 
     model_config = SettingsConfigDict(
         env_file=os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), ".env"),

@@ -30,6 +30,8 @@ async def lifespan(app: FastAPI):
     logger.info("LLM         : %s", settings.LLM_PROVIDER)
     logger.info("Embedding   : %s (%s chiều)", settings.EMBEDDING_PROVIDER, settings.EMBEDDING_DIM)
     logger.info("=" * 60)
+    from app.ai.prompt_stats import warn_ollama_default_num_ctx_once
+    warn_ollama_default_num_ctx_once()
     # Schema do Alembic quản lý (alembic upgrade head), không create_all ở đây
     yield
     await engine.dispose()

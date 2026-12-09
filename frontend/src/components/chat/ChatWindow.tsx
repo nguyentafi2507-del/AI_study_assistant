@@ -1,15 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useChat } from "@/hooks/useChat";
 import { useConversationDocuments } from "@/hooks/useDocuments";
 import { useStudyTimer } from "@/hooks/useProgress";
+import { useAvailableModels } from "@/hooks/useStudy";
 import { useStreamStore } from "@/store/streamStore";
 import { MessageList } from "@/components/chat/MessageList";
 import { ChatInput } from "@/components/chat/ChatInput";
 import { RightPanel } from "@/components/layout/RightPanel";
 import { MoonLogo } from "@/components/brand/MoonLogo";
-import { FileText, Globe, Sparkles, Square } from "lucide-react";
+import { Sparkles, Square } from "lucide-react";
 
 interface ChatWindowProps {
   conversationId?: string;
@@ -40,7 +41,33 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
   void _conversationId;
   const [tutorMode, setTutorMode] = useState("default");
   const [documentScope, setDocumentScope] = useState<"selected" | "workspace" | "all_allowed">("workspace");
-  const [allowExternal, setAllowExternal] = useState(false);
+  const { data: modelsData } = useAvailableModels();
+  const [selectedModelId, setSelectedModelId] = useState<string>(() => {
+    if (typeof window === "undefined") return "";
+    return localStorage.getItem("moon-selected-model") || "";
+  });
+
+  const visibleModels = (modelsData?.models ?? []).filter(
+    (m) => m.configured && (m.key_count > 0 || m.provider === "ollama")
+  );
+
+  useEffect(() => {
+    if (!visibleModels.length) return;
+    if (!selectedModelId || !visibleModels.some((m) => m.id === selectedModelId)) {
+      const def = visibleModels.find((m) => m.is_default) || visibleModels[0];
+      if (def) setSelectedModelId(def.id);
+    }
+  }, [visibleModels, selectedModelId]);
+
+  const activeModelObj = visibleModels.find((m) => m.id === selectedModelId);
+  const handleModelChange = (nextId: string) => {
+    setSelectedModelId(nextId);
+    try {
+      localStorage.setItem("moon-selected-model", nextId);
+    } catch {
+      // ignore storage errors
+    }
+  };
   const {
     activeConversation,
     activeConversationId,
@@ -62,7 +89,6 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
 
   // Tài liệu chung của cuộc trò chuyện (lấy từ server)
   const { documents } = useConversationDocuments(activeConversationId);
-  const docCount = documents.length;
 
   // Đo thời gian chat với AI (chỉ tính khi tab đang hiển thị)
   useStudyTimer("chat", activeConversation?.id, !!activeConversation);
@@ -76,7 +102,9 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
       ...options,
       tutorMode,
       documentScope,
-      allowExternal,
+      allowExternal: true,
+      llmProvider: activeModelObj?.provider,
+      llmModel: activeModelObj?.model,
     });
   };
 
@@ -85,7 +113,9 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
       requireApproval: false,
       tutorMode,
       documentScope,
-      allowExternal,
+      allowExternal: true,
+      llmProvider: activeModelObj?.provider,
+      llmModel: activeModelObj?.model,
     });
   };
 
@@ -99,6 +129,18 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
       {/* ─── Chat area ─── */}
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* Thanh trạng thái phiên chat gọn nhẹ */}
+        {activeModelObj?.rate_limited && activeModelObj.rate_limit_message && (
+          <div
+            className="px-6 py-2 text-xs font-medium flex items-center justify-between gap-3 flex-shrink-0"
+            style={{
+              background: "rgba(245, 158, 11, 0.14)",
+              borderBottom: "1px solid rgba(251, 191, 36, 0.35)",
+              color: "#fde68a",
+            }}
+          >
+            <span>⏳ {activeModelObj.rate_limit_message}</span>
+          </div>
+        )}
         <div
           className="flex items-center justify-between gap-3 px-6 py-2.5 flex-shrink-0"
           style={{
@@ -127,6 +169,34 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
           </div>
 
           <div className="flex items-center gap-2 flex-wrap justify-end flex-shrink-0">
+            {visibleModels.length > 0 && (
+              <select
+                value={selectedModelId}
+                onChange={(e) => handleModelChange(e.target.value)}
+                title="Chọn Model AI sử dụng cho lượt trò chuyện"
+                className="px-2.5 py-1 rounded-lg text-xs font-medium focus:outline-none max-w-[230px]"
+                style={{
+                  background: "rgba(13, 13, 38, 0.85)",
+                  border: "1px solid rgba(56, 189, 248, 0.4)",
+                  color: "#bae6fd",
+                }}
+              >
+                {visibleModels.map((m) => (
+                  <option
+                    key={m.id}
+                    value={m.id}
+                    style={{ background: "#0d0d26", color: "#eeeaff" }}
+                  >
+                    {m.label}
+                    {m.provider === "ollama"
+                      ? ""
+                      : m.rate_limited
+                        ? ` (Hết limit · đợi ~${m.retry_after_seconds ?? 60}s)`
+                        : ` (${m.available_key_count ?? m.key_count}/${m.key_count} key)`}
+                  </option>
+                ))}
+              </select>
+            )}
             <select
               value={documentScope}
               onChange={(e) => setDocumentScope(e.target.value as "selected" | "workspace" | "all_allowed")}
@@ -144,30 +214,6 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
                 </option>
               ))}
             </select>
-            <button
-              type="button"
-              onClick={() => setAllowExternal((v) => !v)}
-              title="Cho phép Agent kết hợp kiến thức bên ngoài tài liệu (tách biệt rõ nguồn)"
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer"
-              style={
-                allowExternal
-                  ? {
-                      background: "rgba(16, 185, 129, 0.16)",
-                      border: "1px solid rgba(52, 211, 153, 0.45)",
-                      color: "#6ee7b7",
-                    }
-                  : {
-                      background: "rgba(13, 13, 38, 0.72)",
-                      border: "1px solid var(--border-subtle)",
-                      color: "var(--text-secondary)",
-                    }
-              }
-            >
-              <Globe size={12} />
-              <span className="hidden md:inline">
-                {allowExternal ? "Nguồn ngoài: Bật" : "Nguồn ngoài: Tắt"}
-              </span>
-            </button>
             <select
               value={tutorMode}
               onChange={(e) => setTutorMode(e.target.value)}
@@ -185,17 +231,6 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
                 </option>
               ))}
             </select>
-            <div
-              className="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg flex-shrink-0"
-              style={{
-                background: docCount > 0 ? "rgba(109, 94, 252, 0.14)" : "rgba(245, 158, 11, 0.12)",
-                color: docCount > 0 ? "#c4b5fd" : "#fbbf24",
-                border: `1px solid ${docCount > 0 ? "rgba(160, 140, 255, 0.28)" : "rgba(245, 158, 11, 0.3)"}`,
-              }}
-            >
-              <FileText size={12} />
-              {docCount > 0 ? `${docCount} tài liệu` : "Upload tài liệu bên phải"}
-            </div>
           </div>
         </div>
 

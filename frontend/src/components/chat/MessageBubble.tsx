@@ -438,6 +438,21 @@ export function MessageBubble({
           </div>
         )}
 
+        {/* Ghi chú bám nguồn nhẹ (chỉ hiện khi SELF_RAG_GROUNDING_CHECK=True và allow_external=False) */}
+        {!isUser && message.groundingNote && (
+          <div
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px]"
+            style={{
+              background: "rgba(245, 158, 11, 0.12)",
+              border: "1px solid rgba(245, 158, 11, 0.35)",
+              color: "#fcd34d",
+            }}
+          >
+            <span>⚠</span>
+            <span>{message.groundingNote}</span>
+          </div>
+        )}
+
         {/* Nguồn tham khảo: các đoạn tài liệu hệ thống đã lấy ra để AI trả lời */}
         {sources.length > 0 && (
           <details

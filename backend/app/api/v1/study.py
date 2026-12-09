@@ -20,6 +20,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.agent import AgentContext, build_agent_context, run_study_agent, stream_study_agent
+from app.ai.grounding_check import safe_check_grounding
+from app.ai.prompt_stats import safe_inspect_prompt_stats
+from app.config import settings
 from app.core.database import get_db
 from app.dependencies import get_current_active_user
 from app.models.user import User
@@ -88,6 +91,9 @@ class ChatRequest(BaseModel):
     language: Optional[str] = None
     # AI Tutor Mode: default | socratic | eli5 | exam_coach | strict_critic
     tutor_mode: str = "default"
+    # Tùy chọn chọn model AI theo lượt (None = dùng mặc định trong .env)
+    llm_provider: Optional[str] = Field(None, max_length=32)
+    llm_model: Optional[str] = Field(None, max_length=128)
 
 
 class SourceOut(BaseModel):
@@ -194,7 +200,10 @@ async def _prepare_chat(
         if mentioned
         else ""
     )
-    total_k = 8 if mentioned else 10
+    from app.ai.retrieval import reorder_lost_in_the_middle
+    from app.config import settings
+
+    total_k = settings.RAG_CONTEXT_TOP_K if settings.RAG_CONTEXT_TOP_K != 8 else (8 if mentioned else 10)
 
     try:
         ai = AIService()
@@ -208,7 +217,9 @@ async def _prepare_chat(
     if not items:
         raise HTTPException(status_code=404, detail="Không tìm thấy nội dung liên quan trong tài liệu.")
 
-    return ai, _context_chunks(items), focus, _build_sources(items)
+    # Giữ nguyên thứ tự xếp hạng gốc cho SourceOut; chỉ sắp xếp lại ngữ cảnh gửi LLM khi bật RAG_CONTEXT_REORDER
+    prompt_items = reorder_lost_in_the_middle(items) if settings.RAG_CONTEXT_REORDER else items
+    return ai, _context_chunks(prompt_items), focus, _build_sources(items)
 
 
 async def _build_agent_focus_note(
@@ -236,6 +247,16 @@ async def _build_agent_focus_note(
     return f"[Người học đang chọn tập trung vào tài liệu: {listed}]"
 
 
+@router.get("/models", summary="Danh sách các model AI hỗ trợ & trạng thái cấu hình API key")
+async def get_available_models(
+    current_user: User = Depends(get_current_active_user),
+):
+    from app.ai.key_pool import list_available_models
+
+    _ = current_user
+    return list_available_models()
+
+
 @router.post("/chat", response_model=ChatResponse, summary="Chat với AI Study Agent (LangGraph) hoặc RAG")
 async def chat(
     data: ChatRequest,
@@ -255,25 +276,59 @@ async def chat(
         )
         focus_note = await _build_agent_focus_note(db, current_user, data, ctx.authorized_document_ids)
         history = [m.model_dump() for m in data.history]
-        try:
-            out = await run_study_agent(
-                ctx,
-                data.message,
-                history=history,
-                focus_note=focus_note,
-                require_approval=data.require_approval,
-                language=data.language,
-                tutor_mode=data.tutor_mode,
-            )
-            return ChatResponse(
-                response=out["response"],
-                sources=_build_sources(out["raw_sources"]),
-                artifacts=[AgentArtifactOut(**a) for a in out["artifacts"]],
-                tool_steps=[AgentToolStepOut(**t) for t in out["tool_steps"]],
-            )
-        except Exception as e:
-            logger.exception("Lỗi chạy LangGraph Study Agent")
-            raise HTTPException(status_code=502, detail=f"Lỗi khi gọi AI Agent: {str(e)[:200]}")
+        from app.ai.key_pool import (
+            AllKeysRateLimitedError,
+            acquire_api_key,
+            default_model_for_provider,
+            extract_retry_after_seconds,
+            get_provider_keys,
+            is_rate_limit_error,
+            mark_key_rate_limited,
+        )
+        from app.config import settings
+
+        provider_name = (data.llm_provider or settings.LLM_PROVIDER or "ollama").lower().strip()
+        model_name = (data.llm_model or "").strip() or default_model_for_provider(provider_name)
+        max_attempts = max(1, len(get_provider_keys(provider_name))) if provider_name != "ollama" else 1
+
+        for attempt in range(max_attempts):
+            used_key = None
+            try:
+                if provider_name != "ollama":
+                    used_key = acquire_api_key(provider_name, model=model_name)
+                out = await run_study_agent(
+                    ctx,
+                    data.message,
+                    history=history,
+                    focus_note=focus_note,
+                    provider_name=provider_name,
+                    model_name=model_name,
+                    api_key=used_key,
+                    require_approval=data.require_approval,
+                    language=data.language,
+                    tutor_mode=data.tutor_mode,
+                )
+                return ChatResponse(
+                    response=out["response"],
+                    sources=_build_sources(out["raw_sources"]),
+                    artifacts=[AgentArtifactOut(**a) for a in out["artifacts"]],
+                    tool_steps=[AgentToolStepOut(**t) for t in out["tool_steps"]],
+                )
+            except AllKeysRateLimitedError as rl_exc:
+                raise HTTPException(status_code=429, detail=rl_exc.message)
+            except Exception as e:
+                if provider_name != "ollama" and used_key and is_rate_limit_error(e):
+                    wait_s = extract_retry_after_seconds(e)
+                    mark_key_rate_limited(provider_name, used_key, cooldown_seconds=wait_s, model=model_name)
+                    if attempt + 1 < max_attempts:
+                        logger.warning("Key #%d của %s:%s chạm limit, tự chuyển sang key kế tiếp.", attempt + 1, provider_name, model_name)
+                        continue
+                    try:
+                        acquire_api_key(provider_name, model=model_name)
+                    except AllKeysRateLimitedError as rl_exc:
+                        raise HTTPException(status_code=429, detail=rl_exc.message)
+                logger.exception("Lỗi chạy LangGraph Study Agent")
+                raise HTTPException(status_code=502, detail=f"Lỗi khi gọi AI Agent: {str(e)[:200]}")
 
     ai, chunks, focus, sources = await _prepare_chat(data, db, current_user)
     try:
@@ -306,28 +361,105 @@ async def _agent_event_stream(data: ChatRequest, db: AsyncSession, current_user:
     focus_note = await _build_agent_focus_note(db, current_user, data, ctx.authorized_document_ids)
     history = [m.model_dump() for m in data.history]
 
-    try:
-        async for evt in stream_study_agent(
-            ctx,
-            data.message,
-            history=history,
-            focus_note=focus_note,
-            require_approval=data.require_approval,
-            language=data.language,
-            tutor_mode=data.tutor_mode,
-        ):
-            kind = evt.get("type")
-            if kind == "sources_raw":
-                sources = _build_sources(evt["items"])
-                yield _sse({"type": "sources", "sources": [s.model_dump() for s in sources]})
-            else:
-                yield _sse(evt)
-        yield _sse({"type": "done"})
-    except asyncio.CancelledError:
-        raise
-    except Exception as e:
-        logger.exception("Lỗi stream LangGraph Study Agent")
-        yield _sse({"type": "error", "detail": f"Lỗi khi gọi AI Agent: {str(e)[:200]}"})
+    from app.ai.key_pool import (
+        AllKeysRateLimitedError,
+        acquire_api_key,
+        default_model_for_provider,
+        extract_retry_after_seconds,
+        get_provider_keys,
+        is_rate_limit_error,
+        mark_key_rate_limited,
+    )
+    from app.config import settings
+
+    provider_name = (data.llm_provider or settings.LLM_PROVIDER or "ollama").lower().strip()
+    model_name = (data.llm_model or "").strip() or default_model_for_provider(provider_name)
+    max_attempts = max(1, len(get_provider_keys(provider_name))) if provider_name != "ollama" else 1
+
+    for attempt in range(max_attempts):
+        used_key = None
+        streamed_any = False
+        collected_tokens: List[str] = []
+        try:
+            if provider_name != "ollama":
+                used_key = acquire_api_key(provider_name, model=model_name)
+            async for evt in stream_study_agent(
+                ctx,
+                data.message,
+                history=history,
+                focus_note=focus_note,
+                provider_name=provider_name,
+                model_name=model_name,
+                api_key=used_key,
+                require_approval=data.require_approval,
+                language=data.language,
+                tutor_mode=data.tutor_mode,
+            ):
+                kind = evt.get("type")
+                if kind == "token":
+                    streamed_any = True
+                    if settings.SELF_RAG_GROUNDING_CHECK:
+                        collected_tokens.append(str(evt.get("text") or ""))
+                if kind == "sources_raw":
+                    sources = _build_sources(evt["items"])
+                    yield _sse({"type": "sources", "sources": [s.model_dump() for s in sources]})
+                else:
+                    yield _sse(evt)
+            if (settings.RAG_LOG_PROMPT_STATS or settings.RAG_WARN_PROMPT_TRUNCATION) and ctx.collected_sources:
+                combined_ctx = "\n\n".join(str(it.get("content") or "") for it in ctx.collected_sources)
+                pstats = safe_inspect_prompt_stats(
+                    prompt_text=f"{data.message}\n{combined_ctx}",
+                    chunk_count=len(ctx.collected_sources),
+                    provider_name=provider_name,
+                )
+                if pstats and pstats.get("truncated") and settings.RAG_WARN_PROMPT_TRUNCATION:
+                    yield _sse(
+                        {
+                            "type": "prompt_truncation_warning",
+                            "prompt_tokens": pstats["prompt_tokens"],
+                            "effective_num_ctx": pstats["effective_num_ctx"],
+                            "message": "Ngữ cảnh tài liệu vượt quá giới hạn num_ctx hiện tại và có thể bị cắt bớt.",
+                        }
+                    )
+            if settings.SELF_RAG_GROUNDING_CHECK and not data.allow_external and ctx.collected_sources:
+                chunk_texts = [str(it.get("content") or "") for it in ctx.collected_sources if it.get("content")]
+                note = safe_check_grounding(
+                    query=data.message,
+                    answer="".join(collected_tokens),
+                    chunks=chunk_texts,
+                    allow_external=data.allow_external,
+                )
+                if note and note.get("has_unsupported_claims"):
+                    yield _sse(
+                        {
+                            "type": "grounding_note",
+                            "message": note["message"],
+                            "unsupported_claims": note["unsupported_claims"],
+                            "support_score": note["support_score"],
+                        }
+                    )
+            yield _sse({"type": "done"})
+            return
+        except asyncio.CancelledError:
+            raise
+        except AllKeysRateLimitedError as rl_exc:
+            yield _sse({"type": "error", "detail": rl_exc.message, "retry_after_seconds": rl_exc.wait_seconds})
+            return
+        except Exception as e:
+            if provider_name != "ollama" and used_key and not streamed_any and is_rate_limit_error(e):
+                wait_s = extract_retry_after_seconds(e)
+                mark_key_rate_limited(provider_name, used_key, cooldown_seconds=wait_s, model=model_name)
+                if attempt + 1 < max_attempts:
+                    logger.warning("Stream: Key #%d của %s:%s chạm limit, tự chuyển key kế tiếp.", attempt + 1, provider_name, model_name)
+                    continue
+                try:
+                    acquire_api_key(provider_name, model=model_name)
+                except AllKeysRateLimitedError as rl_exc:
+                    yield _sse({"type": "error", "detail": rl_exc.message, "retry_after_seconds": rl_exc.wait_seconds})
+                    return
+            logger.exception("Lỗi stream LangGraph Study Agent")
+            yield _sse({"type": "error", "detail": f"Lỗi khi gọi AI Agent: {str(e)[:200]}"})
+            return
 
 
 @router.post("/chat/stream", summary="Chat dạng stream (LangGraph AI Agent / RAG SSE)")
@@ -362,9 +494,46 @@ async def chat_stream(
 
     async def rag_event_stream():
         yield _sse({"type": "sources", "sources": [s.model_dump() for s in sources]})
+        if settings.RAG_LOG_PROMPT_STATS or settings.RAG_WARN_PROMPT_TRUNCATION:
+            pstats = safe_inspect_prompt_stats(
+                prompt_text=CHAT_PROMPT.format(
+                    focus=focus,
+                    context="\n\n---\n\n".join(chunks),
+                    question=data.message,
+                ),
+                chunk_count=len(chunks),
+            )
+            if pstats and pstats.get("truncated") and settings.RAG_WARN_PROMPT_TRUNCATION:
+                yield _sse(
+                    {
+                        "type": "prompt_truncation_warning",
+                        "prompt_tokens": pstats["prompt_tokens"],
+                        "effective_num_ctx": pstats["effective_num_ctx"],
+                        "message": "Ngữ cảnh tài liệu vượt quá giới hạn num_ctx hiện tại và có thể bị cắt bớt.",
+                    }
+                )
+        collected_tokens: List[str] = []
         try:
             async for piece in ai.stream_with_context(CHAT_PROMPT, chunks, question=data.message, focus=focus):
+                if settings.SELF_RAG_GROUNDING_CHECK:
+                    collected_tokens.append(piece)
                 yield _sse({"type": "token", "text": piece})
+            if settings.SELF_RAG_GROUNDING_CHECK and not data.allow_external and chunks:
+                note = safe_check_grounding(
+                    query=data.message,
+                    answer="".join(collected_tokens),
+                    chunks=chunks,
+                    allow_external=data.allow_external,
+                )
+                if note and note.get("has_unsupported_claims"):
+                    yield _sse(
+                        {
+                            "type": "grounding_note",
+                            "message": note["message"],
+                            "unsupported_claims": note["unsupported_claims"],
+                            "support_score": note["support_score"],
+                        }
+                    )
             yield _sse({"type": "done"})
         except asyncio.CancelledError:
             raise

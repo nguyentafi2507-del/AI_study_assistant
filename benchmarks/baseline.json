@@ -1,0 +1,1442 @@
+{
+  "timestamp_utc": "2026-12-07T13:51:05.987603+00:00",
+  "dataset_version": "2.0",
+  "total_chunks": 199,
+  "evaluation_mode": "offline_retrieval",
+  "model_info": {
+    "provider": "offline_extractive",
+    "model": null
+  },
+  "runs": 1,
+  "flags": {
+    "RAG_CONTEXT_REORDER": false,
+    "RAG_CONTEXT_TOP_K": 8,
+    "BKT_ENABLED": false,
+    "RERANKER_MODE": "rule",
+    "SELF_RAG_RELEVANCE_GRADING": false,
+    "SELF_RAG_GROUNDING_CHECK": false
+  },
+  "metrics": {
+    "total_questions": 36,
+    "answerable_questions": 30,
+    "unanswerable_questions": 6,
+    "latex_questions": 20,
+    "rank_distribution": {
+      "rank_1": 14,
+      "rank_2": 11,
+      "rank_3_to_7": 4,
+      "rank_8_plus_or_miss": 1
+    },
+    "total_llm_calls": 0,
+    "hit_at_k": 0.9667,
+    "recall_at_k": 0.9667,
+    "mrr": 0.6944,
+    "answer_accuracy": 0.4167,
+    "latex_answer_accuracy": 0.5,
+    "grounding_rate": 0.8333,
+    "unanswerable_abstention_rate": 0.0,
+    "retrieval_p50_ms": 1.855,
+    "retrieval_p95_ms": 2.21,
+    "generation_p50_ms": 0.021,
+    "generation_p95_ms": 0.03,
+    "total_p50_ms": 1.895,
+    "total_p95_ms": 2.234,
+    "avg_llm_calls_per_turn": 0.0,
+    "answer_accuracy_legacy": 0.4167,
+    "answer_accuracy_v2": 0.4167,
+    "latex_answer_accuracy_v2": 0.5,
+    "grounded_without_gold_chunk": [
+      {
+        "id": "math_05",
+        "answer_accuracy_v2": 0.0,
+        "answer_preview": "Theo [Giai_tich_1_Dao_ham_Tich_phan.pdf, trang 32]: Ghi chú bài giảng về chuỗi vô hạn: Khi khảo sát một tổng vô hạn các số hạng có tỷ số giữa hai số hạng liên tiếp không đổi, cần kiểm tra điều kiện độ"
+      }
+    ]
+  },
+  "summary_stats": {
+    "hit_at_k": {
+      "mean": 0.9667,
+      "std": 0.0
+    },
+    "recall_at_k": {
+      "mean": 0.9667,
+      "std": 0.0
+    },
+    "mrr": {
+      "mean": 0.6944,
+      "std": 0.0
+    },
+    "answer_accuracy": {
+      "mean": 0.4167,
+      "std": 0.0
+    },
+    "latex_answer_accuracy": {
+      "mean": 0.5,
+      "std": 0.0
+    },
+    "grounding_rate": {
+      "mean": 0.8333,
+      "std": 0.0
+    },
+    "unanswerable_abstention_rate": {
+      "mean": 0.0,
+      "std": 0.0
+    },
+    "retrieval_p50_ms": {
+      "mean": 1.855,
+      "std": 0.0
+    },
+    "retrieval_p95_ms": {
+      "mean": 2.21,
+      "std": 0.0
+    },
+    "generation_p50_ms": {
+      "mean": 0.021,
+      "std": 0.0
+    },
+    "generation_p95_ms": {
+      "mean": 0.03,
+      "std": 0.0
+    },
+    "total_p50_ms": {
+      "mean": 1.895,
+      "std": 0.0
+    },
+    "total_p95_ms": {
+      "mean": 2.234,
+      "std": 0.0
+    },
+    "avg_llm_calls_per_turn": {
+      "mean": 0.0,
+      "std": 0.0
+    }
+  },
+  "per_run_metrics": [
+    {
+      "run": 1,
+      "total_questions": 36,
+      "answerable_questions": 30,
+      "unanswerable_questions": 6,
+      "latex_questions": 20,
+      "hit_at_k": 0.9667,
+      "recall_at_k": 0.9667,
+      "mrr": 0.6944,
+      "rank_distribution": {
+        "rank_1": 14,
+        "rank_2": 11,
+        "rank_3_to_7": 4,
+        "rank_8_plus_or_miss": 1
+      },
+      "answer_accuracy": 0.4167,
+      "latex_answer_accuracy": 0.5,
+      "grounding_rate": 0.8333,
+      "unanswerable_abstention_rate": 0.0,
+      "retrieval_p50_ms": 1.855,
+      "retrieval_p95_ms": 2.21,
+      "generation_p50_ms": 0.021,
+      "generation_p95_ms": 0.03,
+      "total_p50_ms": 1.895,
+      "total_p95_ms": 2.234,
+      "avg_llm_calls_per_turn": 0.0,
+      "total_llm_calls": 0
+    }
+  ],
+  "per_question": [
+    {
+      "id": "ml_01",
+      "workspace_id": "ws_ml",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": true,
+      "gold_rank": 2,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.5,
+      "answer_accuracy": 0.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 2.384,
+      "generation_ms": 0.025,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Giao_trinh_Machine_Learning_Co_Ban.pdf, trang 33]: Bảng câu hỏi ôn tập tối ưu hóa: Học viên cần giải thích trực quan vì sao chọn bước nhảy học (step size) không phù hợp làm quá trình cập nhật trọng số dao động mạnh quanh điểm cực tiểu",
+      "top_retrieved": [
+        {
+          "doc": "ml_foundations",
+          "page": 33,
+          "score": 0.7034
+        },
+        {
+          "doc": "ml_foundations",
+          "page": 3,
+          "score": 0.6887
+        },
+        {
+          "doc": "dl_transformers",
+          "page": 32,
+          "score": 0.6791
+        }
+      ],
+      "answer_accuracy_legacy": 0.0,
+      "answer_accuracy_v2": 0.0
+    },
+    {
+      "id": "ml_02",
+      "workspace_id": "ws_ml",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": true,
+      "gold_rank": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 2.001,
+      "generation_ms": 0.026,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Giao_trinh_Machine_Learning_Co_Ban.pdf, trang 2]: Hồi quy tuyến tính (Linear Regression) dự đoán $\\hat{y} = w^T x + b$ bằng cách tối thiểu hóa hàm mất mát Mean Squared Error: $L(w, b) = \\frac{1}{N} \\sum_{i=1}^N (y_i - \\hat{y}_i)^2$. N",
+      "top_retrieved": [
+        {
+          "doc": "ml_foundations",
+          "page": 2,
+          "score": 0.8
+        },
+        {
+          "doc": "dl_transformers",
+          "page": 5,
+          "score": 0.6903
+        },
+        {
+          "doc": "ml_foundations",
+          "page": 16,
+          "score": 0.6768
+        }
+      ],
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0
+    },
+    {
+      "id": "ml_03",
+      "workspace_id": "ws_ml",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": false,
+      "gold_rank": 2,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.5,
+      "answer_accuracy": 0.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 2.065,
+      "generation_ms": 0.023,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Giao_trinh_Machine_Learning_Co_Ban.pdf, trang 34]: Ghi chú thực hành kiểm định: Khi điểm số trên tập huấn luyện đạt gần 100% nhưng điểm trên tập kiểm định giảm mạnh, cần kiểm tra độ phức tạp mô hình, kích thước mẫu và các biện pháp đi",
+      "top_retrieved": [
+        {
+          "doc": "ml_foundations",
+          "page": 34,
+          "score": 0.7345
+        },
+        {
+          "doc": "ml_foundations",
+          "page": 4,
+          "score": 0.7041
+        },
+        {
+          "doc": "ml_foundations",
+          "page": 17,
+          "score": 0.6691
+        }
+      ],
+      "answer_accuracy_legacy": 0.0,
+      "answer_accuracy_v2": 0.0
+    },
+    {
+      "id": "ml_04",
+      "workspace_id": "ws_ml",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": true,
+      "gold_rank": 2,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.5,
+      "answer_accuracy": 0.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 2.25,
+      "generation_ms": 0.027,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Giao_trinh_Machine_Learning_Co_Ban.pdf, trang 1]: Chương 1: Học có giám sát (Supervised Learning) sử dụng tập dữ liệu có nhãn $(x_i, y_i)$ để học hàm ánh xạ $f: X \\to Y$. Hai bài toán phổ biến nhất là hồi quy (Regression) với đầu ra l",
+      "top_retrieved": [
+        {
+          "doc": "ml_foundations",
+          "page": 1,
+          "score": 0.7173
+        },
+        {
+          "doc": "ml_foundations",
+          "page": 5,
+          "score": 0.7154
+        },
+        {
+          "doc": "ml_foundations",
+          "page": 20,
+          "score": 0.7003
+        }
+      ],
+      "answer_accuracy_legacy": 0.0,
+      "answer_accuracy_v2": 0.0
+    },
+    {
+      "id": "ml_05",
+      "workspace_id": "ws_ml",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": true,
+      "gold_rank": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 1.887,
+      "generation_ms": 0.021,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Giao_trinh_Machine_Learning_Co_Ban.pdf, trang 6]: Cây quyết định (Decision Tree) chia nhánh dựa trên độ đo bất thuần khiết như Entropy $H(S) = -\\sum p_c \\log_2 p_c$ hoặc chỉ số Gini $G(S) = 1 - \\sum p_c^2$. Information Gain đo mức giả",
+      "top_retrieved": [
+        {
+          "doc": "ml_foundations",
+          "page": 6,
+          "score": 0.76
+        },
+        {
+          "doc": "ml_foundations",
+          "page": 22,
+          "score": 0.6703
+        },
+        {
+          "doc": "ml_foundations",
+          "page": 10,
+          "score": 0.6478
+        }
+      ],
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0
+    },
+    {
+      "id": "ml_06",
+      "workspace_id": "ws_ml",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": true,
+      "gold_rank": 3,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.3333,
+      "answer_accuracy": 0.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 2.193,
+      "generation_ms": 0.026,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Giao_trinh_Machine_Learning_Co_Ban.pdf, trang 32]: Ghi chú thảo luận trên lớp: Khi bài toán phân loại hai lớp mất cân bằng dữ liệu nặng (ví dụ 98% mẫu âm), điểm Accuracy rất dễ đánh lừa người mới vì đoán toàn bộ lớp đa số vẫn đạt 98% ",
+      "top_retrieved": [
+        {
+          "doc": "ml_foundations",
+          "page": 32,
+          "score": 0.7138
+        },
+        {
+          "doc": "ml_foundations",
+          "page": 25,
+          "score": 0.6895
+        },
+        {
+          "doc": "ml_foundations",
+          "page": 8,
+          "score": 0.668
+        }
+      ],
+      "answer_accuracy_legacy": 0.0,
+      "answer_accuracy_v2": 0.0
+    },
+    {
+      "id": "ml_07",
+      "workspace_id": "ws_ml",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": true,
+      "gold_rank": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 1.745,
+      "generation_ms": 0.018,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Deep_Learning_va_Transformer.pdf, trang 5]: Kiến trúc Transformer loại bỏ hoàn toàn mạng hồi quy RNN và chỉ dùng cơ chế chú ý. Scaled Dot-Product Attention được tính bằng công thức $\\text{Attention}(Q, K, V) = \\text{softmax}\\left(\\fra",
+      "top_retrieved": [
+        {
+          "doc": "dl_transformers",
+          "page": 5,
+          "score": 0.825
+        },
+        {
+          "doc": "dl_transformers",
+          "page": 6,
+          "score": 0.7403
+        },
+        {
+          "doc": "dl_transformers",
+          "page": 16,
+          "score": 0.681
+        }
+      ],
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0
+    },
+    {
+      "id": "ml_08",
+      "workspace_id": "ws_ml",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": true,
+      "gold_rank": 3,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.3333,
+      "answer_accuracy": 0.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 2.196,
+      "generation_ms": 0.022,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Deep_Learning_va_Transformer.pdf, trang 19]: Độ phức tạp tính toán và bộ nhớ của cơ chế tự chú ý chuẩn tăng bậc hai $O(n^2)$ theo độ dài chuỗi $n$, thúc đẩy nhiều nghiên cứu tối ưu như FlashAttention và Sparse Attention.",
+      "top_retrieved": [
+        {
+          "doc": "dl_transformers",
+          "page": 19,
+          "score": 0.6692
+        },
+        {
+          "doc": "dl_transformers",
+          "page": 17,
+          "score": 0.648
+        },
+        {
+          "doc": "dl_transformers",
+          "page": 6,
+          "score": 0.6453
+        }
+      ],
+      "answer_accuracy_legacy": 0.0,
+      "answer_accuracy_v2": 0.0
+    },
+    {
+      "id": "ml_09",
+      "workspace_id": "ws_ml",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": true,
+      "gold_rank": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 1.973,
+      "generation_ms": 0.026,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Deep_Learning_va_Transformer.pdf, trang 2]: Hàm kích hoạt ReLU được định nghĩa là $\\text{ReLU}(x) = \\max(0, x)$. Ưu điểm của ReLU là giảm hiện tượng triệt tiêu đạo hàm (Vanishing Gradient) ở miền dương so với Sigmoid/Tanh, nhưng có th",
+      "top_retrieved": [
+        {
+          "doc": "dl_transformers",
+          "page": 2,
+          "score": 0.78
+        },
+        {
+          "doc": "dl_transformers",
+          "page": 32,
+          "score": 0.665
+        },
+        {
+          "doc": "dl_transformers",
+          "page": 24,
+          "score": 0.6623
+        }
+      ],
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0
+    },
+    {
+      "id": "ml_10",
+      "workspace_id": "ws_ml",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": false,
+      "gold_rank": 2,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.5,
+      "answer_accuracy": 0.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 2.001,
+      "generation_ms": 0.025,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Deep_Learning_va_Transformer.pdf, trang 33]: Ghi chú ôn tập Transformer: Vì kiến trúc tự chú ý xử lý song song toàn bộ các token cùng lúc thay vì đọc tuần tự từng từ một như mạng hồi quy, thứ tự đứng trước sau của từ phải được bổ sung",
+      "top_retrieved": [
+        {
+          "doc": "dl_transformers",
+          "page": 33,
+          "score": 0.7962
+        },
+        {
+          "doc": "dl_transformers",
+          "page": 8,
+          "score": 0.7057
+        },
+        {
+          "doc": "dl_transformers",
+          "page": 18,
+          "score": 0.6733
+        }
+      ],
+      "answer_accuracy_legacy": 0.0,
+      "answer_accuracy_v2": 0.0
+    },
+    {
+      "id": "ml_11",
+      "workspace_id": "ws_ml",
+      "answerable": false,
+      "paraphrased": false,
+      "has_latex": false,
+      "gold_rank": null,
+      "hit_at_k": null,
+      "reciprocal_rank": null,
+      "answer_accuracy": 0.0,
+      "grounded": 0.0,
+      "abstained": false,
+      "retrieval_ms": 1.811,
+      "generation_ms": 0.021,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Deep_Learning_va_Transformer.pdf, trang 5]: Kiến trúc Transformer loại bỏ hoàn toàn mạng hồi quy RNN và chỉ dùng cơ chế chú ý. Scaled Dot-Product Attention được tính bằng công thức $\\text{Attention}(Q, K, V) = \\text{softmax}\\left(\\fra",
+      "top_retrieved": [
+        {
+          "doc": "dl_transformers",
+          "page": 5,
+          "score": 0.6833
+        },
+        {
+          "doc": "dl_transformers",
+          "page": 24,
+          "score": 0.6353
+        },
+        {
+          "doc": "dl_transformers",
+          "page": 20,
+          "score": 0.6194
+        }
+      ],
+      "answer_accuracy_legacy": 0.0,
+      "answer_accuracy_v2": 0.0
+    },
+    {
+      "id": "ml_12",
+      "workspace_id": "ws_ml",
+      "answerable": false,
+      "paraphrased": false,
+      "has_latex": false,
+      "gold_rank": null,
+      "hit_at_k": null,
+      "reciprocal_rank": null,
+      "answer_accuracy": 0.0,
+      "grounded": 0.0,
+      "abstained": false,
+      "retrieval_ms": 1.994,
+      "generation_ms": 0.021,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Giao_trinh_Machine_Learning_Co_Ban.pdf, trang 19]: Trong thực tế triển khai phân loại nhị phân, ngưỡng quyết định mặc định 0.5 của xác suất đầu ra có thể được điều chỉnh tăng hoặc giảm tùy theo chi phí sai lầm loại I và loại II.",
+      "top_retrieved": [
+        {
+          "doc": "ml_foundations",
+          "page": 19,
+          "score": 0.6789
+        },
+        {
+          "doc": "dl_transformers",
+          "page": 26,
+          "score": 0.6535
+        },
+        {
+          "doc": "ml_foundations",
+          "page": 20,
+          "score": 0.6441
+        }
+      ],
+      "answer_accuracy_legacy": 0.0,
+      "answer_accuracy_v2": 0.0
+    },
+    {
+      "id": "math_01",
+      "workspace_id": "ws_math",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": true,
+      "gold_rank": 2,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.5,
+      "answer_accuracy": 0.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 1.76,
+      "generation_ms": 0.022,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Giai_tich_1_Dao_ham_Tich_phan.pdf, trang 33]: Bài tập hình học giải tích: Vẽ đồ thị hàm bậc ba và đường thẳng tiếp xúc tại một điểm cho trước; minh họa bằng hình vẽ sự thay đổi của độ dốc dây cung khi khoảng cách hai điểm tiến dần về ",
+      "top_retrieved": [
+        {
+          "doc": "calculus_1",
+          "page": 33,
+          "score": 0.7468
+        },
+        {
+          "doc": "calculus_1",
+          "page": 1,
+          "score": 0.7435
+        },
+        {
+          "doc": "calculus_1",
+          "page": 11,
+          "score": 0.6501
+        }
+      ],
+      "answer_accuracy_legacy": 0.0,
+      "answer_accuracy_v2": 0.0
+    },
+    {
+      "id": "math_02",
+      "workspace_id": "ws_math",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": true,
+      "gold_rank": 2,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.5,
+      "answer_accuracy": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 1.723,
+      "generation_ms": 0.019,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Giai_tich_1_Dao_ham_Tich_phan.pdf, trang 13]: Lưu ý khi dùng quy tắc L'Hôpital: Phải kiểm tra chắc chắn biểu thức đang ở dạng vô định thích hợp trước khi lấy đạo hàm tử và mẫu; với dạng $0 \\cdot \\infty$ cần biến đổi về phân thức trước",
+      "top_retrieved": [
+        {
+          "doc": "calculus_1",
+          "page": 13,
+          "score": 0.7636
+        },
+        {
+          "doc": "calculus_1",
+          "page": 2,
+          "score": 0.7628
+        },
+        {
+          "doc": "calculus_1",
+          "page": 14,
+          "score": 0.7217
+        }
+      ],
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0
+    },
+    {
+      "id": "math_03",
+      "workspace_id": "ws_math",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": true,
+      "gold_rank": 3,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.3333,
+      "answer_accuracy": 0.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 1.745,
+      "generation_ms": 0.019,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Giai_tich_1_Dao_ham_Tich_phan.pdf, trang 30]: Bảng công thức nguyên hàm cơ bản cần nhớ: hàm lũy thừa, hàm mũ, hàm $1/x$ cho ra $\\ln|x|$, cùng các hàm lượng giác $\\sin x, \\cos x$ và dạng $\\arctan x$.",
+      "top_retrieved": [
+        {
+          "doc": "calculus_1",
+          "page": 30,
+          "score": 0.6947
+        },
+        {
+          "doc": "calculus_1",
+          "page": 12,
+          "score": 0.6924
+        },
+        {
+          "doc": "calculus_1",
+          "page": 3,
+          "score": 0.6909
+        }
+      ],
+      "answer_accuracy_legacy": 0.0,
+      "answer_accuracy_v2": 0.0
+    },
+    {
+      "id": "math_04",
+      "workspace_id": "ws_math",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": true,
+      "gold_rank": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 1.505,
+      "generation_ms": 0.016,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Giai_tich_1_Dao_ham_Tich_phan.pdf, trang 6]: Định lý giá trị trung bình Lagrange (Mean Value Theorem): nếu $f$ liên tục trên $[a, b]$ và khả vi trên $(a, b)$ thì tồn tại ít nhất một điểm $c \\in (a, b)$ sao cho $f'(c) = \\frac{f(b) - f(",
+      "top_retrieved": [
+        {
+          "doc": "calculus_1",
+          "page": 6,
+          "score": 0.8333
+        },
+        {
+          "doc": "calculus_1",
+          "page": 19,
+          "score": 0.8186
+        },
+        {
+          "doc": "calculus_1",
+          "page": 18,
+          "score": 0.786
+        }
+      ],
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0
+    },
+    {
+      "id": "math_05",
+      "workspace_id": "ws_math",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": true,
+      "gold_rank": null,
+      "hit_at_k": 0.0,
+      "reciprocal_rank": 0.0,
+      "answer_accuracy": 0.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 1.975,
+      "generation_ms": 0.026,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Giai_tich_1_Dao_ham_Tich_phan.pdf, trang 32]: Ghi chú bài giảng về chuỗi vô hạn: Khi khảo sát một tổng vô hạn các số hạng có tỷ số giữa hai số hạng liên tiếp không đổi, cần kiểm tra điều kiện độ lớn công bội trước khi kết luận tổng có",
+      "top_retrieved": [
+        {
+          "doc": "calculus_1",
+          "page": 32,
+          "score": 0.768
+        },
+        {
+          "doc": "linear_algebra",
+          "page": 4,
+          "score": 0.6631
+        },
+        {
+          "doc": "calculus_1",
+          "page": 17,
+          "score": 0.6623
+        }
+      ],
+      "answer_accuracy_legacy": 0.0,
+      "answer_accuracy_v2": 0.0
+    },
+    {
+      "id": "math_06",
+      "workspace_id": "ws_math",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": true,
+      "gold_rank": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 1.639,
+      "generation_ms": 0.017,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Dai_so_Tuyen_tinh_Ung_dung.pdf, trang 3]: Trị riêng (Eigenvalue) $\\lambda$ và vector riêng (Eigenvector) $v \\ne 0$ của ma trận vuông $A$ thỏa mãn $A v = \\lambda v$. Để tìm $\\lambda$, ta giải phương trình đặc trưng $\\det(A - \\lambda I)",
+      "top_retrieved": [
+        {
+          "doc": "linear_algebra",
+          "page": 3,
+          "score": 0.8641
+        },
+        {
+          "doc": "linear_algebra",
+          "page": 16,
+          "score": 0.78
+        },
+        {
+          "doc": "linear_algebra",
+          "page": 15,
+          "score": 0.7704
+        }
+      ],
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0
+    },
+    {
+      "id": "math_07",
+      "workspace_id": "ws_math",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": true,
+      "gold_rank": 2,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.5,
+      "answer_accuracy": 0.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 2.044,
+      "generation_ms": 0.03,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Dai_so_Tuyen_tinh_Ung_dung.pdf, trang 33]: Ghi chú ôn thi về phân rã ma trận: Trong nhiều ứng dụng khoa học dữ liệu với ma trận chữ nhật không vuông, không thể chéo hóa trực tiếp mà cần dùng phép phân rã thành hai ma trận trực giao kẹ",
+      "top_retrieved": [
+        {
+          "doc": "linear_algebra",
+          "page": 33,
+          "score": 0.7826
+        },
+        {
+          "doc": "linear_algebra",
+          "page": 4,
+          "score": 0.7729
+        },
+        {
+          "doc": "linear_algebra",
+          "page": 18,
+          "score": 0.6762
+        }
+      ],
+      "answer_accuracy_legacy": 0.0,
+      "answer_accuracy_v2": 0.0
+    },
+    {
+      "id": "math_08",
+      "workspace_id": "ws_math",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": true,
+      "gold_rank": 3,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.3333,
+      "answer_accuracy": 0.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 1.881,
+      "generation_ms": 0.025,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Dai_so_Tuyen_tinh_Ung_dung.pdf, trang 32]: Bài tập chứng minh bất đẳng thức vector: Từ tính chất không âm của tích trong và độ dài vector trong không gian Euclid, hãy kiểm tra mối liên hệ giữa độ lớn tích vô hướng hai vector và tích đ",
+      "top_retrieved": [
+        {
+          "doc": "linear_algebra",
+          "page": 32,
+          "score": 0.7714
+        },
+        {
+          "doc": "linear_algebra",
+          "page": 20,
+          "score": 0.7296
+        },
+        {
+          "doc": "linear_algebra",
+          "page": 5,
+          "score": 0.6939
+        }
+      ],
+      "answer_accuracy_legacy": 0.0,
+      "answer_accuracy_v2": 0.0
+    },
+    {
+      "id": "math_09",
+      "workspace_id": "ws_math",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": true,
+      "gold_rank": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 1.644,
+      "generation_ms": 0.016,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Dai_so_Tuyen_tinh_Ung_dung.pdf, trang 6]: Định lý Hạng-Số khuyết (Rank-Nullity Theorem): với ánh xạ tuyến tính $T: V \\to W$ trên không gian hữu hạn chiều, ta luôn có $\\text{rank}(T) + \\text{nullity}(T) = \\dim(V)$.",
+      "top_retrieved": [
+        {
+          "doc": "linear_algebra",
+          "page": 6,
+          "score": 0.84
+        },
+        {
+          "doc": "linear_algebra",
+          "page": 8,
+          "score": 0.696
+        },
+        {
+          "doc": "linear_algebra",
+          "page": 12,
+          "score": 0.6803
+        }
+      ],
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0
+    },
+    {
+      "id": "math_10",
+      "workspace_id": "ws_math",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": true,
+      "gold_rank": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 1.683,
+      "generation_ms": 0.016,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Dai_so_Tuyen_tinh_Ung_dung.pdf, trang 8]: Ma trận đối xứng thực $A = A^T$ luôn có tất cả các trị riêng là số thực và luôn chéo hóa trực giao được: $A = Q \\Lambda Q^T$ (Định lý Phổ — Spectral Theorem).",
+      "top_retrieved": [
+        {
+          "doc": "linear_algebra",
+          "page": 8,
+          "score": 0.8
+        },
+        {
+          "doc": "linear_algebra",
+          "page": 9,
+          "score": 0.7103
+        },
+        {
+          "doc": "linear_algebra",
+          "page": 26,
+          "score": 0.701
+        }
+      ],
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0
+    },
+    {
+      "id": "math_11",
+      "workspace_id": "ws_math",
+      "answerable": false,
+      "paraphrased": false,
+      "has_latex": true,
+      "gold_rank": null,
+      "hit_at_k": null,
+      "reciprocal_rank": null,
+      "answer_accuracy": 0.0,
+      "grounded": 0.0,
+      "abstained": false,
+      "retrieval_ms": 1.65,
+      "generation_ms": 0.015,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Giai_tich_1_Dao_ham_Tich_phan.pdf, trang 15]: Kỹ thuật đổi biến số trong tích phân (Substitution Rule) là phép đảo ngược của quy tắc đạo hàm hàm hợp, giúp đưa tích phân phức tạp về dạng nguyên hàm bảng cơ bản.",
+      "top_retrieved": [
+        {
+          "doc": "calculus_1",
+          "page": 15,
+          "score": 0.8
+        },
+        {
+          "doc": "calculus_1",
+          "page": 25,
+          "score": 0.7094
+        },
+        {
+          "doc": "calculus_1",
+          "page": 27,
+          "score": 0.6768
+        }
+      ],
+      "answer_accuracy_legacy": 0.0,
+      "answer_accuracy_v2": 0.0
+    },
+    {
+      "id": "math_12",
+      "workspace_id": "ws_math",
+      "answerable": false,
+      "paraphrased": false,
+      "has_latex": false,
+      "gold_rank": null,
+      "hit_at_k": null,
+      "reciprocal_rank": null,
+      "answer_accuracy": 0.0,
+      "grounded": 0.0,
+      "abstained": false,
+      "retrieval_ms": 1.549,
+      "generation_ms": 0.017,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Giai_tich_1_Dao_ham_Tich_phan.pdf, trang 19]: Định lý giá trị trung bình Cauchy tổng quát hóa kết quả của Lagrange cho hai hàm số đồng thời trên đoạn đóng, và chính là nền tảng để chứng minh quy tắc L'Hôpital.",
+      "top_retrieved": [
+        {
+          "doc": "calculus_1",
+          "page": 19,
+          "score": 0.7
+        },
+        {
+          "doc": "calculus_1",
+          "page": 6,
+          "score": 0.6703
+        },
+        {
+          "doc": "calculus_1",
+          "page": 3,
+          "score": 0.6267
+        }
+      ],
+      "answer_accuracy_legacy": 0.0,
+      "answer_accuracy_v2": 0.0
+    },
+    {
+      "id": "sys_01",
+      "workspace_id": "ws_sys",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": false,
+      "gold_rank": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 1.841,
+      "generation_ms": 0.054,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Mang_May_Tinh_TCP_IP.pdf, trang 2]: Bắt tay 3 bước TCP (Three-Way Handshake) thiết lập kết nối đáng tin cậy qua 3 gói tin: Client gửi SYN, Server phản hồi SYN-ACK, và Client gửi lại ACK để hoàn tất kết nối song công.",
+      "top_retrieved": [
+        {
+          "doc": "computer_networks",
+          "page": 2,
+          "score": 0.675
+        },
+        {
+          "doc": "computer_networks",
+          "page": 16,
+          "score": 0.6528
+        },
+        {
+          "doc": "computer_networks",
+          "page": 32,
+          "score": 0.6344
+        }
+      ],
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0
+    },
+    {
+      "id": "sys_02",
+      "workspace_id": "ws_sys",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": false,
+      "gold_rank": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 1.71,
+      "generation_ms": 0.021,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Mang_May_Tinh_TCP_IP.pdf, trang 3]: Khác biệt giữa TCP và UDP: TCP hướng kết nối, đảm bảo thứ tự, kiểm soát luồng và kiểm soát tắc nghẽn; UDP không kết nối, tiêu đề nhẹ 8 byte, độ trễ thấp, phù hợp cho DNS, VoIP và streaming thời gian",
+      "top_retrieved": [
+        {
+          "doc": "computer_networks",
+          "page": 3,
+          "score": 0.75
+        },
+        {
+          "doc": "computer_networks",
+          "page": 31,
+          "score": 0.7103
+        },
+        {
+          "doc": "operating_systems",
+          "page": 12,
+          "score": 0.6631
+        }
+      ],
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0
+    },
+    {
+      "id": "sys_03",
+      "workspace_id": "ws_sys",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": false,
+      "gold_rank": 2,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.5,
+      "answer_accuracy": 0.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 1.915,
+      "generation_ms": 0.031,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Mang_May_Tinh_TCP_IP.pdf, trang 33]: Ghi chú kiểm soát truyền tải mạng: Trong giai đoạn khởi đầu kết nối, bên gửi dò băng thông bằng cách tăng nhanh kích thước cửa sổ gửi rồi chuyển sang tăng chậm tuyến tính để tránh làm ngập hàng đợi",
+      "top_retrieved": [
+        {
+          "doc": "computer_networks",
+          "page": 33,
+          "score": 0.756
+        },
+        {
+          "doc": "computer_networks",
+          "page": 4,
+          "score": 0.6743
+        },
+        {
+          "doc": "computer_networks",
+          "page": 31,
+          "score": 0.6368
+        }
+      ],
+      "answer_accuracy_legacy": 0.0,
+      "answer_accuracy_v2": 0.0
+    },
+    {
+      "id": "sys_04",
+      "workspace_id": "ws_sys",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": false,
+      "gold_rank": 2,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.5,
+      "answer_accuracy": 0.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 1.965,
+      "generation_ms": 0.025,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Mang_May_Tinh_TCP_IP.pdf, trang 32]: Ghi chú lab mạng cục bộ: Khi hai máy nằm trong cùng mạng nội bộ LAN muốn truyền khung Ethernet, máy gửi đã có địa chỉ logic IP tầng mạng nhưng vẫn phải tìm địa chỉ vật lý của card mạng đích qua gói",
+      "top_retrieved": [
+        {
+          "doc": "computer_networks",
+          "page": 32,
+          "score": 0.816
+        },
+        {
+          "doc": "computer_networks",
+          "page": 6,
+          "score": 0.6933
+        },
+        {
+          "doc": "computer_networks",
+          "page": 29,
+          "score": 0.684
+        }
+      ],
+      "answer_accuracy_legacy": 0.0,
+      "answer_accuracy_v2": 0.0
+    },
+    {
+      "id": "sys_05",
+      "workspace_id": "ws_sys",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": false,
+      "gold_rank": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 1.623,
+      "generation_ms": 0.017,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Mang_May_Tinh_TCP_IP.pdf, trang 9]: Định tuyến trạng thái liên kết (Link-State Routing như OSPF) dùng thuật toán Dijkstra để tính đường đi ngắn nhất từ bản đồ toàn mạng, trong khi Distance-Vector (như RIP) dùng thuật toán Bellman-Ford",
+      "top_retrieved": [
+        {
+          "doc": "computer_networks",
+          "page": 9,
+          "score": 0.75
+        },
+        {
+          "doc": "computer_networks",
+          "page": 26,
+          "score": 0.6969
+        },
+        {
+          "doc": "operating_systems",
+          "page": 6,
+          "score": 0.6903
+        }
+      ],
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0
+    },
+    {
+      "id": "sys_06",
+      "workspace_id": "ws_sys",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": false,
+      "gold_rank": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 1.983,
+      "generation_ms": 0.02,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Nguyen_ly_He_Dieu_Hanh.pdf, trang 2]: Bốn điều kiện cần của Deadlock (Coffman conditions) gồm: (1) Mutual Exclusion (loại trừ tương hỗ), (2) Hold and Wait (giữ và chờ), (3) No Preemption (không trưng dụng), và (4) Circular Wait (chờ v",
+      "top_retrieved": [
+        {
+          "doc": "operating_systems",
+          "page": 2,
+          "score": 0.684
+        },
+        {
+          "doc": "operating_systems",
+          "page": 14,
+          "score": 0.6503
+        },
+        {
+          "doc": "operating_systems",
+          "page": 31,
+          "score": 0.641
+        }
+      ],
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0
+    },
+    {
+      "id": "sys_07",
+      "workspace_id": "ws_sys",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": true,
+      "gold_rank": 2,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.5,
+      "answer_accuracy": 0.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 1.65,
+      "generation_ms": 0.021,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Nguyen_ly_He_Dieu_Hanh.pdf, trang 33]: Ghi chú ôn tập lập lịch CPU: Khi cấu hình lát thời gian chia sẻ cho thuật toán xoay vòng, quản trị viên phải cân bằng giữa độ phản hồi tương tác nếu lát quá dài và chi phí chuyển đổi tiến trình n",
+      "top_retrieved": [
+        {
+          "doc": "operating_systems",
+          "page": 33,
+          "score": 0.7909
+        },
+        {
+          "doc": "operating_systems",
+          "page": 3,
+          "score": 0.6721
+        },
+        {
+          "doc": "operating_systems",
+          "page": 17,
+          "score": 0.6628
+        }
+      ],
+      "answer_accuracy_legacy": 0.0,
+      "answer_accuracy_v2": 0.0
+    },
+    {
+      "id": "sys_08",
+      "workspace_id": "ws_sys",
+      "answerable": true,
+      "paraphrased": false,
+      "has_latex": true,
+      "gold_rank": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 1.731,
+      "generation_ms": 0.021,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Nguyen_ly_He_Dieu_Hanh.pdf, trang 5]: TLB (Translation Lookaside Buffer) là bộ đệm phần cứng tốc độ cao lưu các ánh xạ gần đây từ số hiệu trang ảo sang khung trang vật lý. Thời gian truy cập hiệu dụng là $\\text{EAT} = \\alpha (t_{TLB} ",
+      "top_retrieved": [
+        {
+          "doc": "operating_systems",
+          "page": 5,
+          "score": 0.78
+        },
+        {
+          "doc": "operating_systems",
+          "page": 28,
+          "score": 0.6853
+        },
+        {
+          "doc": "operating_systems",
+          "page": 24,
+          "score": 0.6519
+        }
+      ],
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0
+    },
+    {
+      "id": "sys_09",
+      "workspace_id": "ws_sys",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": false,
+      "gold_rank": 2,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 0.5,
+      "answer_accuracy": 0.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 1.869,
+      "generation_ms": 0.025,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Nguyen_ly_He_Dieu_Hanh.pdf, trang 32]: Bài tập thực hành bộ nhớ ảo: So sánh hành vi khi tăng số khung nhớ vật lý giữa thuật toán hàng đợi vào trước ra trước với thuật toán đẩy trang lâu chưa dùng nhất ra khỏi RAM; giải thích vì sao số",
+      "top_retrieved": [
+        {
+          "doc": "operating_systems",
+          "page": 32,
+          "score": 0.79
+        },
+        {
+          "doc": "operating_systems",
+          "page": 6,
+          "score": 0.6803
+        },
+        {
+          "doc": "operating_systems",
+          "page": 20,
+          "score": 0.6368
+        }
+      ],
+      "answer_accuracy_legacy": 0.0,
+      "answer_accuracy_v2": 0.0
+    },
+    {
+      "id": "sys_10",
+      "workspace_id": "ws_sys",
+      "answerable": true,
+      "paraphrased": true,
+      "has_latex": false,
+      "gold_rank": 1,
+      "hit_at_k": 1.0,
+      "reciprocal_rank": 1.0,
+      "answer_accuracy": 1.0,
+      "grounded": 1.0,
+      "abstained": false,
+      "retrieval_ms": 1.887,
+      "generation_ms": 0.023,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Nguyen_ly_He_Dieu_Hanh.pdf, trang 7]: Hiện tượng Thrashing xảy ra khi hệ thống dành nhiều thời gian cho việc hoán đổi trang (paging) hơn là thực thi lệnh thực sự do tập làm việc (working set) của các tiến trình vượt quá dung lượng RAM",
+      "top_retrieved": [
+        {
+          "doc": "operating_systems",
+          "page": 7,
+          "score": 0.7355
+        },
+        {
+          "doc": "operating_systems",
+          "page": 1,
+          "score": 0.6581
+        },
+        {
+          "doc": "operating_systems",
+          "page": 24,
+          "score": 0.6487
+        }
+      ],
+      "answer_accuracy_legacy": 1.0,
+      "answer_accuracy_v2": 1.0
+    },
+    {
+      "id": "sys_11",
+      "workspace_id": "ws_sys",
+      "answerable": false,
+      "paraphrased": false,
+      "has_latex": false,
+      "gold_rank": null,
+      "hit_at_k": null,
+      "reciprocal_rank": null,
+      "answer_accuracy": 0.0,
+      "grounded": 0.0,
+      "abstained": false,
+      "retrieval_ms": 1.562,
+      "generation_ms": 0.017,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Mang_May_Tinh_TCP_IP.pdf, trang 22]: Giao thức HTTP là giao thức không trạng thái (stateless) ở tầng ứng dụng; để duy trì phiên đăng nhập, ứng dụng web thường dùng Cookie, Session hoặc Token JWT trong tiêu đề.",
+      "top_retrieved": [
+        {
+          "doc": "computer_networks",
+          "page": 22,
+          "score": 0.68
+        },
+        {
+          "doc": "computer_networks",
+          "page": 25,
+          "score": 0.6503
+        },
+        {
+          "doc": "computer_networks",
+          "page": 6,
+          "score": 0.6379
+        }
+      ],
+      "answer_accuracy_legacy": 0.0,
+      "answer_accuracy_v2": 0.0
+    },
+    {
+      "id": "sys_12",
+      "workspace_id": "ws_sys",
+      "answerable": false,
+      "paraphrased": false,
+      "has_latex": false,
+      "gold_rank": null,
+      "hit_at_k": null,
+      "reciprocal_rank": null,
+      "answer_accuracy": 0.0,
+      "grounded": 0.0,
+      "abstained": false,
+      "retrieval_ms": 1.645,
+      "generation_ms": 0.021,
+      "llm_calls": 0,
+      "answer_preview": "Theo [Mang_May_Tinh_TCP_IP.pdf, trang 9]: Định tuyến trạng thái liên kết (Link-State Routing như OSPF) dùng thuật toán Dijkstra để tính đường đi ngắn nhất từ bản đồ toàn mạng, trong khi Distance-Vector (như RIP) dùng thuật toán Bellman-Ford",
+      "top_retrieved": [
+        {
+          "doc": "computer_networks",
+          "page": 9,
+          "score": 0.6833
+        },
+        {
+          "doc": "operating_systems",
+          "page": 6,
+          "score": 0.657
+        },
+        {
+          "doc": "operating_systems",
+          "page": 31,
+          "score": 0.6552
+        }
+      ],
+      "answer_accuracy_legacy": 0.0,
+      "answer_accuracy_v2": 0.0
+    }
+  ]
+}

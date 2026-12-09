@@ -178,7 +178,12 @@ export function useUploadWorkspaceDocument(workspaceId: string) {
     mutationFn: async (file: File) => {
       const form = new FormData();
       form.append("file", file);
-      return (await api.post(`/workspaces/${workspaceId}/documents`, form)).data;
+      return (
+        await api.post(`/workspaces/${workspaceId}/documents`, form, {
+          headers: { "Content-Type": "multipart/form-data" },
+          timeout: 120000,
+        })
+      ).data;
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: workspaceDocsKey(workspaceId) });

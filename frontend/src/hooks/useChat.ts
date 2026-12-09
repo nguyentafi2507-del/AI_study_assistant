@@ -92,6 +92,8 @@ async function streamAnswer(p: {
   documentScope?: "selected" | "workspace" | "all_allowed";
   allowExternal?: boolean;
   workspaceId?: string;
+  llmProvider?: string;
+  llmModel?: string;
   onArtifacts?: (artifacts: AgentArtifact[]) => void;
 }) {
   const chat = useChatStore.getState();
@@ -127,6 +129,8 @@ async function streamAnswer(p: {
         use_agent: true,
         require_approval: !!p.requireApproval,
         tutor_mode: p.tutorMode || "default",
+        llm_provider: p.llmProvider || undefined,
+        llm_model: p.llmModel || undefined,
       },
       controller.signal
     );
@@ -159,6 +163,8 @@ async function streamAnswer(p: {
           useStreamStore.getState().setPendingActions(evt.actions ?? []);
         } else if (evt.type === "evaluation") {
           if (evt.evaluation) useStreamStore.getState().setEvaluation(evt.evaluation);
+        } else if (evt.type === "grounding_note") {
+          if (evt.message) useStreamStore.getState().setGroundingNote(String(evt.message));
         } else if (evt.type === "sources") {
           useStreamStore.getState().setSources((evt.sources ?? []) as ChatSource[]);
         } else if (evt.type === "artifacts") {
@@ -187,13 +193,17 @@ async function streamAnswer(p: {
     });
   } catch (error: any) {
     if (error?.name !== "AbortError") {
-      toast.error(
+      const errMsg =
         error instanceof StreamHttpError
           ? error.message
           : error instanceof TypeError
             ? "Không kết nối được tới máy chủ"
-            : "Gửi tin nhắn thất bại, thử lại sau."
-      );
+            : "Gửi tin nhắn thất bại, thử lại sau.";
+      toast.error(errMsg);
+      const cur = useStreamStore.getState().active;
+      if (cur && !cur.content.trim()) {
+        useStreamStore.getState().append(`⚠️ **Không thể tạo câu trả lời:** ${errMsg}`);
+      }
     }
   } finally {
     clearInterval(tick);
@@ -210,6 +220,12 @@ async function streamAnswer(p: {
         pendingActions: final.pendingActions,
         pendingPrompt: final.pendingActions.length > 0 ? p.message : undefined,
         evaluation: final.evaluation ?? undefined,
+        groundingNote: final.groundingNote ?? undefined,
+      });
+    } else if (final && !controller.signal.aborted) {
+      chat.addMessage(p.conversationId, p.sessionId, {
+        role: "assistant",
+        content: "⚠️ Không nhận được phản hồi từ mô hình AI. Bạn hãy thử gửi lại hoặc đổi mô hình khác nhé.",
       });
     }
     useStreamStore.getState().end();
@@ -250,6 +266,8 @@ export function useChat() {
       documentScope?: "selected" | "workspace" | "all_allowed";
       allowExternal?: boolean;
       workspaceId?: string;
+      llmProvider?: string;
+      llmModel?: string;
     }
   ) => {
     const text = content.trim();
@@ -283,6 +301,8 @@ export function useChat() {
       documentScope: options?.documentScope,
       allowExternal: options?.allowExternal,
       workspaceId: options?.workspaceId,
+      llmProvider: options?.llmProvider,
+      llmModel: options?.llmModel,
       onArtifacts: (arts) => {
         for (const a of arts) {
           if (a.type === "quiz") queryClient.invalidateQueries({ queryKey: quizzesKey(convId) });

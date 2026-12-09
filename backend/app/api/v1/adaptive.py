@@ -189,6 +189,27 @@ async def get_adaptive_recommendations(
             }
         )
 
+    bkt_extra: Dict[str, Any] = {}
+    try:
+        from app.config import settings
+        from app.services import bkt_service
+
+        if settings.BKT_ENABLED:
+            ws_id = await workspace_service.validate_conversation_workspace(
+                db, current_user.id, workspace_id=None, conversation_id=conversation_id
+            )
+            bkt_rec = await bkt_service.get_bkt_adaptive_recommendations(
+                db, current_user.id, ws_id, conversation_id
+            )
+            if bkt_rec["actions"]:
+                actions = bkt_rec["actions"] + actions
+            bkt_extra = {
+                "bkt_weak_concepts": bkt_rec["weak_concepts"],
+                "bkt_disclaimer": bkt_service.BKT_DISCLAIMER,
+            }
+    except Exception:
+        logger.exception("BKT adaptive recommendation fallback")
+
     return {
         "avg_quiz_score": avg_score,
         "quiz_attempts": len(attempts),
@@ -197,7 +218,34 @@ async def get_adaptive_recommendations(
         "weak_concepts": [{"id": str(c.id), "front": c.front, "box": c.box} for c in weak_cards],
         "next_steps": next_steps,
         "actions": actions,
+        **bkt_extra,
     }
+
+
+@router.get(
+    "/concept-mastery",
+    summary="Danh sách mức nắm vững ước lượng theo từng khái niệm (BKT)",
+)
+async def get_concept_mastery(
+    workspace_id: uuid.UUID = Query(...),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    from app.models.workspace import StudyWorkspace
+    from app.services import bkt_service
+
+    ws = (
+        await db.execute(
+            select(StudyWorkspace.id).where(
+                StudyWorkspace.id == workspace_id,
+                StudyWorkspace.user_id == current_user.id,
+                StudyWorkspace.deleted_at.is_(None),
+            )
+        )
+    ).scalar_one_or_none()
+    if ws is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy không gian học tập.")
+    return await bkt_service.list_concept_mastery(db, current_user.id, workspace_id)
 
 
 # ═════════════════════════ 2. KNOWLEDGE GRAPH ═════════════════════════
@@ -508,10 +556,14 @@ CHỈ trả về một mảng JSON hợp lệ:
     "id": "ex1",
     "type": "fill_blank" hoặc "short_answer",
     "prompt": "Đề bài rõ ràng (nếu fill_blank hãy dùng chỗ trống ____)",
+    "concept": null,
     "hints": ["Gợi ý 1 (nhẹ, định hướng)", "Gợi ý 2 (sát lời giải hơn)"],
     "model_answer": "Đáp án chuẩn chi tiết từng bước (LaTeX nếu có toán)"
   }}
 ]
+
+Quy tắc gắn nhãn `concept`:
+{concept_instruction}
 
 === NỘI DUNG ===
 {context}
@@ -539,6 +591,9 @@ class ExerciseGradeRequest(BaseModel):
     prompt: str
     model_answer: str
     user_answer: str = Field(..., min_length=1)
+    conversation_id: Optional[str] = Field(None, max_length=64)
+    exercise_id: Optional[str] = Field(None, max_length=64)
+    concept: Optional[str] = Field(None, max_length=255)
 
 
 @router.post("/exercises/generate", summary="Tạo bài tập tương tác (điền khuyết & tự luận có gợi ý)")
@@ -557,7 +612,17 @@ async def generate_exercises(
     else:
         raise HTTPException(status_code=400, detail="Hãy upload tài liệu hoặc nhập chủ đề để tạo bài tập tương tác.")
 
-    raw = await ai.generate_with_context(EXERCISE_GEN_PROMPT, chunks, count=data.count)
+    from app.services import bkt_service
+
+    ws_id = await workspace_service.validate_conversation_workspace(
+        db, current_user.id, workspace_id=None, conversation_id=data.conversation_id
+    )
+    kg_labels = await bkt_service.get_workspace_kg_labels(db, current_user.id, ws_id)
+    concept_instruction = bkt_service.build_kg_concept_instruction(kg_labels)
+
+    raw = await ai.generate_with_context(
+        EXERCISE_GEN_PROMPT, chunks, count=data.count, concept_instruction=concept_instruction
+    )
     try:
         arr = parse_llm_json(raw)
         if isinstance(arr, dict):
@@ -574,6 +639,7 @@ async def generate_exercises(
                 "id": str(it.get("id") or f"ex-{idx}"),
                 "type": it.get("type") if it.get("type") in ("fill_blank", "short_answer") else "short_answer",
                 "prompt": str(it["prompt"]),
+                "concept": bkt_service.match_allowed_kg_concept(it.get("concept"), kg_labels),
                 "hints": [str(h) for h in (it.get("hints") or [])][:3],
                 "model_answer": str(it.get("model_answer") or ""),
             }
@@ -584,9 +650,9 @@ async def generate_exercises(
 @router.post("/exercises/grade", summary="AI chấm điểm & nhận xét bài làm tương tác")
 async def grade_exercise(
     data: ExerciseGradeRequest,
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    _ = current_user
     ai = AIService()
     provider = ai.get_llm_provider()
     raw = await provider.generate(
@@ -598,13 +664,37 @@ async def grade_exercise(
     )
     try:
         parsed = parse_llm_json(raw)
-        return {
+        result = {
             "score": float(parsed.get("score", 0)),
             "is_correct": bool(parsed.get("is_correct", False)),
             "feedback": str(parsed.get("feedback") or ""),
         }
     except Exception:
-        return {"score": 7.0, "is_correct": True, "feedback": raw}
+        result = {"score": 7.0, "is_correct": True, "feedback": raw}
+
+    # Cập nhật BKT nếu có concept + conversation_id và BKT_ENABLED=True (lỗi BKT không làm hỏng chấm bài)
+    try:
+        from app.config import settings
+        from app.services import bkt_service
+
+        if settings.BKT_ENABLED and data.concept and data.conversation_id:
+            ws_id = await workspace_service.validate_conversation_workspace(
+                db, current_user.id, workspace_id=None, conversation_id=data.conversation_id
+            )
+            await bkt_service.record_bkt_observation(
+                db=db,
+                user_id=current_user.id,
+                workspace_id=ws_id,
+                raw_concept=data.concept,
+                correct=(result["score"] >= settings.BKT_EXERCISE_PASS_SCORE),
+                item_type="exercise",
+                item_key=data.exercise_id or f"ex:{abs(hash(data.prompt))}",
+                question_type="OPEN",
+            )
+    except Exception:
+        logger.exception("BKT exercise observation failed")
+
+    return result
 
 
 # ═════════════════════════ 6. SMART NOTES ═════════════════════════

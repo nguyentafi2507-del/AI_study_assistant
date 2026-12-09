@@ -16,7 +16,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import type { KGNode, KnowledgeGraphData } from "@/hooks/useAdaptive";
+import type { ConceptMasteryItem, KGNode, KnowledgeGraphData } from "@/hooks/useAdaptive";
 
 export type MasteryStatus = "mastered" | "learning" | "weak";
 
@@ -24,6 +24,8 @@ interface KnowledgeGraphViewerProps {
   graph: KnowledgeGraphData;
   chatId: string;
   weakConcepts?: { id: string; front: string; box: number }[];
+  conceptMastery?: ConceptMasteryItem[];
+  bktDisclaimer?: string;
 }
 
 const NODE_W = 196;
@@ -193,6 +195,8 @@ export function KnowledgeGraphViewer({
   graph,
   chatId,
   weakConcepts = [],
+  conceptMastery = [],
+  bktDisclaimer,
 }: KnowledgeGraphViewerProps) {
   const storageKey = `moon-kg-status-${graph.id}`;
 
@@ -207,15 +211,44 @@ export function KnowledgeGraphViewer({
   const [showPrereqs, setShowPrereqs] = useState(true);
   const [showRelated, setShowRelated] = useState(true);
 
-  // 3. Zoom & Pan + Mở rộng khung đồ thị khi nhiều khái niệm
+  // 3. Zoom & Pan + Kéo thả từng khung node + Mở rộng khung đồ thị khi nhiều khái niệm
+  const svgRef = useRef<SVGSVGElement | null>(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [expanded, setExpanded] = useState(graph.nodes.length >= 8);
   const [dragging, setDragging] = useState(false);
+  const [draggingNodeId, setDraggingNodeId] = useState<string | null>(null);
+  const [customPositions, setCustomPositions] = useState<Record<string, { x: number; y: number }>>({});
   const movedDuringDrag = useRef(false);
+  const nodeMovedRef = useRef(false);
   const dragStart = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
+  const nodeDragStart = useRef<{
+    id: string;
+    clientX: number;
+    clientY: number;
+    origX: number;
+    origY: number;
+  } | null>(null);
 
-  // Khởi tạo trạng thái nắm vững (tự nhận diện khái niệm yếu từ Flashcards Leitner Hộp 1-2 nếu trùng tên)
+  // Ánh xạ dữ liệu BKT vào từng node theo tên khái niệm chuẩn hóa (nếu có)
+  const bktByNodeId = useMemo(() => {
+    const map: Record<string, ConceptMasteryItem> = {};
+    if (!conceptMastery.length) return map;
+    for (const n of graph.nodes) {
+      const normLabel = normalizeVi(n.label);
+      const exact = conceptMastery.find((c) => normalizeVi(c.concept) === normLabel);
+      const fuzzy =
+        exact ||
+        conceptMastery.find((c) => {
+          const nc = normalizeVi(c.concept);
+          return nc.length >= 4 && (nc.includes(normLabel) || normLabel.includes(nc));
+        });
+      if (fuzzy) map[n.id] = fuzzy;
+    }
+    return map;
+  }, [graph.nodes, conceptMastery]);
+
+  // Khởi tạo trạng thái nắm vững (ưu tiên ước lượng BKT nếu đủ dữ liệu, tiếp đến saved localStorage, tiếp đến Flashcards yếu)
   useEffect(() => {
     let saved: Record<string, MasteryStatus> = {};
     try {
@@ -227,19 +260,23 @@ export function KnowledgeGraphViewer({
     const weakNorms = weakConcepts.map((w) => normalizeVi(w.front));
     const init: Record<string, MasteryStatus> = {};
     for (const n of graph.nodes) {
-      if (saved[n.id]) {
+      const bkt = bktByNodeId[n.id];
+      if (bkt && bkt.attempts > 0) {
+        init[n.id] = bkt.p_known_estimate < 0.45 ? "weak" : bkt.p_known_estimate < 0.75 ? "learning" : "mastered";
+      } else if (saved[n.id]) {
         init[n.id] = saved[n.id];
       } else {
         const normLabel = normalizeVi(n.label);
         const isWeak = weakNorms.some((w) => w && (w.includes(normLabel) || normLabel.includes(w)));
-        init[n.id] = isWeak ? "weak" : n.group === "core" ? "learning" : "learning";
+        init[n.id] = isWeak ? "weak" : "learning";
       }
     }
     setStatuses(init);
     setSelectedId(null);
     setZoom(1);
     setPan({ x: 0, y: 0 });
-  }, [graph.id, graph.nodes, storageKey, weakConcepts]);
+    setCustomPositions({});
+  }, [graph.id, graph.nodes, storageKey, weakConcepts, bktByNodeId]);
 
   const updateNodeStatus = (nodeId: string, next: MasteryStatus) => {
     setStatuses((prev) => {
@@ -253,10 +290,20 @@ export function KnowledgeGraphViewer({
     });
   };
 
-  const { positions: layout, width: canvasW, height: canvasH } = useMemo(
+  const { positions: baseLayout, width: canvasW, height: canvasH } = useMemo(
     () => computeLayeredLayout(graph.nodes, graph.edges),
     [graph.nodes, graph.edges]
   );
+
+  // Gộp vị trí mặc định với vị trí người dùng kéo thả thủ công để tránh đè chữ/khung
+  const layout = useMemo(() => {
+    const merged: Record<string, { x: number; y: number; node: KGNode }> = {};
+    for (const [id, entry] of Object.entries(baseLayout)) {
+      const custom = customPositions[id];
+      merged[id] = custom ? { ...entry, x: custom.x, y: custom.y } : entry;
+    }
+    return merged;
+  }, [baseLayout, customPositions]);
 
   // Xây dựng bản đồ tiên quyết (incoming) & liên quan (outgoing)
   const { prereqMap, relatedMap } = useMemo(() => {
@@ -386,7 +433,52 @@ export function KnowledgeGraphViewer({
     dragStart.current = { x: e.clientX, y: e.clientY, panX: pan.x, panY: pan.y };
   };
 
+  const handleNodeMouseDown = (e: React.MouseEvent<SVGGElement>, nodeId: string) => {
+    e.stopPropagation();
+    const pos = layout[nodeId];
+    if (!pos) return;
+    setDraggingNodeId(nodeId);
+    nodeMovedRef.current = false;
+    nodeDragStart.current = {
+      id: nodeId,
+      clientX: e.clientX,
+      clientY: e.clientY,
+      origX: pos.x,
+      origY: pos.y,
+    };
+  };
+
   const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
+    // 1. Kéo di chuyển từng khung node (quy đổi chính xác theo tỷ lệ viewBox & zoom)
+    if (nodeDragStart.current) {
+      const { id, clientX, clientY, origX, origY } = nodeDragStart.current;
+      const rawDx = e.clientX - clientX;
+      const rawDy = e.clientY - clientY;
+      if (Math.hypot(rawDx, rawDy) > 4) nodeMovedRef.current = true;
+
+      let scaleX = 1;
+      let scaleY = 1;
+      if (svgRef.current) {
+        const rect = svgRef.current.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          // SVG preserveAspectRatio="xMidYMid meet" dùng hệ số scale đồng đều
+          const fitScale = Math.min(rect.width / canvasW, rect.height / canvasH);
+          if (fitScale > 0) {
+            scaleX = 1 / fitScale;
+            scaleY = 1 / fitScale;
+          }
+        }
+      }
+      const worldDx = (rawDx * scaleX) / zoom;
+      const worldDy = (rawDy * scaleY) / zoom;
+      setCustomPositions((prev) => ({
+        ...prev,
+        [id]: { x: origX + worldDx, y: origY + worldDy },
+      }));
+      return;
+    }
+
+    // 2. Kéo nền canvas để dịch chuyển góc nhìn (pan)
     if (!dragging || !dragStart.current) return;
     const dx = e.clientX - dragStart.current.x;
     const dy = e.clientY - dragStart.current.y;
@@ -398,6 +490,11 @@ export function KnowledgeGraphViewer({
   };
 
   const handleMouseUp = () => {
+    if (nodeDragStart.current) {
+      setDraggingNodeId(null);
+      nodeDragStart.current = null;
+      return;
+    }
     if (dragging && !movedDuringDrag.current) {
       // Nhấn vào vùng trống để bỏ chọn nút → hiện lại toàn bộ đồ thị
       setSelectedId(null);
@@ -632,6 +729,17 @@ export function KnowledgeGraphViewer({
               </p>
             </div>
             <div className="flex items-center gap-2 flex-shrink-0">
+              {Object.keys(customPositions).length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setCustomPositions({})}
+                  className="px-2.5 py-1 rounded-lg text-xs font-semibold hover:bg-white/10 cursor-pointer"
+                  style={{ color: "#fde68a", border: "1px solid rgba(251, 191, 36, 0.4)" }}
+                  title="Đưa tất cả các khung về vị trí ban đầu"
+                >
+                  Đặt lại vị trí
+                </button>
+              )}
               {selectedId && (
                 <button
                   type="button"
@@ -666,8 +774,9 @@ export function KnowledgeGraphViewer({
             }}
           >
             <svg
+              ref={svgRef}
               viewBox={`0 0 ${canvasW} ${canvasH}`}
-              className={`w-full ${dragging ? "cursor-grabbing" : "cursor-grab"}`}
+              className={`w-full ${dragging || draggingNodeId ? "cursor-grabbing" : "cursor-grab"}`}
               style={{ height: Math.min(780, Math.max(540, Math.round(canvasH * 0.85))) }}
               onWheel={handleWheel}
               onMouseDown={handleMouseDown}
@@ -750,9 +859,13 @@ export function KnowledgeGraphViewer({
                   const tx = pEnd.x;
                   const ty = pEnd.y;
 
+                  const isPrereqTypeEdge =
+                    !e.relation ||
+                    /tiên quyết|nền tảng|dẫn tới|cần|prereq|builds|cơ sở|trước/i.test(e.relation);
+
                   let stroke = "rgba(167, 139, 250, 0.38)";
                   let strokeWidth = 1.6;
-                  let marker = "url(#arrow-default)";
+                  let marker: string | undefined = isPrereqTypeEdge ? "url(#arrow-default)" : undefined;
                   let opacity = bothVisible ? 0.88 : 0.14;
 
                   if (isPrereqEdge) {
@@ -763,7 +876,7 @@ export function KnowledgeGraphViewer({
                   } else if (isRelatedEdge) {
                     stroke = "#38bdf8";
                     strokeWidth = 2.6;
-                    marker = "url(#arrow-related)";
+                    marker = isPrereqTypeEdge ? "url(#arrow-related)" : undefined;
                     opacity = 1;
                   } else if (isHoverEdge) {
                     stroke = "#c4b5fd";
@@ -859,14 +972,21 @@ export function KnowledgeGraphViewer({
                       key={node.id}
                       data-kg-node="true"
                       transform={`translate(${x - NODE_W / 2}, ${y - NODE_H / 2})`}
-                      onClick={() => setSelectedId(node.id)}
+                      onMouseDown={(e) => handleNodeMouseDown(e, node.id)}
+                      onClick={() => {
+                        if (nodeMovedRef.current) {
+                          nodeMovedRef.current = false;
+                          return;
+                        }
+                        setSelectedId(node.id);
+                      }}
                       onDoubleClick={() => focusOnNode(node.id)}
                       onMouseEnter={() => setHoveredId(node.id)}
                       onMouseLeave={() => setHoveredId(null)}
                       style={{
-                        cursor: "pointer",
+                        cursor: draggingNodeId === node.id ? "grabbing" : "grab",
                         opacity: dimmed ? 0.25 : 1,
-                        transition: "opacity 180ms ease",
+                        transition: draggingNodeId === node.id ? "none" : "opacity 180ms ease",
                       }}
                       filter={isSel ? "url(#glow-selected)" : undefined}
                     >
@@ -1065,6 +1185,28 @@ export function KnowledgeGraphViewer({
                   <p className="text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
                     {selectedNode.summary || "Chưa có mô tả chi tiết cho khái niệm này."}
                   </p>
+                  {bktByNodeId[selectedNode.id] && (
+                    <div
+                      className="p-2.5 rounded-xl text-xs space-y-1"
+                      style={{
+                        background: "rgba(139, 92, 246, 0.12)",
+                        border: "1px solid rgba(139, 92, 246, 0.28)",
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold" style={{ color: "#c4b5fd" }}>
+                          Ước lượng BKT: {bktByNodeId[selectedNode.id].mastery_label}
+                        </span>
+                        <span className="font-bold" style={{ color: "var(--text-primary)" }}>
+                          ~{Math.round(bktByNodeId[selectedNode.id].p_known_estimate * 100)}% ({bktByNodeId[selectedNode.id].attempts} lần)
+                        </span>
+                      </div>
+                      <p className="text-[11px] leading-snug" style={{ color: "#cbd5e1" }}>
+                        {bktDisclaimer ||
+                          "Giá trị ước lượng từ tham số khởi đầu BKT, chưa hiệu chỉnh theo dữ liệu thật."}
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 {/* Chỉnh mức độ nắm vững của khái niệm */}

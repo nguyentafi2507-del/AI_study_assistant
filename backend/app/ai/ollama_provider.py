@@ -42,10 +42,23 @@ def _extract_json(content: str) -> Dict[str, Any]:
 class OllamaProvider(BaseLLMProvider):
     """Implement BaseLLMProvider cho Ollama (chạy LLM local)."""
 
-    def __init__(self):
+    def __init__(self, model_name: str | None = None):
         self.client = ollama.AsyncClient(host=settings.OLLAMA_BASE_URL)
-        self.llm_model = settings.OLLAMA_LLM_MODEL
+        self.llm_model = model_name or settings.OLLAMA_LLM_MODEL
         self.embedding_model = settings.OLLAMA_EMBEDDING_MODEL
+        self.last_usage: Dict[str, Any] = {"prompt_eval_count": None, "eval_count": None}
+
+    def _record_usage(self, response: Any) -> None:
+        try:
+            pec = response.get("prompt_eval_count") if isinstance(response, dict) else getattr(response, "prompt_eval_count", None)
+            ec = response.get("eval_count") if isinstance(response, dict) else getattr(response, "eval_count", None)
+            if pec is not None or ec is not None:
+                self.last_usage = {
+                    "prompt_eval_count": int(pec) if pec is not None else None,
+                    "eval_count": int(ec) if ec is not None else None,
+                }
+        except Exception:
+            pass
 
     async def _chat(self, **kwargs):
         """Gọi chat với think=False; nếu thư viện ollama cũ không hỗ trợ thì gọi lại không có."""
@@ -54,17 +67,25 @@ class OllamaProvider(BaseLLMProvider):
         except TypeError:
             return await self.client.chat(**kwargs)
 
+    def _build_options(self, kwargs: Dict[str, Any]) -> Dict[str, Any] | None:
+        opts = dict(kwargs) if kwargs else {}
+        if settings.OLLAMA_NUM_CTX and int(settings.OLLAMA_NUM_CTX) > 0 and "num_ctx" not in opts:
+            opts["num_ctx"] = int(settings.OLLAMA_NUM_CTX)
+        return opts or None
+
     async def generate(self, prompt: str, system_prompt: str = None, **kwargs) -> str:
         messages = []
         if system_prompt:
             messages.append({"role": "system", "content": system_prompt})
         messages.append({"role": "user", "content": prompt})
 
+        self.last_usage = {"prompt_eval_count": None, "eval_count": None}
         response = await self._chat(
             model=self.llm_model,
             messages=messages,
-            options=kwargs or None,
+            options=self._build_options(kwargs),
         )
+        self._record_usage(response)
         return _clean(response["message"]["content"])
 
     async def stream(self, prompt: str, system_prompt: str = None, **kwargs) -> AsyncIterator[str]:
@@ -73,15 +94,17 @@ class OllamaProvider(BaseLLMProvider):
             messages.append({"role": "system", "content": system_prompt})
         messages.append({"role": "user", "content": prompt})
 
+        self.last_usage = {"prompt_eval_count": None, "eval_count": None}
         response = await self._chat(
             model=self.llm_model,
             messages=messages,
-            options=kwargs or None,
+            options=self._build_options(kwargs),
             stream=True,
         )
 
         stripper = ThinkStripper()  # phòng khi model vẫn in khối <think>
         async for part in response:
+            self._record_usage(part)
             piece = stripper.feed(part["message"]["content"] or "")
             if piece:
                 yield piece
@@ -110,10 +133,12 @@ class OllamaProvider(BaseLLMProvider):
         )
         messages.append({"role": "user", "content": prompt + schema_instruction})
 
+        self.last_usage = {"prompt_eval_count": None, "eval_count": None}
         response = await self._chat(
             model=self.llm_model,
             messages=messages,
             format="json",
-            options=kwargs or None,
+            options=self._build_options(kwargs),
         )
+        self._record_usage(response)
         return _extract_json(_clean(response["message"]["content"]))

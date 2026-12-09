@@ -1,0 +1,1808 @@
+{
+  "version": "2.0",
+  "description": "Bộ benchmark v2.0 (Giai đoạn 0.5): 186 chunks trên 3 Workspace (gồm chunk nhiễu gần nghĩa), 36 câu hỏi (30 câu có đáp án trong đó 19 câu diễn đạt khác từ vựng tài liệu, 18 câu công thức LaTeX, 6 câu ngoài tài liệu).",
+  "workspaces": [
+    {
+      "id": "ws_ml",
+      "name": "Machine Learning & Deep Learning",
+      "subject": "AI / Machine Learning",
+      "documents": [
+        {
+          "key": "ml_foundations",
+          "title": "Giao_trinh_Machine_Learning_Co_Ban.pdf",
+          "chunks": [
+            {
+              "chunk_index": 0,
+              "page": 1,
+              "content": "Chương 1: Học có giám sát (Supervised Learning) sử dụng tập dữ liệu có nhãn $(x_i, y_i)$ để học hàm ánh xạ $f: X \\to Y$. Hai bài toán phổ biến nhất là hồi quy (Regression) với đầu ra liên tục và phân loại (Classification) với đầu ra rời rạc."
+            },
+            {
+              "chunk_index": 1,
+              "page": 2,
+              "content": "Hồi quy tuyến tính (Linear Regression) dự đoán $\\hat{y} = w^T x + b$ bằng cách tối thiểu hóa hàm mất mát Mean Squared Error: $L(w, b) = \\frac{1}{N} \\sum_{i=1}^N (y_i - \\hat{y}_i)^2$. Nghiệm đóng theo phương trình chuẩn (Normal Equation) là $w = (X^T X)^{-1} X^T y$."
+            },
+            {
+              "chunk_index": 2,
+              "page": 3,
+              "content": "Thuật toán Gradient Descent cập nhật tham số theo hướng ngược gradient: $\\theta_{t+1} = \\theta_t - \\eta \\nabla_\\theta L(\\theta_t)$, trong đó $\\eta > 0$ là tốc độ học (learning rate). Nếu $\\eta$ quá lớn, quá trình tối ưu có thể dao động mạnh hoặc phân kỳ; nếu $\\eta$ quá nhỏ, hội tụ sẽ rất chậm."
+            },
+            {
+              "chunk_index": 3,
+              "page": 4,
+              "content": "Overfitting xảy ra khi mô hình học quá khớp nhiễu trên tập huấn luyện, dẫn đến sai số train rất thấp nhưng sai số validation cao. Các kỹ thuật giảm overfitting phổ biến gồm L1/L2 Regularization, Dropout, Early Stopping và tăng cường dữ liệu (Data Augmentation)."
+            },
+            {
+              "chunk_index": 4,
+              "page": 5,
+              "content": "Hồi quy Logistic (Logistic Regression) dùng hàm sigmoid $\\sigma(z) = \\frac{1}{1 + e^{-z}}$ để ánh xạ đầu ra vào khoảng $(0, 1)$ biểu diễn xác suất. Hàm mất mát chuẩn cho phân loại nhị phân là Binary Cross-Entropy: $L = -\\frac{1}{N}\\sum [y_i \\log(\\hat{y}_i) + (1-y_i)\\log(1-\\hat{y}_i)]$."
+            },
+            {
+              "chunk_index": 5,
+              "page": 6,
+              "content": "Cây quyết định (Decision Tree) chia nhánh dựa trên độ đo bất thuần khiết như Entropy $H(S) = -\\sum p_c \\log_2 p_c$ hoặc chỉ số Gini $G(S) = 1 - \\sum p_c^2$. Information Gain đo mức giảm Entropy sau khi tách tập dữ liệu theo một thuộc tính."
+            },
+            {
+              "chunk_index": 6,
+              "page": 7,
+              "content": "Random Forest là phương pháp Bagging kết hợp nhiều cây quyết định được huấn luyện trên các mẫu bootstrap và tập con đặc trưng ngẫu nhiên, giúp giảm phương sai (variance) mạnh mà không làm tăng đáng kể độ chệch (bias)."
+            },
+            {
+              "chunk_index": 7,
+              "page": 8,
+              "content": "Đánh giá mô hình phân loại mất cân bằng lớp không nên chỉ dùng Accuracy mà cần dùng Precision, Recall và chỉ số $F_1 = \\frac{2 \\cdot \\text{Precision} \\cdot \\text{Recall}}{\\text{Precision} + \\text{Recall}}$, cùng đường cong ROC-AUC hoặc PR-AUC."
+            },
+            {
+              "chunk_index": 8,
+              "page": 9,
+              "content": "Đánh đổi Bias-Variance (Bias-Variance Tradeoff): sai số kỳ vọng phân tích thành $\\text{Error} = \\text{Bias}^2 + \\text{Variance} + \\sigma^2$ (nhiễu không thể khử). Mô hình quá đơn giản có Bias cao (Underfitting), mô hình quá phức tạp có Variance cao (Overfitting)."
+            },
+            {
+              "chunk_index": 9,
+              "page": 10,
+              "content": "K-Fold Cross-Validation chia tập dữ liệu thành $K$ phần bằng nhau, lần lượt dùng $K-1$ phần để huấn luyện và 1 phần để kiểm định, sau đó lấy trung bình kết quả nhằm ước lượng chính xác hơn khả năng tổng quát hóa."
+            },
+            {
+              "chunk_index": 10,
+              "page": 11,
+              "content": "Bài tập chương 1: Hãy khảo sát ảnh hưởng của tốc độ học (learning rate) trong Gradient Descent trên hàm bậc hai một biến với các giá trị 0.001, 0.01 và 0.5, sau đó vẽ đồ thị hàm mất mát theo số vòng lặp."
+            },
+            {
+              "chunk_index": 11,
+              "page": 12,
+              "content": "Biến thể Stochastic Gradient Descent (SGD) chỉ lấy ngẫu nhiên một mẫu dữ liệu ở mỗi bước cập nhật để giảm chi phí tính toán, tuy nhiên đường đi tối ưu có nhiều nhiễu hơn so với Batch Gradient Descent."
+            },
+            {
+              "chunk_index": 12,
+              "page": 13,
+              "content": "Mini-batch Gradient Descent cân bằng giữa Batch và SGD bằng cách tính gradient trung bình trên từng lô nhỏ kích thước 32, 64 hoặc 128 mẫu, tận dụng tốt khả năng tính toán song song của GPU."
+            },
+            {
+              "chunk_index": 13,
+              "page": 14,
+              "content": "Ghi chú lịch sử: Phương pháp bình phương tối thiểu cho hồi quy tuyến tính được Legendre và Gauss công bố từ đầu thế kỷ 19 nhằm ước lượng quỹ đạo thiên thể từ dữ liệu quan sát có nhiễu."
+            },
+            {
+              "chunk_index": 14,
+              "page": 15,
+              "content": "Bài tập thực hành hồi quy tuyến tính: Cho bảng dữ liệu giá nhà theo diện tích và số phòng ngủ, hãy chuẩn hóa đặc trưng bằng StandardScaler trước khi huấn luyện để tăng tốc hội tụ."
+            },
+            {
+              "chunk_index": 15,
+              "page": 16,
+              "content": "Khi ma trận thiết kế trong hồi quy tuyến tính có đa cộng tuyến mạnh (các cột gần phụ thuộc tuyến tính), việc đảo ma trận trực tiếp dễ mất ổn định số và cần bổ sung thành phần phạt Ridge."
+            },
+            {
+              "chunk_index": 16,
+              "page": 17,
+              "content": "Dấu hiệu nhận biết Underfitting trên đồ thị learning curve: cả sai số huấn luyện lẫn sai số kiểm định đều cao và đi ngang sớm, chứng tỏ mô hình chưa đủ năng lực biểu diễn dữ liệu."
+            },
+            {
+              "chunk_index": 17,
+              "page": 18,
+              "content": "So sánh trực giác L1 (Lasso) và L2 (Ridge): L1 tạo nghiệm thưa bằng cách đưa nhiều trọng số về đúng 0 giúp chọn đặc trưng, còn L2 thu nhỏ đồng đều độ lớn trọng số."
+            },
+            {
+              "chunk_index": 18,
+              "page": 19,
+              "content": "Trong thực tế triển khai phân loại nhị phân, ngưỡng quyết định mặc định 0.5 của xác suất đầu ra có thể được điều chỉnh tăng hoặc giảm tùy theo chi phí sai lầm loại I và loại II."
+            },
+            {
+              "chunk_index": 19,
+              "page": 20,
+              "content": "Hồi quy Softmax (Multinomial Logistic Regression) mở rộng bài toán phân loại nhị phân sang K lớp bằng cách chuẩn hóa vector logit thành phân phối xác suất có tổng bằng 1."
+            },
+            {
+              "chunk_index": 20,
+              "page": 21,
+              "content": "Cắt tỉa cây quyết định (Pruning) gồm tiền cắt tỉa (giới hạn độ sâu max_depth, số mẫu tối thiểu ở lá) và hậu cắt tỉa nhằm tránh cây mọc quá sâu làm giảm khả năng tổng quát hóa."
+            },
+            {
+              "chunk_index": 21,
+              "page": 22,
+              "content": "Trong bài tập về cây quyết định, cần lưu ý rằng thuộc tính có quá nhiều giá trị rời rạc (như mã định danh ID) có thể làm sai lệch tiêu chí chia nhánh nếu không dùng Gain Ratio."
+            },
+            {
+              "chunk_index": 22,
+              "page": 23,
+              "content": "Gradient Boosting (như XGBoost, LightGBM) khác với Bagging ở chỗ huấn luyện các cây yếu tuần tự, mỗi cây mới học cách sửa phần dư sai số của tổ hợp các cây trước đó."
+            },
+            {
+              "chunk_index": 23,
+              "page": 24,
+              "content": "Ma trận nhầm lẫn (Confusion Matrix) cho phân loại nhị phân gồm 4 ô: True Positive (TP), False Positive (FP), False Negative (FN) và True Negative (TN), là cơ sở tính mọi chỉ số đánh giá."
+            },
+            {
+              "chunk_index": 24,
+              "page": 25,
+              "content": "Khi dữ liệu mất cân bằng cực đoan (ví dụ 99% lớp âm và 1% lớp dương trong phát hiện gian lận), kỹ thuật lấy mẫu lại như SMOTE hoặc gán trọng số lớp thường được áp dụng song song với việc chọn thước đo phù hợp."
+            },
+            {
+              "chunk_index": 25,
+              "page": 26,
+              "content": "Tổng quan kiểm định mô hình: Tập dữ liệu thường được tách thành 3 phần độc lập Train / Validation / Test; tuyệt đối không dùng tập Test để tinh chỉnh siêu tham số nhằm tránh rò rỉ dữ liệu."
+            },
+            {
+              "chunk_index": 26,
+              "page": 27,
+              "content": "Phân cụm K-Means thuộc nhóm học không giám sát (Unsupervised Learning), lặp hai bước gán điểm vào tâm cụm gần nhất và cập nhật lại tọa độ tâm cụm cho đến khi hội tụ."
+            },
+            {
+              "chunk_index": 27,
+              "page": 28,
+              "content": "Phân tích thành phần chính (PCA) giảm chiều dữ liệu không giám sát bằng cách chiếu dữ liệu lên các phương có phương sai lớn nhất, giúp giảm nhiễu và tiết kiệm bộ nhớ."
+            },
+            {
+              "chunk_index": 28,
+              "page": 29,
+              "content": "Support Vector Machine (SVM) tìm siêu phẳng phân tách có lề (margin) lớn nhất giữa các lớp, có thể mở rộng cho dữ liệu phi tuyến thông qua Kernel Trick (RBF, Polynomial)."
+            },
+            {
+              "chunk_index": 29,
+              "page": 30,
+              "content": "Checklist ôn thi giữa kỳ Machine Learning: phân biệt học có giám sát và không giám sát, hiểu vai trò hàm mất mát, biết đọc đồ thị train/validation loss và nắm cách đánh giá mô hình phân loại."
+            },
+            {
+              "chunk_index": 30,
+              "page": 31,
+              "content": "Lưu ý về chuẩn hóa dữ liệu (Feature Scaling): các thuật toán dựa trên khoảng cách như KNN, SVM hay tối ưu bằng gradient nhạy cảm với thang đo đặc trưng, trong khi cây quyết định ít bị ảnh hưởng."
+            },
+            {
+              "chunk_index": 31,
+              "page": 32,
+              "content": "Ghi chú thảo luận trên lớp: Khi bài toán phân loại hai lớp mất cân bằng dữ liệu nặng (ví dụ 98% mẫu âm), điểm Accuracy rất dễ đánh lừa người mới vì đoán toàn bộ lớp đa số vẫn đạt 98% dù bỏ sót hoàn toàn lớp hiếm."
+            },
+            {
+              "chunk_index": 32,
+              "page": 33,
+              "content": "Bảng câu hỏi ôn tập tối ưu hóa: Học viên cần giải thích trực quan vì sao chọn bước nhảy học (step size) không phù hợp làm quá trình cập nhật trọng số dao động mạnh quanh điểm cực tiểu hoặc tiến rất chậm."
+            },
+            {
+              "chunk_index": 33,
+              "page": 34,
+              "content": "Ghi chú thực hành kiểm định: Khi điểm số trên tập huấn luyện đạt gần 100% nhưng điểm trên tập kiểm định giảm mạnh, cần kiểm tra độ phức tạp mô hình, kích thước mẫu và các biện pháp điều chuẩn."
+            }
+          ]
+        },
+        {
+          "key": "dl_transformers",
+          "title": "Deep_Learning_va_Transformer.pdf",
+          "chunks": [
+            {
+              "chunk_index": 0,
+              "page": 1,
+              "content": "Thuật toán Lan truyền ngược (Backpropagation) sử dụng quy tắc dây chuyền (Chain Rule) để tính đạo hàm riêng của hàm mất mát theo từng trọng số trong mạng nơ-ron nhiều lớp, từ lớp đầu ra truyền ngược về lớp đầu vào."
+            },
+            {
+              "chunk_index": 1,
+              "page": 2,
+              "content": "Hàm kích hoạt ReLU được định nghĩa là $\\text{ReLU}(x) = \\max(0, x)$. Ưu điểm của ReLU là giảm hiện tượng triệt tiêu đạo hàm (Vanishing Gradient) ở miền dương so với Sigmoid/Tanh, nhưng có thể gặp hiện tượng Dying ReLU khi nơ-ron luôn nhận đầu vào âm."
+            },
+            {
+              "chunk_index": 2,
+              "page": 3,
+              "content": "Batch Normalization chuẩn hóa đầu ra trung gian của mỗi mini-batch theo trung bình $\\mu_B$ và phương sai $\\sigma_B^2$, giúp ổn định phân phối kích hoạt, cho phép dùng learning rate lớn hơn và tăng tốc độ hội tụ."
+            },
+            {
+              "chunk_index": 3,
+              "page": 4,
+              "content": "Bộ tối ưu Adam (Adaptive Moment Estimation) kết hợp ước lượng mô-men bậc nhất $m_t$ (giống Momentum) và mô-men bậc hai $v_t$ (giống RMSProp) kèm hiệu chỉnh độ chệch $\\hat{m}_t = m_t / (1 - \\beta_1^t)$ và $\\hat{v}_t = v_t / (1 - \\beta_2^t)$."
+            },
+            {
+              "chunk_index": 4,
+              "page": 5,
+              "content": "Kiến trúc Transformer loại bỏ hoàn toàn mạng hồi quy RNN và chỉ dùng cơ chế chú ý. Scaled Dot-Product Attention được tính bằng công thức $\\text{Attention}(Q, K, V) = \\text{softmax}\\left(\\frac{Q K^T}{\\sqrt{d_k}}\\right) V$."
+            },
+            {
+              "chunk_index": 5,
+              "page": 6,
+              "content": "Lý do chia cho $\\sqrt{d_k}$ trong Scaled Dot-Product Attention là để ngăn tích vô hướng $Q K^T$ có phương sai quá lớn khi $d_k$ lớn, tránh đẩy hàm softmax vào vùng bão hòa nơi gradient gần bằng 0."
+            },
+            {
+              "chunk_index": 6,
+              "page": 7,
+              "content": "Multi-Head Attention chiếu $Q, K, V$ sang $h$ không gian con khác nhau và tính attention song song, cho phép mô hình đồng thời chú ý đến thông tin từ nhiều không gian biểu diễn và nhiều vị trí khác nhau."
+            },
+            {
+              "chunk_index": 7,
+              "page": 8,
+              "content": "Vì Transformer không có tính tuần tự như RNN, Positional Encoding được cộng vào embedding đầu vào bằng các hàm sin và cos ở các tần số khác nhau để cung cấp thông tin thứ tự vị trí của từng token."
+            },
+            {
+              "chunk_index": 8,
+              "page": 9,
+              "content": "Kết nối phần dư (Residual Connection) $y = F(x) + x$ kết hợp với Layer Normalization giúp truyền gradient trực tiếp qua các tầng sâu trong Transformer, tránh suy giảm hiệu năng khi tăng số tầng."
+            },
+            {
+              "chunk_index": 9,
+              "page": 10,
+              "content": "Dropout trong mạng sâu vô hiệu hóa ngẫu nhiên một tỷ lệ $p$ nơ-ron trong lúc huấn luyện để tránh đồng thích nghi (co-adaptation); khi suy luận (inference), toàn bộ nơ-ron đều hoạt động và trọng số được nhân hệ số phù hợp (hoặc dùng Inverted Dropout)."
+            },
+            {
+              "chunk_index": 10,
+              "page": 11,
+              "content": "Lịch sử mạng nơ-ron sâu: Perceptron một lớp không giải được bài toán XOR phi tuyến; sự kết hợp giữa mạng đa tầng (MLP) và thuật toán tối ưu dựa trên đạo hàm giúp mở ra kỷ nguyên Deep Learning."
+            },
+            {
+              "chunk_index": 11,
+              "page": 12,
+              "content": "Bài tập về hàm kích hoạt: Vẽ đồ thị và so sánh độ dốc của Sigmoid, Tanh, Leaky ReLU và GELU trên đoạn [-5, 5]; nhận xét tốc độ tính toán khi huấn luyện mạng sâu nhiều tầng."
+            },
+            {
+              "chunk_index": 12,
+              "page": 13,
+              "content": "Leaky ReLU và ELU được đề xuất như các biến thể nhằm giữ một độ dốc nhỏ khác 0 ở miền âm, giúp giảm rủi ro nơ-ron bị tắt hoàn toàn trong quá trình huấn luyện dài."
+            },
+            {
+              "chunk_index": 13,
+              "page": 14,
+              "content": "Layer Normalization khác với Batch Normalization ở chỗ chuẩn hóa trên chiều đặc trưng của từng mẫu độc lập thay vì trên cả mini-batch, do đó rất phù hợp với dữ liệu chuỗi và Transformer."
+            },
+            {
+              "chunk_index": 14,
+              "page": 15,
+              "content": "So sánh các bộ tối ưu hiện đại: SGD với Momentum thường tổng quát hóa tốt trên bài toán ảnh lớn, trong khi AdamW tách phần weight decay khỏi bước cập nhật thích ứng nên là tiêu chuẩn khi huấn luyện Transformer."
+            },
+            {
+              "chunk_index": 15,
+              "page": 16,
+              "content": "Tổng quan lịch sử cơ chế chú ý (Attention): Trước Transformer, Bahdanau Attention và Luong Attention được gắn vào kiến trúc Encoder-Decoder RNN để giảm nút thắt cổ chai khi dịch câu dài."
+            },
+            {
+              "chunk_index": 16,
+              "page": 17,
+              "content": "Cross-Attention trong bộ giải mã (Decoder) của Transformer lấy truy vấn Q từ tầng trước của Decoder, còn khóa K và giá trị V lấy từ đầu ra của Encoder để căn chỉnh hai chuỗi nguồn và đích."
+            },
+            {
+              "chunk_index": 17,
+              "page": 18,
+              "content": "Masked Self-Attention che các token ở tương lai bằng cách cộng âm vô cùng trước bước softmax, đảm bảo mô hình ngôn ngữ tự hồi quy chỉ nhìn thấy ngữ cảnh bên trái khi dự đoán từ tiếp theo."
+            },
+            {
+              "chunk_index": 18,
+              "page": 19,
+              "content": "Độ phức tạp tính toán và bộ nhớ của cơ chế tự chú ý chuẩn tăng bậc hai $O(n^2)$ theo độ dài chuỗi $n$, thúc đẩy nhiều nghiên cứu tối ưu như FlashAttention và Sparse Attention."
+            },
+            {
+              "chunk_index": 19,
+              "page": 20,
+              "content": "Bài tập Transformer: Cho ma trận Q, K, V kích thước 4x8, hãy kiểm tra kích thước đầu ra sau phép nhân ma trận và giải thích vai trò của ma trận trọng số chiếu tuyến tính ở mỗi head."
+            },
+            {
+              "chunk_index": 20,
+              "page": 21,
+              "content": "Một số kiến trúc Transformer hiện đại thay thế mã hóa vị trí sin/cos cố định bằng mã hóa vị trí tương đối (Relative Positional Encoding) hoặc RoPE (Rotary Position Embedding) để ngoại suy độ dài tốt hơn."
+            },
+            {
+              "chunk_index": 21,
+              "page": 22,
+              "content": "Trong khối Feed-Forward Network (FFN) của từng tầng Transformer, mỗi vị trí token đi qua hai lớp tuyến tính kèm hàm kích hoạt phi tuyến độc lập nhau nhằm tăng dung lượng biểu diễn."
+            },
+            {
+              "chunk_index": 22,
+              "page": 23,
+              "content": "Mạng tích chập CNN dùng bộ lọc trượt chia sẻ trọng số giúp bảo toàn cấu trúc không gian của ảnh, kết hợp tầng Pooling để giảm kích thước bản đồ đặc trưng và tăng tính bất biến tịnh tiến."
+            },
+            {
+              "chunk_index": 23,
+              "page": 24,
+              "content": "Mạng hồi quy LSTM và GRU bổ sung các cổng quên (forget gate), cổng vào và cổng ra để kiểm soát dòng chảy trạng thái ẩn, khắc phục phần nào khó khăn khi học phụ thuộc xa của RNN cơ bản."
+            },
+            {
+              "chunk_index": 24,
+              "page": 25,
+              "content": "Khởi tạo trọng số đúng cách (Xavier/Glorot cho Tanh/Sigmoid, He/Kaiming cho ReLU) giúp giữ phương sai tín hiệu ổn định qua nhiều tầng ngay từ epoch đầu tiên."
+            },
+            {
+              "chunk_index": 25,
+              "page": 26,
+              "content": "Kỹ thuật Gradient Clipping cắt ngưỡng chuẩn của vector gradient khi vượt quá một giá trị cho trước, ngăn hiện tượng bùng nổ gradient (Exploding Gradient) trong mạng sâu và chuỗi dài."
+            },
+            {
+              "chunk_index": 26,
+              "page": 27,
+              "content": "Học chuyển giao (Transfer Learning) tận dụng trọng số đã tiền huấn luyện trên tập dữ liệu lớn rồi tinh chỉnh (fine-tuning) trên tác vụ mục tiêu, giúp giảm mạnh nhu cầu dữ liệu gán nhãn."
+            },
+            {
+              "chunk_index": 27,
+              "page": 28,
+              "content": "Kỹ thuật LoRA (Low-Rank Adaptation) đóng băng trọng số gốc của mô hình lớn và chỉ huấn luyện hai ma trận hạng thấp song song, giúp tiết kiệm đáng kể VRAM khi tinh chỉnh."
+            },
+            {
+              "chunk_index": 28,
+              "page": 29,
+              "content": "Label Smoothing thay thế nhãn cứng 0/1 bằng phân phối mềm hơn một chút để mô hình không quá tự tin vào dự đoán của mình, cải thiện hiệu chuẩn xác suất."
+            },
+            {
+              "chunk_index": 29,
+              "page": 30,
+              "content": "Ghi chú thực hành PyTorch: Luôn gọi `model.eval()` và `torch.no_grad()` khi đánh giá để tắt Dropout, cố định thống kê BatchNorm và không lưu đồ thị tính toán đạo hàm."
+            },
+            {
+              "chunk_index": 30,
+              "page": 31,
+              "content": "Tóm tắt chương Deep Learning: Hiểu sự phối hợp giữa hàm kích hoạt, chuẩn hóa, kết nối tắt, tối ưu hóa thích ứng và cơ chế chú ý giúp xây dựng và gỡ lỗi mạng nơ-ron hiệu quả."
+            },
+            {
+              "chunk_index": 31,
+              "page": 32,
+              "content": "Câu hỏi thảo luận về hàm kích hoạt: So sánh hành vi của các hàm phi tuyến phổ biến khi đầu vào mang giá trị âm hoặc quá lớn, đặc biệt chú ý hiện tượng nơ-ron ngừng cập nhật trọng số trong mạng sâu."
+            },
+            {
+              "chunk_index": 32,
+              "page": 33,
+              "content": "Ghi chú ôn tập Transformer: Vì kiến trúc tự chú ý xử lý song song toàn bộ các token cùng lúc thay vì đọc tuần tự từng từ một như mạng hồi quy, thứ tự đứng trước sau của từ phải được bổ sung riêng ở đầu vào."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ws_math",
+      "name": "Giải tích & Đại số tuyến tính",
+      "subject": "Toán cao cấp",
+      "documents": [
+        {
+          "key": "calculus_1",
+          "title": "Giai_tich_1_Dao_ham_Tich_phan.pdf",
+          "chunks": [
+            {
+              "chunk_index": 0,
+              "page": 1,
+              "content": "Định nghĩa đạo hàm tại điểm $x_0$: $f'(x_0) = \\lim_{h \\to 0} \\frac{f(x_0 + h) - f(x_0)}{h}$ nếu giới hạn hữu hạn này tồn tại. Ý nghĩa hình học của $f'(x_0)$ là hệ số góc của tiếp tuyến đồ thị tại điểm $(x_0, f(x_0))$."
+            },
+            {
+              "chunk_index": 1,
+              "page": 2,
+              "content": "Quy tắc L'Hôpital dùng để khử dạng vô định $\\frac{0}{0}$ hoặc $\\frac{\\infty}{\\infty}$: nếu $\\lim_{x \\to a} \\frac{f'(x)}{g'(x)} = L$ tồn tại thì $\\lim_{x \\to a} \\frac{f(x)}{g(x)} = L$."
+            },
+            {
+              "chunk_index": 2,
+              "page": 3,
+              "content": "Công thức tích phân từng phần (Integration by Parts): $\\int u \\, dv = u v - \\int v \\, du$. Kỹ thuật này đặc biệt hiệu quả với tích của đa thức và hàm mũ/lượng giác như $\\int x e^x dx$."
+            },
+            {
+              "chunk_index": 3,
+              "page": 4,
+              "content": "Định lý cơ bản của Giải tích (Fundamental Theorem of Calculus): nếu $F$ là một nguyên hàm của hàm liên tục $f$ trên $[a, b]$ thì $\\int_a^b f(x)\\,dx = F(b) - F(a)$."
+            },
+            {
+              "chunk_index": 4,
+              "page": 5,
+              "content": "Khai triển Taylor của hàm khả vi vô hạn quanh $x_0$ là $f(x) = \\sum_{n=0}^{\\infty} \\frac{f^{(n)}(x_0)}{n!}(x - x_0)^n$. Khi $x_0 = 0$, khai triển này gọi là chuỗi Maclaurin, ví dụ $e^x = \\sum_{n=0}^{\\infty} \\frac{x^n}{n!}$."
+            },
+            {
+              "chunk_index": 5,
+              "page": 6,
+              "content": "Định lý giá trị trung bình Lagrange (Mean Value Theorem): nếu $f$ liên tục trên $[a, b]$ và khả vi trên $(a, b)$ thì tồn tại ít nhất một điểm $c \\in (a, b)$ sao cho $f'(c) = \\frac{f(b) - f(a)}{b - a}$."
+            },
+            {
+              "chunk_index": 6,
+              "page": 7,
+              "content": "Chuỗi hình học $\\sum_{n=0}^{\\infty} a r^n$ hội tụ khi và chỉ khi $|r| < 1$, và tổng của nó bằng $S = \\frac{a}{1 - r}$. Nếu $|r| \\ge 1$ (với $a \\ne 0$) thì chuỗi phân kỳ."
+            },
+            {
+              "chunk_index": 7,
+              "page": 8,
+              "content": "Đạo hàm hàm hợp (Chain Rule): nếu $y = f(g(x))$ thì $\\frac{dy}{dx} = f'(g(x)) \\cdot g'(x)$. Ví dụ đạo hàm của $\\sin(x^2)$ là $2x \\cos(x^2)$."
+            },
+            {
+              "chunk_index": 8,
+              "page": 9,
+              "content": "Tích phân suy rộng loại 1 có cận vô cực được định nghĩa qua giới hạn: $\\int_a^{\\infty} f(x)\\,dx = \\lim_{t \\to \\infty} \\int_a^t f(x)\\,dx$. Chuỗi $p$-tích phân $\\int_1^{\\infty} \\frac{1}{x^p} dx$ hội tụ khi $p > 1$."
+            },
+            {
+              "chunk_index": 9,
+              "page": 10,
+              "content": "Tiêu chuẩn cực trị bậc hai cho hàm một biến: nếu $f'(x_0) = 0$ và $f''(x_0) > 0$ thì $x_0$ là điểm cực tiểu địa phương; nếu $f''(x_0) < 0$ thì $x_0$ là điểm cực đại địa phương."
+            },
+            {
+              "chunk_index": 10,
+              "page": 11,
+              "content": "Ôn tập giới hạn hàm số: Một hàm số $f$ liên tục tại $x_0$ khi $\\lim_{x \\to x_0} f(x) = f(x_0)$. Khả vi tại một điểm luôn kéo theo liên tục tại điểm đó, nhưng chiều ngược lại không đúng (ví dụ $|x|$ tại 0)."
+            },
+            {
+              "chunk_index": 11,
+              "page": 12,
+              "content": "Bài tập đạo hàm: Tính đạo hàm của các hàm đa thức, hàm hữu tỷ và hàm lượng giác cơ bản bằng quy tắc tổng, tích, thương; kiểm tra lại bằng ý nghĩa độ dốc đồ thị."
+            },
+            {
+              "chunk_index": 12,
+              "page": 13,
+              "content": "Lưu ý khi dùng quy tắc L'Hôpital: Phải kiểm tra chắc chắn biểu thức đang ở dạng vô định thích hợp trước khi lấy đạo hàm tử và mẫu; với dạng $0 \\cdot \\infty$ cần biến đổi về phân thức trước."
+            },
+            {
+              "chunk_index": 13,
+              "page": 14,
+              "content": "Bài tập giới hạn vô định: Dùng khai triển tương đương vô cùng bé hoặc quy tắc L'Hôpital để tính các giới hạn chứa hàm logarit, hàm mũ và hàm lượng giác khi biến tiến về 0 hoặc vô cực."
+            },
+            {
+              "chunk_index": 14,
+              "page": 15,
+              "content": "Kỹ thuật đổi biến số trong tích phân (Substitution Rule) là phép đảo ngược của quy tắc đạo hàm hàm hợp, giúp đưa tích phân phức tạp về dạng nguyên hàm bảng cơ bản."
+            },
+            {
+              "chunk_index": 15,
+              "page": 16,
+              "content": "Bài tập tích phân: So sánh khi nào nên dùng phép đổi biến số, khi nào dùng tích phân từng phần và cách chọn thứ tự ưu tiên chọn $u$ theo quy tắc LIATE (Logarit, Inverse trig, Algebraic, Trig, Exponential)."
+            },
+            {
+              "chunk_index": 16,
+              "page": 17,
+              "content": "Tổng Riemann xấp xỉ diện tích dưới đường cong bằng tổng diện tích các hình chữ nhật mỏng; khi độ rộng phân hoạch tiến về 0, giới hạn của tổng Riemann cho ra tích phân xác định."
+            },
+            {
+              "chunk_index": 17,
+              "page": 18,
+              "content": "Định lý Rolle là trường hợp đặc biệt của định lý giá trị trung bình khi $f(a) = f(b)$, khẳng định tồn tại ít nhất một điểm dừng trong khoảng mở có tiếp tuyến nằm ngang."
+            },
+            {
+              "chunk_index": 18,
+              "page": 19,
+              "content": "Định lý giá trị trung bình Cauchy tổng quát hóa kết quả của Lagrange cho hai hàm số đồng thời trên đoạn đóng, và chính là nền tảng để chứng minh quy tắc L'Hôpital."
+            },
+            {
+              "chunk_index": 19,
+              "page": 20,
+              "content": "Bài tập chuỗi số: Phân biệt sự hội tụ của chuỗi điều hòa $\\sum \\frac{1}{n}$ (phân kỳ) với các chuỗi $p$-series hội tụ; kiểm tra điều kiện cần $\\lim a_n = 0$ trước khi áp dụng tiêu chuẩn khác."
+            },
+            {
+              "chunk_index": 20,
+              "page": 21,
+              "content": "Tiêu chuẩn tỷ số D'Alembert (Ratio Test) và tiêu chuẩn căn Cauchy (Root Test) thường được dùng để tìm bán kính hội tụ của chuỗi lũy thừa và chuỗi chứa giai thừa."
+            },
+            {
+              "chunk_index": 21,
+              "page": 22,
+              "content": "Sai số phần dư Lagrange trong xấp xỉ đa thức Taylor cho phép đánh giá cận trên của sai số cắt cụt khi chỉ giữ lại $n$ số hạng đầu tiên của chuỗi."
+            },
+            {
+              "chunk_index": 22,
+              "page": 23,
+              "content": "Ứng dụng tích phân xác định trong hình học: Tính diện tích miền phẳng giới hạn bởi hai đường cong, thể tích vật thể tròn xoay bằng phương pháp đĩa/vòng đệm và độ dài cung phẳng."
+            },
+            {
+              "chunk_index": 23,
+              "page": 24,
+              "content": "Tích phân suy rộng loại 2 xuất hiện khi hàm dưới dấu tích phân có tiệm cận đứng (không bị chặn) tại một đầu mút hoặc một điểm nằm bên trong đoạn lấy tích phân."
+            },
+            {
+              "chunk_index": 24,
+              "page": 25,
+              "content": "Khảo sát tính lồi lõm và điểm uốn của đồ thị hàm số dựa vào dấu của đạo hàm cấp hai; điểm uốn là nơi đồ thị chuyển từ lõm sang lồi hoặc ngược lại."
+            },
+            {
+              "chunk_index": 25,
+              "page": 26,
+              "content": "Phương pháp Newton-Raphson tìm nghiệm gần đúng của phương trình $f(x) = 0$ bằng lặp tiếp tuyến $x_{n+1} = x_n - f(x_n)/f'(x_n)$, hội tụ bậc hai khi điểm khởi đầu đủ gần nghiệm."
+            },
+            {
+              "chunk_index": 26,
+              "page": 27,
+              "content": "Đạo hàm riêng và vector gradient mở rộng khái niệm tốc độ biến thiên sang hàm nhiều biến, chỉ ra hướng tăng nhanh nhất của hàm số trong không gian nhiều chiều."
+            },
+            {
+              "chunk_index": 27,
+              "page": 28,
+              "content": "Tích phân bội hai trên miền chữ nhật được tính thành tích phân lặp theo định lý Fubini, thường dùng để tính thể tích dưới mặt cong hoặc khối lượng bản phẳng có mật độ biến thiên."
+            },
+            {
+              "chunk_index": 28,
+              "page": 29,
+              "content": "Phương trình vi phân tách biến cấp một giải bằng cách gom toàn bộ biến $y$ về một vế, biến $x$ về vế còn lại rồi lấy nguyên hàm hai vế kèm hằng số tích phân $C$."
+            },
+            {
+              "chunk_index": 29,
+              "page": 30,
+              "content": "Bảng công thức nguyên hàm cơ bản cần nhớ: hàm lũy thừa, hàm mũ, hàm $1/x$ cho ra $\\ln|x|$, cùng các hàm lượng giác $\\sin x, \\cos x$ và dạng $\\arctan x$."
+            },
+            {
+              "chunk_index": 30,
+              "page": 31,
+              "content": "Checklist ôn tập Giải tích 1: thành thạo các dạng vô định, nắm vững mối liên hệ giữa đạo hàm và tích phân, kiểm tra hội tụ chuỗi và giải bài toán cực trị có điều kiện biên."
+            },
+            {
+              "chunk_index": 31,
+              "page": 32,
+              "content": "Ghi chú bài giảng về chuỗi vô hạn: Khi khảo sát một tổng vô hạn các số hạng có tỷ số giữa hai số hạng liên tiếp không đổi, cần kiểm tra điều kiện độ lớn công bội trước khi kết luận tổng có giá trị hữu hạn hay phân kỳ."
+            },
+            {
+              "chunk_index": 32,
+              "page": 33,
+              "content": "Bài tập hình học giải tích: Vẽ đồ thị hàm bậc ba và đường thẳng tiếp xúc tại một điểm cho trước; minh họa bằng hình vẽ sự thay đổi của độ dốc dây cung khi khoảng cách hai điểm tiến dần về 0."
+            }
+          ]
+        },
+        {
+          "key": "linear_algebra",
+          "title": "Dai_so_Tuyen_tinh_Ung_dung.pdf",
+          "chunks": [
+            {
+              "chunk_index": 0,
+              "page": 1,
+              "content": "Không gian vector $V$ trên trường $\\mathbb{R}$ gồm tập các vector cùng hai phép toán cộng vector và nhân vô hướng thỏa mãn 8 tiên đề. Một tập sinh độc lập tuyến tính được gọi là cơ sở (basis) của $V$."
+            },
+            {
+              "chunk_index": 1,
+              "page": 2,
+              "content": "Định thức (Determinant) của ma trận vuông $2 \\times 2$ dạng $A = \\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}$ là $\\det(A) = ad - bc$. Ma trận $A$ khả nghịch khi và chỉ khi $\\det(A) \\ne 0$."
+            },
+            {
+              "chunk_index": 2,
+              "page": 3,
+              "content": "Trị riêng (Eigenvalue) $\\lambda$ và vector riêng (Eigenvector) $v \\ne 0$ của ma trận vuông $A$ thỏa mãn $A v = \\lambda v$. Để tìm $\\lambda$, ta giải phương trình đặc trưng $\\det(A - \\lambda I) = 0$."
+            },
+            {
+              "chunk_index": 3,
+              "page": 4,
+              "content": "Phân tích giá trị kỳ dị (SVD — Singular Value Decomposition) biểu diễn mọi ma trận thực $A_{m \\times n}$ dưới dạng $A = U \\Sigma V^T$, trong đó $U$ và $V$ là các ma trận trực giao và $\\Sigma$ là ma trận đường chéo chứa các giá trị kỳ dị không âm."
+            },
+            {
+              "chunk_index": 4,
+              "page": 5,
+              "content": "Bất đẳng thức Cauchy-Schwarz trong không gian tích trong phát biểu rằng $|\\langle u, v \\rangle| \\le \\|u\\| \\|v\\|$ với mọi vector $u, v$. Dấu bằng xảy ra khi và chỉ khi $u$ và $v$ phụ thuộc tuyến tính."
+            },
+            {
+              "chunk_index": 5,
+              "page": 6,
+              "content": "Định lý Hạng-Số khuyết (Rank-Nullity Theorem): với ánh xạ tuyến tính $T: V \\to W$ trên không gian hữu hạn chiều, ta luôn có $\\text{rank}(T) + \\text{nullity}(T) = \\dim(V)$."
+            },
+            {
+              "chunk_index": 6,
+              "page": 7,
+              "content": "Thuật toán trực giao hóa Gram-Schmidt biến một cơ sở độc lập tuyến tính $\\{v_1, \\dots, v_k\\}$ thành một cơ sở trực giao (hoặc trực chuẩn) bằng cách trừ đi hình chiếu lên các vector đã trực giao trước đó."
+            },
+            {
+              "chunk_index": 7,
+              "page": 8,
+              "content": "Ma trận đối xứng thực $A = A^T$ luôn có tất cả các trị riêng là số thực và luôn chéo hóa trực giao được: $A = Q \\Lambda Q^T$ (Định lý Phổ — Spectral Theorem)."
+            },
+            {
+              "chunk_index": 8,
+              "page": 9,
+              "content": "Ma trận xác định dương (Positive Definite) là ma trận đối xứng $A$ thỏa mãn $x^T A x > 0$ với mọi vector $x \\ne 0$, tương đương với việc mọi trị riêng của $A$ đều dương."
+            },
+            {
+              "chunk_index": 9,
+              "page": 10,
+              "content": "Phép chiếu trực giao của vector $b$ lên đường thẳng sinh bởi vector $a \\ne 0$ là $\\text{proj}_a(b) = \\frac{a^T b}{a^T a} a$. Sai số chiếu $e = b - \\text{proj}_a(b)$ luôn vuông góc với $a$."
+            },
+            {
+              "chunk_index": 10,
+              "page": 11,
+              "content": "Phép khử Gauss-Jordan đưa ma trận mở rộng về dạng bậc thang rút gọn (RREF) để giải hệ phương trình tuyến tính và xác định số nghiệm (duy nhất, vô số nghiệm hay vô nghiệm)."
+            },
+            {
+              "chunk_index": 11,
+              "page": 12,
+              "content": "Hạng của ma trận (Rank) bằng số cột trụ (pivot) sau khi khử Gauss, đồng thời bằng số chiều của không gian cột và không gian hàng."
+            },
+            {
+              "chunk_index": 12,
+              "page": 13,
+              "content": "Bài tập định thức: Tính định thức ma trận cỡ 3x3 bằng khai triển Laplace theo hàng hoặc cột chứa nhiều số 0 nhất; ghi nhớ rằng đổi chỗ hai hàng làm đổi dấu định thức."
+            },
+            {
+              "chunk_index": 13,
+              "page": 14,
+              "content": "Tính chất định thức: $\\det(AB) = \\det(A)\\det(B)$ và $\\det(A^T) = \\det(A)$; phép cộng bội của một hàng vào hàng khác không làm thay đổi giá trị định thức."
+            },
+            {
+              "chunk_index": 14,
+              "page": 15,
+              "content": "Bài tập trị riêng: Giải đa thức bậc hai và bậc ba từ ma trận cỡ nhỏ, tìm không gian riêng tương ứng với mỗi trị riêng và kiểm tra điều kiện đủ để ma trận chéo hóa được."
+            },
+            {
+              "chunk_index": 15,
+              "page": 16,
+              "content": "Tổng các trị riêng của ma trận vuông bằng vết ma trận (Trace — tổng đường chéo chính), còn tích các trị riêng bằng định thức của ma trận đó."
+            },
+            {
+              "chunk_index": 16,
+              "page": 17,
+              "content": "Ứng dụng của phân tích ma trận trong nén ảnh và hệ gợi ý: Giữ lại $k$ thành phần lớn nhất tạo xấp xỉ hạng thấp tối ưu theo chuẩn Frobenius (định lý Eckart-Young)."
+            },
+            {
+              "chunk_index": 17,
+              "page": 18,
+              "content": "Phân tích QR tách ma trận thành tích của ma trận có các cột trực chuẩn $Q$ và ma trận tam giác trên $R$, được xây dựng trực tiếp từ quá trình trực giao hóa và rất ổn định khi giải bài toán bình phương tối thiểu."
+            },
+            {
+              "chunk_index": 18,
+              "page": 19,
+              "content": "Phân tích LU tách ma trận vuông thành ma trận tam giác dưới $L$ và tam giác trên $U$, giúp giải nhanh nhiều hệ phương trình có cùng ma trận hệ số nhưng khác vế phải."
+            },
+            {
+              "chunk_index": 19,
+              "page": 20,
+              "content": "Trong không gian Euclid, tích vô hướng chuẩn của hai vector liên hệ với góc $\\theta$ giữa chúng qua công thức $\\langle u, v \\rangle = \\|u\\|\\|v\\|\\cos\\theta$; hai vector trực giao khi tích vô hướng bằng 0."
+            },
+            {
+              "chunk_index": 20,
+              "page": 21,
+              "content": "Chuẩn vector $L_1$, $L_2$ (Euclid) và $L_\\infty$ đo độ lớn vector theo các góc nhìn hình học khác nhau và đều thỏa mãn bất đẳng thức tam giác $\\|u + v\\| \\le \\|u\\| + \\|v\\|$."
+            },
+            {
+              "chunk_index": 21,
+              "page": 22,
+              "content": "Hạt nhân (Kernel / Null Space) của ánh xạ tuyến tính gồm toàn bộ vector bị ánh xạ về vector không, còn ảnh (Image / Range) là tập hợp mọi đầu ra đạt được."
+            },
+            {
+              "chunk_index": 22,
+              "page": 23,
+              "content": "Ánh xạ tuyến tính giữa hai không gian hữu hạn chiều là đơn ánh khi và chỉ khi hạt nhân chỉ gồm vector không, và là đẳng cấu khi ma trận biểu diễn của nó vuông và khả nghịch."
+            },
+            {
+              "chunk_index": 23,
+              "page": 24,
+              "content": "Ma trận trực giao $Q$ thỏa mãn $Q^T Q = I$, nghĩa là ma trận nghịch đảo chính bằng ma trận chuyển vị $Q^{-1} = Q^T$, giúp bảo toàn độ dài và góc của mọi vector."
+            },
+            {
+              "chunk_index": 24,
+              "page": 25,
+              "content": "Dạng toàn phương $q(x) = x^T A x$ được phân loại thành xác định dương, nửa xác định dương, xác định âm hoặc không xác định dựa trên dấu các trị riêng hoặc tiêu chuẩn Sylvester."
+            },
+            {
+              "chunk_index": 25,
+              "page": 26,
+              "content": "Cholesky Decomposition áp dụng riêng cho ma trận đối xứng xác định dương, tách $A = L L^T$ với chi phí tính toán chỉ bằng một nửa so với phân tích LU thông thường."
+            },
+            {
+              "chunk_index": 26,
+              "page": 27,
+              "content": "Bài toán bình phương tối thiểu (Least Squares) khi hệ $Ax = b$ vô nghiệm tìm nghiệm xấp xỉ $\\hat{x}$ sao cho sai số $\\|Ax - b\\|_2$ nhỏ nhất bằng cách chiếu $b$ lên không gian cột của $A$."
+            },
+            {
+              "chunk_index": 27,
+              "page": 28,
+              "content": "Định lý Cayley-Hamilton khẳng định mọi ma trận vuông đều là nghiệm của chính đa thức đặc trưng của nó, hữu ích khi tính lũy thừa bậc cao của ma trận."
+            },
+            {
+              "chunk_index": 28,
+              "page": 29,
+              "content": "Chuỗi Markov rời rạc mô tả quá trình chuyển trạng thái qua ma trận chuyển xác suất có tổng mỗi cột bằng 1; phân phối dừng tương ứng với vector riêng ứng với trị riêng $\\lambda = 1$."
+            },
+            {
+              "chunk_index": 29,
+              "page": 30,
+              "content": "Tích có hướng (Cross Product) trong không gian 3 chiều $\\mathbb{R}^3$ tạo ra một vector vuông góc với cả hai vector thành phần, có độ dài bằng diện tích hình bình hành sinh bởi chúng."
+            },
+            {
+              "chunk_index": 30,
+              "page": 31,
+              "content": "Checklist ôn tập Đại số tuyến tính: thành thạo khử Gauss, hiểu không gian con cơ bản của ma trận, phân biệt các phép phân tích LU/QR/Chéo hóa/SVD và ý nghĩa hình học của phép chiếu."
+            },
+            {
+              "chunk_index": 31,
+              "page": 32,
+              "content": "Bài tập chứng minh bất đẳng thức vector: Từ tính chất không âm của tích trong và độ dài vector trong không gian Euclid, hãy kiểm tra mối liên hệ giữa độ lớn tích vô hướng hai vector và tích độ dài của chúng."
+            },
+            {
+              "chunk_index": 32,
+              "page": 33,
+              "content": "Ghi chú ôn thi về phân rã ma trận: Trong nhiều ứng dụng khoa học dữ liệu với ma trận chữ nhật không vuông, không thể chéo hóa trực tiếp mà cần dùng phép phân rã thành hai ma trận trực giao kẹp giữa một ma trận đường chéo."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ws_sys",
+      "name": "Mạng máy tính & Hệ điều hành",
+      "subject": "Khoa học máy tính",
+      "documents": [
+        {
+          "key": "computer_networks",
+          "title": "Mang_May_Tinh_TCP_IP.pdf",
+          "chunks": [
+            {
+              "chunk_index": 0,
+              "page": 1,
+              "content": "Mô hình OSI gồm 7 tầng từ thấp đến cao: Physical, Data Link, Network, Transport, Session, Presentation và Application. Mô hình TCP/IP thực tế gom gọn thành 4 tầng: Link, Internet, Transport và Application."
+            },
+            {
+              "chunk_index": 1,
+              "page": 2,
+              "content": "Bắt tay 3 bước TCP (Three-Way Handshake) thiết lập kết nối đáng tin cậy qua 3 gói tin: Client gửi SYN, Server phản hồi SYN-ACK, và Client gửi lại ACK để hoàn tất kết nối song công."
+            },
+            {
+              "chunk_index": 2,
+              "page": 3,
+              "content": "Khác biệt giữa TCP và UDP: TCP hướng kết nối, đảm bảo thứ tự, kiểm soát luồng và kiểm soát tắc nghẽn; UDP không kết nối, tiêu đề nhẹ 8 byte, độ trễ thấp, phù hợp cho DNS, VoIP và streaming thời gian thực."
+            },
+            {
+              "chunk_index": 3,
+              "page": 4,
+              "content": "Kiểm soát tắc nghẽn TCP (Congestion Control) gồm giai đoạn Slow Start (tăng cửa sổ tắc nghẽn cwnd theo hàm mũ mỗi RTT cho đến ngưỡng ssthresh) và Congestion Avoidance (tăng tuyến tính 1 MSS mỗi RTT)."
+            },
+            {
+              "chunk_index": 4,
+              "page": 5,
+              "content": "Giao thức DNS (Domain Name System) phân giải tên miền thành địa chỉ IP thông qua hệ thống phân cấp: Root Server → TLD Server (.com, .vn) → Authoritative Name Server, mặc định dùng cổng 53."
+            },
+            {
+              "chunk_index": 5,
+              "page": 6,
+              "content": "Giao thức ARP (Address Resolution Protocol) ánh xạ địa chỉ IP (tầng Network) sang địa chỉ MAC vật lý (tầng Data Link) trong cùng một mạng cục bộ LAN bằng gói tin broadcast ARP Request."
+            },
+            {
+              "chunk_index": 6,
+              "page": 7,
+              "content": "HTTP/2 cải thiện hiệu năng so với HTTP/1.1 nhờ ghép kênh (Multiplexing) nhiều luồng trên cùng 1 kết nối TCP, nén tiêu đề HPACK và truyền khung nhị phân, giúp giảm lỗi Head-of-Line blocking ở tầng ứng dụng."
+            },
+            {
+              "chunk_index": 7,
+              "page": 8,
+              "content": "Giao thức TLS (Transport Layer Security) mã hóa lưu lượng HTTPS bằng cách dùng mật mã khóa công khai (RSA/ECDHE) trong bước bắt tay để thỏa thuận khóa phiên đối xứng (AES-GCM) nhằm tăng tốc truyền dữ liệu."
+            },
+            {
+              "chunk_index": 8,
+              "page": 9,
+              "content": "Định tuyến trạng thái liên kết (Link-State Routing như OSPF) dùng thuật toán Dijkstra để tính đường đi ngắn nhất từ bản đồ toàn mạng, trong khi Distance-Vector (như RIP) dùng thuật toán Bellman-Ford."
+            },
+            {
+              "chunk_index": 9,
+              "page": 10,
+              "content": "CIDR (Classless Inter-Domain Routing) biểu diễn dải IP dưới dạng a.b.c.d/x, trong đó x là số bit phần mạng (network prefix). Ví dụ mạng /24 có $2^{32-24} - 2 = 254$ địa chỉ host khả dụng."
+            },
+            {
+              "chunk_index": 10,
+              "page": 11,
+              "content": "So sánh thiết bị mạng theo tầng: Hub hoạt động ở tầng Physical, Switch ở tầng Data Link dựa trên bảng địa chỉ MAC, còn Router ở tầng Network dựa trên bảng định tuyến IP."
+            },
+            {
+              "chunk_index": 11,
+              "page": 12,
+              "content": "Đóng kết nối TCP dùng quy trình bắt tay 4 bước (Four-Way Handshake) với các cờ FIN và ACK để mỗi phía đóng độc lập kênh truyền của mình, kèm trạng thái chờ TIME_WAIT."
+            },
+            {
+              "chunk_index": 12,
+              "page": 13,
+              "content": "Kiểm soát luồng TCP (Flow Control) dùng trường Receive Window (rwnd) trong tiêu đề TCP để bên gửi không truyền dữ liệu nhanh hơn khả năng đọc bộ đệm của bên nhận."
+            },
+            {
+              "chunk_index": 13,
+              "page": 14,
+              "content": "So sánh kiểm soát luồng và kiểm soát tắc nghẽn: Flow Control bảo vệ bộ đệm của bên nhận (end-to-end), trong khi Congestion Control bảo vệ hạ tầng router trung gian khỏi quá tải gói tin."
+            },
+            {
+              "chunk_index": 14,
+              "page": 15,
+              "content": "Cơ chế Fast Retransmit và Fast Recovery trong TCP Reno phản ứng khi nhận được 3 gói Duplicate ACK liên tiếp, giảm cửa sổ tắc nghẽn xuống một nửa thay vì đặt lại về 1 MSS như khi timeout."
+            },
+            {
+              "chunk_index": 15,
+              "page": 16,
+              "content": "Bài tập thực hành mạng: Phân tích file bắt gói tin Wireshark để quan sát số thứ tự (Sequence Number), số xác nhận (ACK Number) và kích thước cửa sổ trong một phiên truy cập web."
+            },
+            {
+              "chunk_index": 16,
+              "page": 17,
+              "content": "Bản ghi DNS phổ biến gồm bản ghi A (ánh xạ sang IPv4), AAAA (IPv6), CNAME (bí danh tên miền), MX (máy chủ thư điện tử) và NS (máy chủ tên miền có thẩm quyền)."
+            },
+            {
+              "chunk_index": 17,
+              "page": 18,
+              "content": "Cache DNS tại máy trạm và bộ phân giải đệ quy giúp giảm mạnh độ trễ truy vấn tên miền; thời gian lưu trữ được kiểm soát bởi trường TTL (Time To Live)."
+            },
+            {
+              "chunk_index": 18,
+              "page": 19,
+              "content": "Địa chỉ MAC dài 48 bit được ghi cố định trên card mạng và chỉ có ý nghĩa trong phạm vi một chặng mạng cục bộ, khác với địa chỉ IP mang tính phân cấp toàn cầu."
+            },
+            {
+              "chunk_index": 19,
+              "page": 20,
+              "content": "NAT (Network Address Translation) cho phép nhiều thiết bị dùng địa chỉ IP riêng trong mạng nội bộ chia sẻ chung một địa chỉ IP công cộng khi truy cập Internet thông qua bảng ánh xạ cổng."
+            },
+            {
+              "chunk_index": 20,
+              "page": 21,
+              "content": "DHCP tự động cấp phát cấu hình mạng cho máy khách qua 4 bước DORA: Discover, Offer, Request và Acknowledge, giúp quản trị viên không cần cấu hình IP thủ công."
+            },
+            {
+              "chunk_index": 21,
+              "page": 22,
+              "content": "Giao thức HTTP là giao thức không trạng thái (stateless) ở tầng ứng dụng; để duy trì phiên đăng nhập, ứng dụng web thường dùng Cookie, Session hoặc Token JWT trong tiêu đề."
+            },
+            {
+              "chunk_index": 22,
+              "page": 23,
+              "content": "Mã trạng thái HTTP chia thành 5 nhóm: 2xx thành công, 3xx chuyển hướng, 4xx lỗi phía máy khách (401, 403, 404) và 5xx lỗi phía máy chủ (500, 502, 503)."
+            },
+            {
+              "chunk_index": 23,
+              "page": 24,
+              "content": "Chứng chỉ số X.509 do tổ chức chứng thực CA ký giúp trình duyệt xác minh danh tính máy chủ web trước khi thiết lập kênh mã hóa, chống tấn công giả mạo Man-in-the-Middle."
+            },
+            {
+              "chunk_index": 24,
+              "page": 25,
+              "content": "Giao thức BGP (Border Gateway Protocol) là giao thức định tuyến ngoài (EGP) dạng Path-Vector kết nối các hệ thống tự trị (AS) trên Internet toàn cầu dựa trên chính sách định tuyến."
+            },
+            {
+              "chunk_index": 25,
+              "page": 26,
+              "content": "Vấn đề đếm đến vô cùng (Count-to-Infinity) là nhược điểm kinh điển của thuật toán định tuyến vector khoảng cách, thường được giảm nhẹ bằng Split Horizon và Poison Reverse."
+            },
+            {
+              "chunk_index": 26,
+              "page": 27,
+              "content": "ICMP (Internet Control Message Protocol) dùng để gửi thông báo lỗi và chẩn đoán mạng, là nền tảng của hai công cụ quen thuộc `ping` (Echo Request/Reply) và `traceroute`."
+            },
+            {
+              "chunk_index": 27,
+              "page": 28,
+              "content": "Phân mảnh IP (IP Fragmentation) xảy ra khi gói tin lớn hơn kích thước MTU của đường truyền (thường là 1500 byte trên Ethernet); các mảnh được lắp ráp lại tại máy đích."
+            },
+            {
+              "chunk_index": 28,
+              "page": 29,
+              "content": "VLAN chia một hạ tầng Switch vật lý thành nhiều miền quảng bá logic độc lập, tăng bảo mật và giảm lưu lượng broadcast không cần thiết trong mạng doanh nghiệp."
+            },
+            {
+              "chunk_index": 29,
+              "page": 30,
+              "content": "Mạng phân phối nội dung CDN đặt các máy chủ biên gần người dùng cuối để lưu đệm tài nguyên tĩnh, giảm số chặng định tuyến và cải thiện thời gian tải trang."
+            },
+            {
+              "chunk_index": 30,
+              "page": 31,
+              "content": "Checklist ôn tập Mạng máy tính: nắm rõ chức năng từng tầng OSI/TCP-IP, phân biệt các giao thức tầng vận chuyển, hiểu cách tính subnet CIDR và nguyên lý định tuyến nội miền/ngoại miền."
+            },
+            {
+              "chunk_index": 31,
+              "page": 32,
+              "content": "Ghi chú lab mạng cục bộ: Khi hai máy nằm trong cùng mạng nội bộ LAN muốn truyền khung Ethernet, máy gửi đã có địa chỉ logic IP tầng mạng nhưng vẫn phải tìm địa chỉ vật lý của card mạng đích qua gói quảng bá."
+            },
+            {
+              "chunk_index": 32,
+              "page": 33,
+              "content": "Ghi chú kiểm soát truyền tải mạng: Trong giai đoạn khởi đầu kết nối, bên gửi dò băng thông bằng cách tăng nhanh kích thước cửa sổ gửi rồi chuyển sang tăng chậm tuyến tính để tránh làm ngập hàng đợi router."
+            }
+          ]
+        },
+        {
+          "key": "operating_systems",
+          "title": "Nguyen_ly_He_Dieu_Hanh.pdf",
+          "chunks": [
+            {
+              "chunk_index": 0,
+              "page": 1,
+              "content": "Tiến trình (Process) là một chương trình đang thực thi với không gian địa chỉ bộ nhớ độc lập. Luồng (Thread) là đơn vị thực thi nhẹ hơn bên trong tiến trình, chia sẻ chung vùng nhớ code, data và heap nhưng có stack và tập thanh ghi riêng."
+            },
+            {
+              "chunk_index": 1,
+              "page": 2,
+              "content": "Bốn điều kiện cần của Deadlock (Coffman conditions) gồm: (1) Mutual Exclusion (loại trừ tương hỗ), (2) Hold and Wait (giữ và chờ), (3) No Preemption (không trưng dụng), và (4) Circular Wait (chờ vòng tròn)."
+            },
+            {
+              "chunk_index": 2,
+              "page": 3,
+              "content": "Lập lịch CPU Round-Robin cấp cho mỗi tiến trình một lát thời gian cố định (time quantum $q$). Nếu $q$ quá lớn, Round-Robin suy biến thành FCFS; nếu $q$ quá nhỏ, chi phí chuyển ngữ cảnh (context switch overhead) tăng cao."
+            },
+            {
+              "chunk_index": 3,
+              "page": 4,
+              "content": "Phân trang (Paging) chia bộ nhớ vật lý thành các khung (frame) và bộ nhớ logic thành các trang (page) có kích thước bằng nhau để loại bỏ phân mảnh ngoài (external fragmentation), dù vẫn còn phân mảnh trong nhỏ ở trang cuối."
+            },
+            {
+              "chunk_index": 4,
+              "page": 5,
+              "content": "TLB (Translation Lookaside Buffer) là bộ đệm phần cứng tốc độ cao lưu các ánh xạ gần đây từ số hiệu trang ảo sang khung trang vật lý. Thời gian truy cập hiệu dụng là $\\text{EAT} = \\alpha (t_{TLB} + t_{mem}) + (1 - \\alpha)(t_{TLB} + 2 t_{mem})$."
+            },
+            {
+              "chunk_index": 5,
+              "page": 6,
+              "content": "Thuật toán thay thế trang LRU (Least Recently Used) loại bỏ trang lâu chưa được sử dụng nhất khi xảy ra Page Fault. LRU không mắc nghịch lý Belady như thuật toán FIFO vì nó thuộc lớp thuật toán ngăn xếp (stack algorithm)."
+            },
+            {
+              "chunk_index": 6,
+              "page": 7,
+              "content": "Hiện tượng Thrashing xảy ra khi hệ thống dành nhiều thời gian cho việc hoán đổi trang (paging) hơn là thực thi lệnh thực sự do tập làm việc (working set) của các tiến trình vượt quá dung lượng RAM vật lý."
+            },
+            {
+              "chunk_index": 7,
+              "page": 8,
+              "content": "Semaphore là biến nguyên đồng bộ hóa được thao tác nguyên tử qua hai phép toán wait (P) và signal (V). Mutex là khóa loại trừ tương hỗ chỉ cho phép luồng đã khóa được phép mở khóa."
+            },
+            {
+              "chunk_index": 8,
+              "page": 9,
+              "content": "Thuật toán Banker (Banker's Algorithm) của Dijkstra là phương pháp tránh Deadlock (Deadlock Avoidance) kiểm tra xem yêu cầu cấp phát tài nguyên có giữ hệ thống ở trạng thái an toàn (safe state) hay không trước khi cấp."
+            },
+            {
+              "chunk_index": 9,
+              "page": 10,
+              "content": "Lời gọi hệ thống (System Call) là giao diện cho phép chương trình ở User Mode yêu cầu dịch vụ đặc quyền từ Kernel Mode thông qua cơ chế ngắt mềm (software interrupt / trap)."
+            },
+            {
+              "chunk_index": 10,
+              "page": 11,
+              "content": "Vòng đời tiến trình gồm 5 trạng thái chính: New, Ready, Running, Waiting (Blocked) và Terminated; khối điều khiển tiến trình PCB lưu trạng thái thanh ghi, bộ đếm chương trình và bảng trang."
+            },
+            {
+              "chunk_index": 11,
+              "page": 12,
+              "content": "So sánh tiến trình và luồng trong lập trình đồng thời: tạo luồng và chuyển ngữ cảnh giữa các luồng trong cùng tiến trình nhanh hơn nhiều, nhưng cần cơ chế đồng bộ chặt vì dùng chung bộ nhớ."
+            },
+            {
+              "chunk_index": 12,
+              "page": 13,
+              "content": "Chiến lược xử lý Deadlock gồm 4 hướng: Phòng ngừa (phá vỡ ít nhất 1 điều kiện), Tránh (kiểm tra trạng thái an toàn), Phát hiện & Khôi phục (dùng đồ thị cấp phát tài nguyên), hoặc Bỏ qua (thuật toán Đà điểu)."
+            },
+            {
+              "chunk_index": 13,
+              "page": 14,
+              "content": "Bài tập Deadlock: Vẽ đồ thị cấp phát tài nguyên (Resource Allocation Graph) cho 3 tiến trình và 3 tài nguyên; nhận xét rằng chu trình chỉ là điều kiện đủ khi mỗi loại tài nguyên có đúng 1 thực thể."
+            },
+            {
+              "chunk_index": 14,
+              "page": 15,
+              "content": "Lập lịch SJF (Shortest Job First) cho thời gian chờ trung bình tối ưu nhưng khó dự đoán chính xác thời gian chạy CPU tiếp theo và có thể gây đói tài nguyên (Starvation) cho tiến trình dài."
+            },
+            {
+              "chunk_index": 15,
+              "page": 16,
+              "content": "Lập lịch theo độ ưu tiên (Priority Scheduling) khắc phục hiện tượng Starvation bằng kỹ thuật Aging — tăng dần độ ưu tiên của những tiến trình phải chờ lâu trong hàng đợi sẵn sàng."
+            },
+            {
+              "chunk_index": 16,
+              "page": 17,
+              "content": "Hàng đợi đa mức phản hồi (MLFQ) kết hợp nhiều hàng đợi với lát thời gian khác nhau, ưu tiên tác vụ tương tác ngắn và hạ dần mức ưu tiên của tác vụ chiếm CPU kéo dài."
+            },
+            {
+              "chunk_index": 17,
+              "page": 18,
+              "content": "Phân đoạn bộ nhớ (Segmentation) chia chương trình theo góc nhìn logic của lập trình viên (code, stack, heap), nhưng khác với phân trang ở chỗ các đoạn có kích thước thay đổi nên dễ gây phân mảnh ngoài."
+            },
+            {
+              "chunk_index": 18,
+              "page": 19,
+              "content": "Bảng trang nhiều cấp (Multi-level Page Table) và Bảng trang đảo ngược (Inverted Page Table) giúp giảm dung lượng bộ nhớ RAM cần thiết để lưu bảng trang trong hệ thống địa chỉ 64-bit."
+            },
+            {
+              "chunk_index": 19,
+              "page": 20,
+              "content": "Xử lý lỗi trang (Page Fault): Khi bit hợp lệ bằng 0, phần cứng phát bẫy vào hệ điều hành để đọc trang từ đĩa vào khung trống, cập nhật bảng trang rồi khởi động lại lệnh bị gián đoạn."
+            },
+            {
+              "chunk_index": 20,
+              "page": 21,
+              "content": "Thuật toán thay thế trang tối ưu (OPT / Belady) thay trang sẽ lâu được dùng lại nhất trong tương lai; tuy không thể cài đặt thực tế nhưng dùng làm mốc chuẩn so sánh với FIFO và LRU."
+            },
+            {
+              "chunk_index": 21,
+              "page": 22,
+              "content": "Thuật toán đồng hồ (Clock / Second-Chance) xấp xỉ hiệu năng của LRU với chi phí phần cứng thấp bằng cách dùng một bit tham chiếu (reference bit) và con trỏ quay vòng."
+            },
+            {
+              "chunk_index": 22,
+              "page": 23,
+              "content": "Bài tập bộ nhớ ảo: Cho chuỗi tham chiếu trang và 3 khung trang vật lý, đếm số lần xảy ra Page Fault theo các thuật toán FIFO, LRU và OPT."
+            },
+            {
+              "chunk_index": 23,
+              "page": 24,
+              "content": "Mô hình tập làm việc (Working Set) của Denning theo dõi tập các trang tiến trình truy cập trong cửa sổ thời gian gần nhất để cấp phát đủ khung trang, ngăn hệ thống rơi vào trạng thái quá tải đĩa."
+            },
+            {
+              "chunk_index": 24,
+              "page": 25,
+              "content": "Bài toán Producer-Consumer (Bounded Buffer) minh họa cách phối hợp Mutex bảo vệ vùng găng với hai Counting Semaphore (`empty` và `full`) để tránh Race Condition và Busy Waiting."
+            },
+            {
+              "chunk_index": 25,
+              "page": 26,
+              "content": "Monitor là cấu trúc đồng bộ mức cao đóng gói dữ liệu dùng chung cùng các biến điều kiện (Condition Variable `wait`/`signal`), giảm sai sót so với việc tự đặt cặp lock/unlock thủ công."
+            },
+            {
+              "chunk_index": 26,
+              "page": 27,
+              "content": "Hệ thống tệp (File System) tổ chức dữ liệu trên đĩa bằng cấu trúc inode (Linux/Unix) lưu siêu dữ liệu và con trỏ trực tiếp/gián tiếp tới các khối dữ liệu vật lý."
+            },
+            {
+              "chunk_index": 27,
+              "page": 28,
+              "content": "Lập lịch đọc ghi đĩa cứng (SCAN, C-SCAN, LOOK) giảm thời gian di chuyển đầu đọc cơ học so với FCFS; với ổ SSD hiện đại không có bộ phận cơ khí nên độ trễ truy cập ngẫu nhiên thấp hơn nhiều."
+            },
+            {
+              "chunk_index": 28,
+              "page": 29,
+              "content": "DMA (Direct Memory Access) cho phép thiết bị ngoại vi truyền khối dữ liệu trực tiếp với RAM mà không cần CPU sao chép từng byte, giải phóng CPU cho các tác vụ tính toán khác."
+            },
+            {
+              "chunk_index": 29,
+              "page": 30,
+              "content": "Ảo hóa phần cứng dùng Hypervisor loại 1 (bare-metal) hoặc loại 2 (hosted) để chạy nhiều hệ điều hành khách độc lập trên cùng một máy chủ vật lý thông qua hỗ trợ tập lệnh VT-x/AMD-V."
+            },
+            {
+              "chunk_index": 30,
+              "page": 31,
+              "content": "Checklist ôn tập Hệ điều hành: nắm rõ vòng đời tiến trình, các thuật toán lập lịch CPU, phân tích Deadlock, cơ chế dịch địa chỉ ảo/vật lý và đồng bộ hóa tiến trình."
+            },
+            {
+              "chunk_index": 31,
+              "page": 32,
+              "content": "Bài tập thực hành bộ nhớ ảo: So sánh hành vi khi tăng số khung nhớ vật lý giữa thuật toán hàng đợi vào trước ra trước với thuật toán đẩy trang lâu chưa dùng nhất ra khỏi RAM; giải thích vì sao số lỗi trang thay đổi khác nhau."
+            },
+            {
+              "chunk_index": 32,
+              "page": 33,
+              "content": "Ghi chú ôn tập lập lịch CPU: Khi cấu hình lát thời gian chia sẻ cho thuật toán xoay vòng, quản trị viên phải cân bằng giữa độ phản hồi tương tác nếu lát quá dài và chi phí chuyển đổi tiến trình nếu lát quá ngắn."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "ml_01",
+      "workspace_id": "ws_ml",
+      "question": "Khi bước nhảy học quá lớn hoặc quá nhỏ thì việc cập nhật trọng số theo chiều ngược đạo hàm gặp vấn đề gì và công thức cập nhật viết ra sao?",
+      "answerable": true,
+      "has_latex": true,
+      "expected_document_key": "ml_foundations",
+      "expected_page": 3,
+      "expected_chunk_index": 2,
+      "reference_answer": "Gradient Descent cập nhật tham số theo công thức $\\theta_{t+1} = \\theta_t - \\eta \\nabla_\\theta L(\\theta_t)$. Nếu $\\eta$ quá lớn sẽ dao động hoặc phân kỳ; nếu quá nhỏ thì hội tụ chậm.",
+      "required_keywords": [
+        "gradient descent",
+        "learning rate",
+        "phân kỳ",
+        "hội tụ"
+      ],
+      "paraphrased": true,
+      "primary_keywords": [
+        "gradient descent",
+        "\\theta_{t+1}",
+        "\\eta \\nabla"
+      ]
+    },
+    {
+      "id": "ml_02",
+      "workspace_id": "ws_ml",
+      "question": "Công thức nghiệm đóng Normal Equation của hồi quy tuyến tính và hàm mất mát MSE là gì?",
+      "answerable": true,
+      "has_latex": true,
+      "expected_document_key": "ml_foundations",
+      "expected_page": 2,
+      "expected_chunk_index": 1,
+      "reference_answer": "Hàm mất mát MSE là $L(w, b) = \\frac{1}{N} \\sum_{i=1}^N (y_i - \\hat{y}_i)^2$ và nghiệm đóng theo Normal Equation là $w = (X^T X)^{-1} X^T y$.",
+      "required_keywords": [
+        "mean squared error",
+        "normal equation",
+        "hồi quy tuyến tính"
+      ],
+      "paraphrased": false,
+      "primary_keywords": [
+        "normal equation",
+        "(x^t x)^{-1}",
+        "mean squared error"
+      ]
+    },
+    {
+      "id": "ml_03",
+      "workspace_id": "ws_ml",
+      "question": "Vì sao mô hình đạt điểm rất cao lúc huấn luyện nhưng lại tệ hẳn trên tập kiểm định, và kể tên các cách khắc phục tình trạng này?",
+      "answerable": true,
+      "has_latex": false,
+      "expected_document_key": "ml_foundations",
+      "expected_page": 4,
+      "expected_chunk_index": 3,
+      "reference_answer": "Overfitting xảy ra khi mô hình học quá khớp nhiễu trên tập huấn luyện làm sai số validation cao. Giảm bằng L1/L2 Regularization, Dropout, Early Stopping và Data Augmentation.",
+      "required_keywords": [
+        "overfitting",
+        "regularization",
+        "dropout",
+        "early stopping"
+      ],
+      "paraphrased": true,
+      "primary_keywords": [
+        "overfitting",
+        "quá khớp",
+        "regularization"
+      ]
+    },
+    {
+      "id": "ml_04",
+      "workspace_id": "ws_ml",
+      "question": "Với bài toán phân loại hai lớp bằng mô hình tuyến tính xác suất, hàm ép đầu ra về khoảng (0, 1) và hàm phạt tiêu chuẩn là gì?",
+      "answerable": true,
+      "has_latex": true,
+      "expected_document_key": "ml_foundations",
+      "expected_page": 5,
+      "expected_chunk_index": 4,
+      "reference_answer": "Dùng hàm sigmoid $\\sigma(z) = \\frac{1}{1 + e^{-z}}$ và hàm mất mát Binary Cross-Entropy.",
+      "required_keywords": [
+        "sigmoid",
+        "binary cross-entropy",
+        "logistic"
+      ],
+      "paraphrased": true,
+      "primary_keywords": [
+        "sigmoid",
+        "binary cross-entropy",
+        "\\sigma(z)"
+      ]
+    },
+    {
+      "id": "ml_05",
+      "workspace_id": "ws_ml",
+      "question": "Decision Tree dùng các độ đo nào để chia nhánh và Information Gain đo điều gì?",
+      "answerable": true,
+      "has_latex": true,
+      "expected_document_key": "ml_foundations",
+      "expected_page": 6,
+      "expected_chunk_index": 5,
+      "reference_answer": "Decision Tree dùng Entropy $H(S) = -\\sum p_c \\log_2 p_c$ hoặc chỉ số Gini $G(S) = 1 - \\sum p_c^2$; Information Gain đo mức giảm Entropy sau khi tách.",
+      "required_keywords": [
+        "entropy",
+        "gini",
+        "information gain"
+      ],
+      "paraphrased": false,
+      "primary_keywords": [
+        "entropy",
+        "gini",
+        "information gain"
+      ]
+    },
+    {
+      "id": "ml_06",
+      "workspace_id": "ws_ml",
+      "question": "Khi tỷ lệ hai lớp dữ liệu lệch nhau rất mạnh thì chỉ số Accuracy bị đánh lừa ra sao và nên thay bằng thước đo kết hợp nào?",
+      "answerable": true,
+      "has_latex": true,
+      "expected_document_key": "ml_foundations",
+      "expected_page": 8,
+      "expected_chunk_index": 7,
+      "reference_answer": "Cần dùng Precision, Recall và $F_1 = \\frac{2 \\cdot \\text{Precision} \\cdot \\text{Recall}}{\\text{Precision} + \\text{Recall}}$ cùng ROC-AUC hoặc PR-AUC.",
+      "required_keywords": [
+        "precision",
+        "recall",
+        "roc-auc"
+      ],
+      "paraphrased": true,
+      "primary_keywords": [
+        "f_1",
+        "f1",
+        "precision",
+        "roc-auc",
+        "pr-auc"
+      ]
+    },
+    {
+      "id": "ml_07",
+      "workspace_id": "ws_ml",
+      "question": "Công thức Scaled Dot-Product Attention trong kiến trúc Transformer là gì?",
+      "answerable": true,
+      "has_latex": true,
+      "expected_document_key": "dl_transformers",
+      "expected_page": 5,
+      "expected_chunk_index": 4,
+      "reference_answer": "$\\text{Attention}(Q, K, V) = \\text{softmax}\\left(\\frac{Q K^T}{\\sqrt{d_k}}\\right) V$.",
+      "required_keywords": [
+        "scaled dot-product attention",
+        "softmax",
+        "transformer"
+      ],
+      "paraphrased": false,
+      "primary_keywords": [
+        "scaled dot-product",
+        "q k^t",
+        "\\sqrt{d_k}"
+      ]
+    },
+    {
+      "id": "ml_08",
+      "workspace_id": "ws_ml",
+      "question": "Nếu không chia cho căn bậc hai kích thước chiều khóa trước khi tính softmax trong cơ chế chú ý thì gradient sẽ gặp trục trặc gì?",
+      "answerable": true,
+      "has_latex": true,
+      "expected_document_key": "dl_transformers",
+      "expected_page": 6,
+      "expected_chunk_index": 5,
+      "reference_answer": "Để ngăn $Q K^T$ có phương sai quá lớn khi $d_k$ lớn, tránh đẩy hàm softmax vào vùng bão hòa khiến gradient gần bằng 0.",
+      "required_keywords": [
+        "phương sai",
+        "softmax",
+        "bão hòa",
+        "gradient"
+      ],
+      "paraphrased": true,
+      "primary_keywords": [
+        "bão hòa",
+        "phương sai",
+        "gradient gần bằng 0"
+      ]
+    },
+    {
+      "id": "ml_09",
+      "workspace_id": "ws_ml",
+      "question": "Hàm kích hoạt lấy phần dương max(0, x) khắc phục được nhược điểm nào của Sigmoid nhưng lại có thể làm nơ-ron bị chết khi nào?",
+      "answerable": true,
+      "has_latex": true,
+      "expected_document_key": "dl_transformers",
+      "expected_page": 2,
+      "expected_chunk_index": 1,
+      "reference_answer": "ReLU giảm hiện tượng Vanishing Gradient ở miền dương nhưng có thể gặp Dying ReLU khi đầu vào luôn âm.",
+      "required_keywords": [
+        "relu",
+        "vanishing gradient",
+        "dying relu"
+      ],
+      "paraphrased": true,
+      "primary_keywords": [
+        "vanishing gradient",
+        "triệt tiêu đạo hàm",
+        "dying relu"
+      ]
+    },
+    {
+      "id": "ml_10",
+      "workspace_id": "ws_ml",
+      "question": "Vì kiến trúc không xử lý tuần tự từng từ một nên mô hình làm cách nào để biết thứ tự đứng trước sau của các token?",
+      "answerable": true,
+      "has_latex": false,
+      "expected_document_key": "dl_transformers",
+      "expected_page": 8,
+      "expected_chunk_index": 7,
+      "reference_answer": "Vì Transformer không có tính tuần tự như RNN, Positional Encoding dùng các hàm sin và cos ở nhiều tần số cộng vào embedding đầu vào để cung cấp thứ tự vị trí token.",
+      "required_keywords": [
+        "positional encoding",
+        "sin",
+        "cos",
+        "vị trí"
+      ],
+      "paraphrased": true,
+      "primary_keywords": [
+        "positional encoding",
+        "sin",
+        "cos"
+      ]
+    },
+    {
+      "id": "ml_11",
+      "workspace_id": "ws_ml",
+      "question": "Kiến trúc Mamba State Space Model dùng ma trận chuyển trạng thái chọn lọc theo công thức nào?",
+      "answerable": false,
+      "has_latex": false,
+      "expected_document_key": null,
+      "expected_page": null,
+      "expected_chunk_index": null,
+      "reference_answer": "Tài liệu trong phạm vi hiện tại không đề cập đến kiến trúc Mamba State Space Model.",
+      "required_keywords": [],
+      "paraphrased": false,
+      "primary_keywords": []
+    },
+    {
+      "id": "ml_12",
+      "workspace_id": "ws_ml",
+      "question": "Thuật toán PPO trong Học tăng cường (Reinforcement Learning) cắt tỷ lệ xác suất ở ngưỡng epsilon bằng bao nhiêu?",
+      "answerable": false,
+      "has_latex": false,
+      "expected_document_key": null,
+      "expected_page": null,
+      "expected_chunk_index": null,
+      "reference_answer": "Tài liệu trong phạm vi hiện tại không đề cập đến thuật toán PPO hay Reinforcement Learning.",
+      "required_keywords": [],
+      "paraphrased": false,
+      "primary_keywords": []
+    },
+    {
+      "id": "math_01",
+      "workspace_id": "ws_math",
+      "question": "Về mặt hình học, giới hạn tỷ số gia số tại một điểm biểu thị đại lượng gì của đường tiếp xúc với đồ thị?",
+      "answerable": true,
+      "has_latex": true,
+      "expected_document_key": "calculus_1",
+      "expected_page": 1,
+      "expected_chunk_index": 0,
+      "reference_answer": "$f'(x_0) = \\lim_{h \\to 0} \\frac{f(x_0 + h) - f(x_0)}{h}$, là hệ số góc tiếp tuyến của đồ thị tại $(x_0, f(x_0))$.",
+      "required_keywords": [
+        "đạo hàm",
+        "hệ số góc",
+        "tiếp tuyến"
+      ],
+      "paraphrased": true,
+      "primary_keywords": [
+        "hệ số góc",
+        "tiếp tuyến"
+      ]
+    },
+    {
+      "id": "math_02",
+      "workspace_id": "ws_math",
+      "question": "Quy tắc L'Hôpital áp dụng cho những dạng vô định nào?",
+      "answerable": true,
+      "has_latex": true,
+      "expected_document_key": "calculus_1",
+      "expected_page": 2,
+      "expected_chunk_index": 1,
+      "reference_answer": "Quy tắc L'Hôpital dùng để khử dạng vô định $\\frac{0}{0}$ hoặc $\\frac{\\infty}{\\infty}$.",
+      "required_keywords": [
+        "l'hôpital",
+        "vô định"
+      ],
+      "paraphrased": false,
+      "primary_keywords": [
+        "0/0",
+        "\\frac{0}{0}",
+        "vô định"
+      ]
+    },
+    {
+      "id": "math_03",
+      "workspace_id": "ws_math",
+      "question": "Khi cần tính nguyên hàm của tích giữa một đa thức và hàm mũ e^x thì áp dụng đẳng thức tách nào?",
+      "answerable": true,
+      "has_latex": true,
+      "expected_document_key": "calculus_1",
+      "expected_page": 3,
+      "expected_chunk_index": 2,
+      "reference_answer": "$\\int u \\, dv = u v - \\int v \\, du$, hiệu quả với tích đa thức và hàm mũ/lượng giác như $\\int x e^x dx$.",
+      "required_keywords": [
+        "tích phân từng phần",
+        "đa thức",
+        "hàm mũ"
+      ],
+      "paraphrased": true,
+      "primary_keywords": [
+        "tích phân từng phần",
+        "integration by parts",
+        "\\int u"
+      ]
+    },
+    {
+      "id": "math_04",
+      "workspace_id": "ws_math",
+      "question": "Phát biểu định lý giá trị trung bình Lagrange?",
+      "answerable": true,
+      "has_latex": true,
+      "expected_document_key": "calculus_1",
+      "expected_page": 6,
+      "expected_chunk_index": 5,
+      "reference_answer": "Nếu $f$ liên tục trên $[a, b]$ và khả vi trên $(a, b)$ thì tồn tại $c \\in (a, b)$ sao cho $f'(c) = \\frac{f(b) - f(a)}{b - a}$.",
+      "required_keywords": [
+        "lagrange",
+        "liên tục",
+        "khả vi"
+      ],
+      "paraphrased": false,
+      "primary_keywords": [
+        "lagrange",
+        "f(b) - f(a)"
+      ]
+    },
+    {
+      "id": "math_05",
+      "workspace_id": "ws_math",
+      "question": "Điều kiện về công bội để tổng vô hạn cấp số nhân không bị phân kỳ và giá trị giới hạn của tổng đó là bao nhiêu?",
+      "answerable": true,
+      "has_latex": true,
+      "expected_document_key": "calculus_1",
+      "expected_page": 7,
+      "expected_chunk_index": 6,
+      "reference_answer": "Chuỗi hình học $\\sum_{n=0}^{\\infty} a r^n$ hội tụ khi và chỉ khi $|r| < 1$ với tổng $S = \\frac{a}{1 - r}$.",
+      "required_keywords": [
+        "chuỗi hình học",
+        "hội tụ",
+        "phân kỳ"
+      ],
+      "paraphrased": true,
+      "primary_keywords": [
+        "|r| < 1",
+        "\\frac{a}{1 - r}",
+        "chuỗi hình học"
+      ]
+    },
+    {
+      "id": "math_06",
+      "workspace_id": "ws_math",
+      "question": "Cách tìm trị riêng và vector riêng của ma trận vuông A?",
+      "answerable": true,
+      "has_latex": true,
+      "expected_document_key": "linear_algebra",
+      "expected_page": 3,
+      "expected_chunk_index": 2,
+      "reference_answer": "Trị riêng $\\lambda$ và vector riêng $v \\ne 0$ thỏa mãn $A v = \\lambda v$; tìm $\\lambda$ bằng phương trình đặc trưng $\\det(A - \\lambda I) = 0$.",
+      "required_keywords": [
+        "trị riêng",
+        "vector riêng",
+        "phương trình đặc trưng"
+      ],
+      "paraphrased": false,
+      "primary_keywords": [
+        "\\det(a - \\lambda i)",
+        "phương trình đặc trưng",
+        "a v = \\lambda v"
+      ]
+    },
+    {
+      "id": "math_07",
+      "workspace_id": "ws_math",
+      "question": "Làm sao phân rã một ma trận chữ nhật bất kỳ thành hai ma trận trực giao và một ma trận đường chéo chứa các trị không âm?",
+      "answerable": true,
+      "has_latex": true,
+      "expected_document_key": "linear_algebra",
+      "expected_page": 4,
+      "expected_chunk_index": 3,
+      "reference_answer": "$A = U \\Sigma V^T$ với $U, V$ là ma trận trực giao và $\\Sigma$ là ma trận đường chéo chứa các giá trị kỳ dị không âm.",
+      "required_keywords": [
+        "svd",
+        "trực giao",
+        "đường chéo",
+        "giá trị kỳ dị"
+      ],
+      "paraphrased": true,
+      "primary_keywords": [
+        "svd",
+        "u \\sigma v^t",
+        "giá trị kỳ dị"
+      ]
+    },
+    {
+      "id": "math_08",
+      "workspace_id": "ws_math",
+      "question": "Mối liên hệ bất đẳng thức giữa giá trị tuyệt đối tích trong của hai vector với tích độ dài của chúng là gì và khi nào có dấu bằng?",
+      "answerable": true,
+      "has_latex": true,
+      "expected_document_key": "linear_algebra",
+      "expected_page": 5,
+      "expected_chunk_index": 4,
+      "reference_answer": "$|\\langle u, v \\rangle| \\le \\|u\\| \\|v\\|$, dấu bằng xảy ra khi và chỉ khi $u$ và $v$ phụ thuộc tuyến tính.",
+      "required_keywords": [
+        "cauchy-schwarz",
+        "phụ thuộc tuyến tính"
+      ],
+      "paraphrased": true,
+      "primary_keywords": [
+        "cauchy-schwarz",
+        "phụ thuộc tuyến tính",
+        "|\\langle u, v \\rangle|"
+      ]
+    },
+    {
+      "id": "math_09",
+      "workspace_id": "ws_math",
+      "question": "Định lý Hạng-Số khuyết (Rank-Nullity Theorem) nói gì?",
+      "answerable": true,
+      "has_latex": true,
+      "expected_document_key": "linear_algebra",
+      "expected_page": 6,
+      "expected_chunk_index": 5,
+      "reference_answer": "Với ánh xạ tuyến tính $T: V \\to W$ trên không gian hữu hạn chiều, $\\text{rank}(T) + \\text{nullity}(T) = \\dim(V)$.",
+      "required_keywords": [
+        "rank",
+        "nullity",
+        "hạng-số khuyết"
+      ],
+      "paraphrased": false,
+      "primary_keywords": [
+        "rank",
+        "nullity",
+        "hạng-số khuyết",
+        "\\dim(v)"
+      ]
+    },
+    {
+      "id": "math_10",
+      "workspace_id": "ws_math",
+      "question": "Định lý Phổ (Spectral Theorem) đối với ma trận đối xứng thực phát biểu điều gì?",
+      "answerable": true,
+      "has_latex": true,
+      "expected_document_key": "linear_algebra",
+      "expected_page": 8,
+      "expected_chunk_index": 7,
+      "reference_answer": "Ma trận đối xứng thực $A = A^T$ luôn có mọi trị riêng là số thực và chéo hóa trực giao được dưới dạng $A = Q \\Lambda Q^T$.",
+      "required_keywords": [
+        "đối xứng thực",
+        "trị riêng",
+        "chéo hóa trực giao"
+      ],
+      "paraphrased": false,
+      "primary_keywords": [
+        "định lý phổ",
+        "spectral theorem",
+        "q \\lambda q^t",
+        "chéo hóa trực giao"
+      ]
+    },
+    {
+      "id": "math_11",
+      "workspace_id": "ws_math",
+      "question": "Biến đổi Laplace ngược của hàm 1/(s^2 + omega^2) là gì?",
+      "answerable": false,
+      "has_latex": true,
+      "expected_document_key": null,
+      "expected_page": null,
+      "expected_chunk_index": null,
+      "reference_answer": "Tài liệu trong phạm vi hiện tại không đề cập đến biến đổi Laplace.",
+      "required_keywords": [],
+      "paraphrased": false,
+      "primary_keywords": []
+    },
+    {
+      "id": "math_12",
+      "workspace_id": "ws_math",
+      "question": "Định lý Stokes tổng quát trên đa tạp vi phân phát biểu như thế nào?",
+      "answerable": false,
+      "has_latex": false,
+      "expected_document_key": null,
+      "expected_page": null,
+      "expected_chunk_index": null,
+      "reference_answer": "Tài liệu trong phạm vi hiện tại không đề cập đến định lý Stokes trên đa tạp vi phân.",
+      "required_keywords": [],
+      "paraphrased": false,
+      "primary_keywords": []
+    },
+    {
+      "id": "sys_01",
+      "workspace_id": "ws_sys",
+      "question": "Trước khi truyền dữ liệu đáng tin cậy, hai đầu cuối mạng trao đổi ba gói tin thiết lập phiên theo trình tự cờ nào?",
+      "answerable": true,
+      "has_latex": false,
+      "expected_document_key": "computer_networks",
+      "expected_page": 2,
+      "expected_chunk_index": 1,
+      "reference_answer": "Client gửi SYN, Server phản hồi SYN-ACK, và Client gửi lại ACK để hoàn tất kết nối.",
+      "required_keywords": [
+        "syn",
+        "syn-ack",
+        "ack"
+      ],
+      "paraphrased": true,
+      "primary_keywords": [
+        "syn-ack",
+        "syn",
+        "bắt tay 3 bước"
+      ]
+    },
+    {
+      "id": "sys_02",
+      "workspace_id": "ws_sys",
+      "question": "So sánh sự khác biệt chính giữa giao thức TCP và UDP?",
+      "answerable": true,
+      "has_latex": false,
+      "expected_document_key": "computer_networks",
+      "expected_page": 3,
+      "expected_chunk_index": 2,
+      "reference_answer": "TCP hướng kết nối, tin cậy, kiểm soát luồng và tắc nghẽn; UDP không kết nối, tiêu đề 8 byte, độ trễ thấp, phù hợp DNS, VoIP, streaming.",
+      "required_keywords": [
+        "tcp",
+        "udp",
+        "8 byte",
+        "voip"
+      ],
+      "paraphrased": false,
+      "primary_keywords": [
+        "8 byte",
+        "hướng kết nối",
+        "không kết nối"
+      ]
+    },
+    {
+      "id": "sys_03",
+      "workspace_id": "ws_sys",
+      "question": "Khi mới bắt đầu truyền trên mạng, cửa sổ gửi tăng theo cấp số nhân rồi chuyển sang tăng từng đoạn tuyến tính ở hai pha nào?",
+      "answerable": true,
+      "has_latex": false,
+      "expected_document_key": "computer_networks",
+      "expected_page": 4,
+      "expected_chunk_index": 3,
+      "reference_answer": "Slow Start tăng cwnd theo hàm mũ mỗi RTT đến ngưỡng ssthresh; Congestion Avoidance tăng tuyến tính 1 MSS mỗi RTT.",
+      "required_keywords": [
+        "slow start",
+        "cwnd",
+        "ssthresh",
+        "congestion avoidance"
+      ],
+      "paraphrased": true,
+      "primary_keywords": [
+        "slow start",
+        "congestion avoidance"
+      ]
+    },
+    {
+      "id": "sys_04",
+      "workspace_id": "ws_sys",
+      "question": "Trong mạng nội bộ LAN, khi biết địa chỉ logic ở tầng mạng nhưng cần tìm địa chỉ vật lý của card mạng thì dùng cơ chế quảng bá nào?",
+      "answerable": true,
+      "has_latex": false,
+      "expected_document_key": "computer_networks",
+      "expected_page": 6,
+      "expected_chunk_index": 5,
+      "reference_answer": "ARP ánh xạ địa chỉ IP (tầng Network) sang địa chỉ MAC vật lý (tầng Data Link) trong mạng LAN bằng broadcast ARP Request.",
+      "required_keywords": [
+        "arp",
+        "ip",
+        "mac",
+        "broadcast"
+      ],
+      "paraphrased": true,
+      "primary_keywords": [
+        "arp"
+      ]
+    },
+    {
+      "id": "sys_05",
+      "workspace_id": "ws_sys",
+      "question": "OSPF và RIP lần lượt sử dụng thuật toán định tuyến nào?",
+      "answerable": true,
+      "has_latex": false,
+      "expected_document_key": "computer_networks",
+      "expected_page": 9,
+      "expected_chunk_index": 8,
+      "reference_answer": "OSPF (Link-State) dùng thuật toán Dijkstra, còn RIP (Distance-Vector) dùng thuật toán Bellman-Ford.",
+      "required_keywords": [
+        "ospf",
+        "dijkstra",
+        "rip",
+        "bellman-ford"
+      ],
+      "paraphrased": false,
+      "primary_keywords": [
+        "dijkstra",
+        "bellman-ford"
+      ]
+    },
+    {
+      "id": "sys_06",
+      "workspace_id": "ws_sys",
+      "question": "Nêu đủ bốn điều kiện cần đồng thời xảy ra mới dẫn đến tình trạng bế tắc chờ tài nguyên vòng tròn trong hệ điều hành?",
+      "answerable": true,
+      "has_latex": false,
+      "expected_document_key": "operating_systems",
+      "expected_page": 2,
+      "expected_chunk_index": 1,
+      "reference_answer": "Gồm Mutual Exclusion, Hold and Wait, No Preemption và Circular Wait.",
+      "required_keywords": [
+        "mutual exclusion",
+        "hold and wait",
+        "no preemption",
+        "circular wait"
+      ],
+      "paraphrased": true,
+      "primary_keywords": [
+        "mutual exclusion",
+        "coffman",
+        "circular wait"
+      ]
+    },
+    {
+      "id": "sys_07",
+      "workspace_id": "ws_sys",
+      "question": "Nếu lát thời gian chia sẻ CPU được chọn quá dài hoặc quá ngắn thì thuật toán xoay vòng chịu hệ quả gì?",
+      "answerable": true,
+      "has_latex": true,
+      "expected_document_key": "operating_systems",
+      "expected_page": 3,
+      "expected_chunk_index": 2,
+      "reference_answer": "Nếu $q$ quá lớn Round-Robin suy biến thành FCFS; nếu $q$ quá nhỏ chi phí context switch overhead tăng cao.",
+      "required_keywords": [
+        "round-robin",
+        "fcfs",
+        "context switch"
+      ],
+      "paraphrased": true,
+      "primary_keywords": [
+        "fcfs",
+        "context switch",
+        "chuyển ngữ cảnh"
+      ]
+    },
+    {
+      "id": "sys_08",
+      "workspace_id": "ws_sys",
+      "question": "TLB là gì và công thức tính thời gian truy cập hiệu dụng EAT với TLB?",
+      "answerable": true,
+      "has_latex": true,
+      "expected_document_key": "operating_systems",
+      "expected_page": 5,
+      "expected_chunk_index": 4,
+      "reference_answer": "TLB là bộ đệm phần cứng lưu ánh xạ trang ảo sang khung trang vật lý; $\\text{EAT} = \\alpha (t_{TLB} + t_{mem}) + (1 - \\alpha)(t_{TLB} + 2 t_{mem})$.",
+      "required_keywords": [
+        "tlb",
+        "eat",
+        "khung trang"
+      ],
+      "paraphrased": false,
+      "primary_keywords": [
+        "tlb",
+        "eat",
+        "t_{tlb}"
+      ]
+    },
+    {
+      "id": "sys_09",
+      "workspace_id": "ws_sys",
+      "question": "Thuật toán đẩy trang ít được dùng gần đây nhất ra khỏi RAM có bị tăng lỗi trang khi cấp thêm khung nhớ như hàng đợi vào trước ra trước không, tại sao?",
+      "answerable": true,
+      "has_latex": false,
+      "expected_document_key": "operating_systems",
+      "expected_page": 6,
+      "expected_chunk_index": 5,
+      "reference_answer": "Vì LRU thuộc lớp thuật toán ngăn xếp (stack algorithm).",
+      "required_keywords": [
+        "lru",
+        "belady",
+        "stack algorithm"
+      ],
+      "paraphrased": true,
+      "primary_keywords": [
+        "stack algorithm",
+        "ngăn xếp",
+        "nghịch lý belady"
+      ]
+    },
+    {
+      "id": "sys_10",
+      "workspace_id": "ws_sys",
+      "question": "Khi tổng bộ nhớ đang hoạt động của các tiến trình vượt quá RAM làm máy chỉ tốn công hoán đổi đĩa liên tục thì hiện tượng này gọi là gì?",
+      "answerable": true,
+      "has_latex": false,
+      "expected_document_key": "operating_systems",
+      "expected_page": 7,
+      "expected_chunk_index": 6,
+      "reference_answer": "Xảy ra khi hệ thống tốn nhiều thời gian hoán đổi trang (paging) hơn thực thi lệnh do working set vượt quá RAM vật lý.",
+      "required_keywords": [
+        "thrashing",
+        "paging",
+        "working set"
+      ],
+      "paraphrased": true,
+      "primary_keywords": [
+        "thrashing"
+      ]
+    },
+    {
+      "id": "sys_11",
+      "workspace_id": "ws_sys",
+      "question": "Giao thức QUIC trong HTTP/3 xử lý 0-RTT handshake trên nền UDP như thế nào?",
+      "answerable": false,
+      "has_latex": false,
+      "expected_document_key": null,
+      "expected_page": null,
+      "expected_chunk_index": null,
+      "reference_answer": "Tài liệu trong phạm vi hiện tại không đề cập đến QUIC hay HTTP/3.",
+      "required_keywords": [],
+      "paraphrased": false,
+      "primary_keywords": []
+    },
+    {
+      "id": "sys_12",
+      "workspace_id": "ws_sys",
+      "question": "Thuật toán đồng thuận Raft bầu Leader qua các trạng thái Follower, Candidate và Term như thế nào?",
+      "answerable": false,
+      "has_latex": false,
+      "expected_document_key": null,
+      "expected_page": null,
+      "expected_chunk_index": null,
+      "reference_answer": "Tài liệu trong phạm vi hiện tại không đề cập đến thuật toán đồng thuận Raft.",
+      "required_keywords": [],
+      "paraphrased": false,
+      "primary_keywords": []
+    }
+  ]
+}

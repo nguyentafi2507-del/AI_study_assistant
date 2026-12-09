@@ -60,13 +60,15 @@ async def build_agent_context(
         conversation_id=conversation_id,
     )
     selected = list(selected_document_ids or [])
+    # Nếu người dùng đang chọn phạm vi "selected" nhưng không gắn @ tài liệu nào, tự fallback về "workspace"
+    effective_scope: DocumentScope = "workspace" if (document_scope == "selected" and not selected) else document_scope
     authorized_ids = await workspace_service.resolve_authorized_document_ids(
         db=db,
         user_id=user_id,
         workspace_id=resolved_ws_id,
         conversation_id=conversation_id,
         selected_document_ids=selected,
-        document_scope=document_scope,
+        document_scope=effective_scope,
         only_ready=False,
     )
     return AgentContext(
@@ -76,7 +78,7 @@ async def build_agent_context(
         workspace_id=resolved_ws_id,
         session_id=session_id,
         selected_document_ids=selected,
-        document_scope=document_scope,
+        document_scope=effective_scope,
         allow_external=bool(allow_external),
         authorized_document_ids=authorized_ids,
     )

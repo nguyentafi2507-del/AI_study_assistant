@@ -40,7 +40,7 @@ STREAK_LOOKBACK_DAYS = 400
 # ───────────── Ghi nhận ─────────────
 async def record_quiz_attempt(db: AsyncSession, user_id: uuid.UUID, data: QuizAttemptCreate) -> QuizAttempt:
     quiz = (
-        await db.execute(select(Quiz.id).where(Quiz.id == data.quiz_id, Quiz.user_id == user_id))
+        await db.execute(select(Quiz).where(Quiz.id == data.quiz_id, Quiz.user_id == user_id))
     ).scalar_one_or_none()
     if quiz is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy quiz.")
@@ -56,6 +56,38 @@ async def record_quiz_attempt(db: AsyncSession, user_id: uuid.UUID, data: QuizAt
     db.add(attempt)
     await db.commit()
     await db.refresh(attempt)
+
+    # Cập nhật BKT cho từng câu hỏi có `concept` (chỉ khi BKT_ENABLED=True; lỗi BKT không làm hỏng nộp bài)
+    try:
+        from app.config import settings
+        from app.models.study_content import QuizQuestion
+        from app.services import bkt_service
+
+        if settings.BKT_ENABLED and quiz.workspace_id and isinstance(data.answers, dict) and data.answers:
+            questions = (
+                await db.execute(select(QuizQuestion).where(QuizQuestion.quiz_id == quiz.id))
+            ).scalars().all()
+            for q in questions:
+                if not q.concept:
+                    continue
+                qid = str(q.id)
+                if qid not in data.answers:
+                    continue
+                user_ans = str(data.answers[qid] or "").strip().lower()
+                is_correct = user_ans == str(q.correct_answer or "").strip().lower()
+                await bkt_service.record_bkt_observation(
+                    db=db,
+                    user_id=user_id,
+                    workspace_id=quiz.workspace_id,
+                    raw_concept=q.concept,
+                    correct=is_correct,
+                    item_type="quiz_question",
+                    item_key=qid,
+                    question_type=q.question_type or "MCQ",
+                )
+    except Exception:
+        pass
+
     return attempt
 
 

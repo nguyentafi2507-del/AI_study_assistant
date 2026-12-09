@@ -4,6 +4,37 @@ import api from "@/lib/api";
 import { useConversationDocuments } from "@/hooks/useDocuments";
 import type { Flashcard, FlashcardSet, LearningPath, Quiz } from "@/types/study";
 
+export interface AvailableModelItem {
+  id: string;
+  provider: string;
+  model: string;
+  label: string;
+  tier: string;
+  configured: boolean;
+  key_count: number;
+  available_key_count?: number;
+  rate_limited?: boolean;
+  retry_after_seconds?: number;
+  rate_limit_message?: string | null;
+  key_url: string;
+  is_default: boolean;
+}
+
+export interface AvailableModelsResponse {
+  default_provider: string;
+  default_model: string;
+  models: AvailableModelItem[];
+}
+
+export function useAvailableModels() {
+  return useQuery({
+    queryKey: ["study", "models"],
+    queryFn: async () => (await api.get<AvailableModelsResponse>("/study/models")).data,
+    staleTime: 10_000,
+    refetchInterval: 10_000,
+  });
+}
+
 const GENERATE_TIMEOUT = 180000; // LLM local có thể trả lời lâu
 
 export const quizzesKey = (chatId: string) => ["quizzes", chatId] as const;

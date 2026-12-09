@@ -68,11 +68,8 @@ TUTOR_MODE_PROMPTS = {
 }
 
 _MAGICORE_KEYWORDS = (
-    "giải", "giảng", "trình bày", "phân tích", "chứng minh", "tính", "so sánh",
-    "tại sao", "vì sao", "như thế nào", "cách làm", "hướng dẫn", "ví dụ",
-    "bài tập", "câu hỏi", "khái niệm", "định nghĩa", "công thức", "thuật toán",
-    "lập trình", "viết code", "explain", "solve", "prove", "derive", "step by step",
-    "how", "why",
+    "chứng minh", "giải chi tiết", "giải bài tập", "từng bước chi tiết",
+    "derive", "prove", "step by step",
 )
 
 _PLANNING_KEYWORDS = (
@@ -155,9 +152,9 @@ class AgentState(TypedDict):
 
 def _needs_magicore(user_message: str) -> bool:
     text = (user_message or "").strip().lower()
-    if len(text) < 12:
+    if len(text) < 16:
         return False
-    return any(kw in text for kw in _MAGICORE_KEYWORDS) or len(text) >= 60
+    return any(kw in text for kw in _MAGICORE_KEYWORDS)
 
 
 def _needs_planning(user_message: str) -> bool:
@@ -304,10 +301,12 @@ def build_study_agent_graph(
     memory_context: str,
     tutor_mode: str = "default",
     provider_name: Optional[str] = None,
+    model_name: Optional[str] = None,
+    api_key: Optional[str] = None,
 ):
     """Dựng và compile Multi-Agent LangGraph StateGraph."""
     tools = build_study_tools(ctx)
-    llm = build_chat_model(provider_name)
+    llm = build_chat_model(provider_name, model_name=model_name, api_key=api_key)
     llm_with_tools = llm.bind_tools(tools)
 
     tutor_mode_instruction = TUTOR_MODE_PROMPTS.get((tutor_mode or "default").lower().strip(), "")
@@ -319,9 +318,10 @@ def build_study_agent_graph(
     scope_desc = scope_labels.get(ctx.document_scope, scope_labels["workspace"])
     if ctx.allow_external:
         knowledge_policy_instruction = (
-            f"**Phạm vi tri thức:** {scope_desc}. **Kiến thức bên ngoài: ĐANG BẬT.** "
-            "Bạn được phép kết hợp tài liệu cá nhân với kiến thức bên ngoài, nhưng PHẢI phân tách rõ hai phần: "
-            "**Theo tài liệu của bạn** (kèm trích dẫn nguồn) và **Kiến thức bổ sung bên ngoài**."
+            f"**Phạm vi tri thức:** {scope_desc}. **Nguyên tắc ưu tiên tài liệu:** "
+            "LUÔN ưu tiên tìm kiếm (`search_documents`) và trả lời dựa trên tài liệu trong phạm vi trước (kèm trích dẫn nguồn). "
+            "CHỈ khi tài liệu không có thông tin hoặc chỉ có một phần thì mới tự động bổ sung bằng kiến thức bên ngoài, "
+            "và phân tách rõ phần **Theo tài liệu của bạn** với phần **Kiến thức bổ sung bên ngoài**."
         )
     else:
         knowledge_policy_instruction = (
@@ -541,6 +541,8 @@ async def run_study_agent(
     history: Optional[List[Dict[str, str]]] = None,
     focus_note: str = "",
     provider_name: Optional[str] = None,
+    model_name: Optional[str] = None,
+    api_key: Optional[str] = None,
     require_approval: bool = False,
     language: Optional[str] = None,
     tutor_mode: str = "default",
@@ -548,7 +550,13 @@ async def run_study_agent(
     """Chạy Multi-Agent Study System (non-streaming)."""
     lang_instr, mem_ctx = await _load_memory_prompt(ctx, language_override=language)
     graph = build_study_agent_graph(
-        ctx, lang_instr, mem_ctx, tutor_mode=tutor_mode, provider_name=provider_name
+        ctx,
+        lang_instr,
+        mem_ctx,
+        tutor_mode=tutor_mode,
+        provider_name=provider_name,
+        model_name=model_name,
+        api_key=api_key,
     )
     state = _initial_state(user_message, history=history, focus_note=focus_note, require_approval=require_approval)
 
@@ -584,6 +592,8 @@ async def stream_study_agent(
     history: Optional[List[Dict[str, str]]] = None,
     focus_note: str = "",
     provider_name: Optional[str] = None,
+    model_name: Optional[str] = None,
+    api_key: Optional[str] = None,
     require_approval: bool = False,
     language: Optional[str] = None,
     tutor_mode: str = "default",
@@ -591,7 +601,13 @@ async def stream_study_agent(
     """Chạy Multi-Agent Study System dạng stream SSE."""
     lang_instr, mem_ctx = await _load_memory_prompt(ctx, language_override=language)
     graph = build_study_agent_graph(
-        ctx, lang_instr, mem_ctx, tutor_mode=tutor_mode, provider_name=provider_name
+        ctx,
+        lang_instr,
+        mem_ctx,
+        tutor_mode=tutor_mode,
+        provider_name=provider_name,
+        model_name=model_name,
+        api_key=api_key,
     )
     state = _initial_state(user_message, history=history, focus_note=focus_note, require_approval=require_approval)
     use_magicore = state["enable_magicore"]
@@ -695,3 +711,8 @@ async def stream_study_agent(
         }
     elif not streamed_any_token and latest_draft:
         yield {"type": "token", "text": latest_draft}
+    elif not streamed_any_token:
+        yield {
+            "type": "token",
+            "text": "Xin lỗi, mô hình AI vừa trả về phản hồi rỗng. Bạn hãy thử gửi lại hoặc chọn mô hình khác ở góc trên nhé.",
+        }
