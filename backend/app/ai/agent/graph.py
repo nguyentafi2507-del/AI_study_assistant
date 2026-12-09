@@ -29,7 +29,7 @@ from sqlalchemy import select
 
 from app.ai.agent.tools import AgentContext, SENSITIVE_TOOLS, TOOL_LABELS, build_study_tools
 from app.ai.factory import build_chat_model
-from app.ai.stream_utils import ThinkSplitter, ThinkStripper
+from app.ai.stream_utils import ThinkSplitter, ThinkStripper, strip_orphan_think_tags
 from app.config import settings
 from app.models.workspace import AgentEvaluation, UserMemory
 from app.services.answer_contract import (
@@ -129,7 +129,12 @@ Nguyên tắc trình bày & giảng giải (BẮT BUỘC):
   - KHÔNG viết công thức thô kiểu `sqrt(x)`, `x^2/2` hay đặt công thức toán trong backtick.
 - **Làm ĐÚNG yêu cầu của người học — KHÔNG tự chế sai mục đích**:
   - Khi người học muốn xuất file lời giải/đề cương/ghi chú/bảng so sánh → gọi `create_custom_document_file`, TUYỆT ĐỐI KHÔNG tự ý tạo Quiz hay Flashcards thay thế.
-- **Hỏi đáp về nội dung tài liệu**: LUÔN gọi `search_documents` trước khi trả lời. Nếu tài liệu không đề cập, hãy nói rõ, không bịa."""
+- **Hành động NGAY trên toàn bộ tài liệu trong Không gian — KHÔNG hỏi lại thừa (BẮT BUỘC)**:
+  - Khi người học yêu cầu giảng bài, tóm tắt, giải thích, giải bài, tạo quiz/flashcards/lộ trình hoặc xuất file từ tài liệu:
+    - Nếu Không gian có **1 tài liệu** → lập tức gọi `search_documents` (hoặc `summarize_documents`) để đọc nội dung và **thực hiện NGAY toàn bộ yêu cầu** (giảng chi tiết đầy đủ các chủ đề chính trong tài liệu); **TUYỆT ĐỐI KHÔNG** dừng lại hỏi *"Bạn muốn học phần nào?"* hay *"Bạn có muốn tôi thực hiện không?"*.
+    - Nếu Không gian có **nhiều tài liệu** → tự động thực hiện yêu cầu trên **TẤT CẢ tài liệu đã duyệt hiện có trong Không gian** (trình bày lần lượt hoặc tổng hợp có trích dẫn từng tài liệu), trừ khi người học chỉ định đích danh một tài liệu/chương cụ thể.
+- **Hỏi đáp về nội dung tài liệu**: LUÔN gọi `search_documents` trước khi trả lời. Nếu tài liệu không đề cập, hãy nói rõ, không bịa.
+- **Ngôn ngữ nhất quán 100%**: Luôn viết toàn bộ câu trả lời bằng ngôn ngữ ưu tiên của người học (mặc định Tiếng Việt); tuyệt đối không để lẫn đoạn suy nghĩ tiếng Anh hay thẻ `</think>`."""
 
 PLANNER_PROMPT = """Bạn là **Planner Agent** của Moon AI.
 Hãy lập kế hoạch ngắn gọn gồm 2 đến 4 bước cụ thể để hoàn thành yêu cầu của người học.
@@ -198,8 +203,7 @@ def _extract_text(content: Any) -> str:
 
 
 def _strip_think(text: str) -> str:
-    stripper = ThinkStripper()
-    return (stripper.feed(text or "") + stripper.flush()).strip()
+    return strip_orphan_think_tags(text or "")
 
 
 def _parse_json_obj(raw: str, default: Dict[str, Any]) -> Dict[str, Any]:
@@ -1036,16 +1040,17 @@ async def stream_study_agent(
                 continue
             clean_piece, think_piece = splitter.feed(raw_piece)
             if think_piece:
-                yield {"type": "thinking", "text": think_piece}
+                # Không đẩy chuỗi suy nghĩ tiếng Anh thô của model vào panel tiếng Việt; chỉ phát chỉ báo tiếng Việt gọn
+                thought_evt = _emit_thought_once("Đang phân tích và tổng hợp nội dung câu trả lời...")
+                if thought_evt:
+                    yield thought_evt
             if clean_piece:
                 streamed_any_token = True
                 streamed_chunks.append(clean_piece)
                 yield {"type": "token", "text": clean_piece}
 
     if not entered_refiner:
-        tail_vis, tail_think = splitter.flush()
-        if tail_think:
-            yield {"type": "thinking", "text": tail_think}
+        tail_vis, _tail_think = splitter.flush()
         if tail_vis:
             streamed_any_token = True
             streamed_chunks.append(tail_vis)

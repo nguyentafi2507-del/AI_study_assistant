@@ -22,7 +22,7 @@ import fitz
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from app.ai.stream_utils import ThinkSplitter
+from app.ai.stream_utils import ThinkSplitter, strip_orphan_think_tags
 from app.config import Settings, settings
 from app.core.database import Base
 from app.core.symbol_font_fix import extract_page_text_with_symbol_fix, is_symbol_font, map_symbol_span_text
@@ -379,3 +379,19 @@ def test_think_splitter_streams_thinking_and_visible_separately():
 
     assert (v1 + v2 + v3 + v4 + v5).strip() == "Đây là câu trả lời cuối cùng."
     assert (t1 + t2 + t3 + t4 + t5).strip() == "Đang phân tích công thức Bellman. Kiểm tra bước 2."
+
+
+def test_strip_orphan_think_tags_handles_missing_open_tag():
+    """Lọc sạch suy nghĩ nội bộ khi model reasoning chỉ phát thẻ đóng </think> mồ côi."""
+    leaked = (
+        "Okay, let's start by understanding what the user needs. "
+        "They asked to be taught a lesson from the document.\n</think>\n\n"
+        "Tôi sẽ bắt đầu giảng bài từ tài liệu CS188 ngay bây giờ."
+    )
+    assert strip_orphan_think_tags(leaked) == "Tôi sẽ bắt đầu giảng bài từ tài liệu CS188 ngay bây giờ."
+
+    paired = "<think>Internal English reasoning</think>\nXin chào bạn!"
+    assert strip_orphan_think_tags(paired) == "Xin chào bạn!"
+
+    clean = "Nội dung tiếng Việt hoàn chỉnh."
+    assert strip_orphan_think_tags(clean) == clean

@@ -71,6 +71,12 @@ export function MessageBubble({
   const [thinkingOpen, setThinkingOpen] = useState<boolean>(false);
   const createBookmark = useCreateBookmark();
   const isUser = message.role === "user";
+  // Lọc an toàn thẻ đóng </think> mồ côi nếu model reasoning không phát thẻ mở <think>
+  const rawContent = message.content ?? "";
+  const displayContent =
+    !isUser && rawContent.includes("</think>")
+      ? rawContent.slice(rawContent.lastIndexOf("</think>") + "</think>".length).trimStart()
+      : rawContent;
 
   const toggleSpeak = () => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
@@ -83,7 +89,7 @@ export function MessageBubble({
       return;
     }
     window.speechSynthesis.cancel();
-    const plain = message.content.replace(/[#*`$>]/g, " ").replace(/\s+/g, " ").trim();
+    const plain = displayContent.replace(/[#*`$>]/g, " ").replace(/\s+/g, " ").trim();
     const utter = new SpeechSynthesisUtterance(plain);
     utter.lang = "vi-VN";
     utter.onend = () => setSpeaking(false);
@@ -93,11 +99,11 @@ export function MessageBubble({
   };
 
   const handleBookmark = () => {
-    if (bookmarked || !message.content.trim()) return;
-    const firstLine = message.content.split("\n").find((l) => l.trim()) || "Kiến thức quan trọng";
+    if (bookmarked || !displayContent.trim()) return;
+    const firstLine = displayContent.split("\n").find((l) => l.trim()) || "Kiến thức quan trọng";
     const title = firstLine.replace(/[#*`]/g, "").trim().slice(0, 80);
     createBookmark.mutate(
-      { title, content: message.content, conversation_id: conversationId },
+      { title, content: displayContent, conversation_id: conversationId },
       { onSuccess: () => setBookmarked(true) }
     );
   };
@@ -129,7 +135,7 @@ export function MessageBubble({
   const artifacts = !isUser ? message.artifacts ?? [] : [];
   const pendingActions = !isUser ? message.pendingActions ?? [] : [];
   const thinkingText = !isUser ? (message.thinking ?? "").trim() : "";
-  const isActivelyThinking = !isUser && streaming && thinkingText.length > 0 && !message.content;
+  const isActivelyThinking = !isUser && streaming && thinkingText.length > 0 && !displayContent;
   const thinkingSeconds =
     typeof message.thinkingDurationMs === "number" && message.thinkingDurationMs >= 1000
       ? Math.max(1, Math.round(message.thinkingDurationMs / 1000))
@@ -211,7 +217,7 @@ export function MessageBubble({
           </div>
         )}
 
-        {(message.content || isUser || (streaming && !isActivelyThinking)) && (
+        {(displayContent || isUser || (streaming && !isActivelyThinking)) && (
           <div
             className={cn("rounded-2xl px-4 py-3 text-sm shadow-sm")}
             style={{
@@ -225,10 +231,10 @@ export function MessageBubble({
             }}
           >
             {isUser ? (
-              <p className="whitespace-pre-wrap leading-relaxed">{message.content}</p>
+              <p className="whitespace-pre-wrap leading-relaxed">{displayContent}</p>
             ) : (
               <div>
-                <Markdown content={message.content} />
+                <Markdown content={displayContent} />
                 {streaming && (
                   <span
                     className="inline-block w-1.5 h-4 ml-0.5 align-middle rounded-sm animate-pulse"

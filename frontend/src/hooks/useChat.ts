@@ -206,10 +206,15 @@ async function streamAnswer(p: {
     // Lưu phần đã hiện (cả khi người dùng dừng giữa chừng hoặc lỗi giữa chừng)
     useStreamStore.getState().finishThinking();
     const final = useStreamStore.getState().active;
-    if (final && (final.content.trim() || final.artifacts.length > 0 || final.pendingActions.length > 0)) {
+    const cleanedFinalContent = final
+      ? final.content.includes("</think>")
+        ? final.content.slice(final.content.lastIndexOf("</think>") + "</think>".length).trimStart()
+        : final.content
+      : "";
+    if (final && (cleanedFinalContent.trim() || final.artifacts.length > 0 || final.pendingActions.length > 0)) {
       chat.addMessage(p.conversationId, p.sessionId, {
         role: "assistant",
-        content: final.content,
+        content: cleanedFinalContent,
         sources: final.sources,
         artifacts: final.artifacts,
         pendingActions: final.pendingActions,
