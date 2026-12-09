@@ -35,6 +35,7 @@ class ModelCapability:
     input_token_limit: int = 8192
     output_token_limit: int = 4096
     supports_file_input: bool = False
+    supports_vision: bool = False
     source: str = "conservative_default"
 
     def to_dict(self) -> Dict[str, Any]:
@@ -85,6 +86,7 @@ def _infer_family_capability(provider: str, model: str) -> ModelCapability:
                 input_token_limit=1048576,
                 output_token_limit=65536,
                 supports_file_input=True,
+                supports_vision=True,
                 source="family_rule",
             )
         if ml.startswith("gemini-2.5"):
@@ -97,6 +99,7 @@ def _infer_family_capability(provider: str, model: str) -> ModelCapability:
                 input_token_limit=1048576,
                 output_token_limit=65536,
                 supports_file_input=True,
+                supports_vision=True,
                 source="family_rule",
             )
         return ModelCapability(
@@ -108,6 +111,7 @@ def _infer_family_capability(provider: str, model: str) -> ModelCapability:
             input_token_limit=32768,
             output_token_limit=8192,
             supports_file_input=True,
+            supports_vision=True,
             source="conservative_default",
         )
 
@@ -121,10 +125,12 @@ def _infer_family_capability(provider: str, model: str) -> ModelCapability:
             input_token_limit=131072,
             output_token_limit=16384 if "qwen" in ml else 32768,
             supports_file_input=False,
+            supports_vision=("vision" in ml or "maverick" in ml or "scout" in ml),
             source="family_rule",
         )
 
     if p in ("openai", "openrouter"):
+        has_vision = any(tok in ml for tok in ("gpt-4o", "gpt-4.1", "gpt-5", "claude-3", "claude-4", "gemini", "vision", "vl"))
         return ModelCapability(
             provider=p,
             model=m,
@@ -134,6 +140,7 @@ def _infer_family_capability(provider: str, model: str) -> ModelCapability:
             input_token_limit=128000,
             output_token_limit=16384,
             supports_file_input=False,
+            supports_vision=has_vision,
             source="family_rule",
         )
 
@@ -147,11 +154,13 @@ def _infer_family_capability(provider: str, model: str) -> ModelCapability:
             input_token_limit=65536,
             output_token_limit=8192,
             supports_file_input=False,
+            supports_vision=False,
             source="family_rule",
         )
 
     if p == "ollama":
         ctx = int(settings.OLLAMA_NUM_CTX) if settings.OLLAMA_NUM_CTX else 4096
+        has_vision = any(tok in ml for tok in ("llava", "vision", "vl", "minicpm-v", "gemma3", "moondream"))
         return ModelCapability(
             provider=p,
             model=m,
@@ -161,6 +170,7 @@ def _infer_family_capability(provider: str, model: str) -> ModelCapability:
             input_token_limit=ctx,
             output_token_limit=4096,
             supports_file_input=False,
+            supports_vision=has_vision,
             source="family_rule",
         )
 

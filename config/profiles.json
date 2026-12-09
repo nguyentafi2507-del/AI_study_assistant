@@ -1,0 +1,62 @@
+{
+  "version": "1.0",
+  "profiles": {
+    "safe": {
+      "description": "Hồ sơ mặc định an toàn: mọi cờ tính năng mới đều TẮT, giữ nguyên hành vi gốc và không thay đổi benchmark offline.",
+      "flags": {}
+    },
+    "recommended": {
+      "description": "Hồ sơ khuyến nghị: bật tập cờ đã qua cổng kiểm tra chất lượng, trí nhớ, xử lý tệp đính kèm và bảo vệ rò rỉ nội bộ (không bật song song chưa đo 429 thật).",
+      "flags": {
+        "HISTORY_TOKEN_BUDGET_ENABLED": {
+          "value": true,
+          "reason": "M1: Giữ ngữ cảnh theo ngân sách token thay vì cắt cứng 10 tin nhắn; đạt 12/12 phép tham chiếu T3."
+        },
+        "REPLY_TO_CONTEXT_ENABLED": {
+          "value": true,
+          "reason": "M3: Nối câu xác nhận ngắn ('có, xuất ra pdf đi') với lời đề nghị lượt trước, không hỏi lại."
+        },
+        "EXPORT_BY_MESSAGE_ID_ENABLED": {
+          "value": true,
+          "reason": "M4: Xuất file trực tiếp từ tin nhắn đã lưu theo user_id, không bắt model chép lại nội dung dài."
+        },
+        "AUTO_EXPORT_ON_EXPLICIT_INTENT": {
+          "value": true,
+          "reason": "M4: Tự xuất PDF/Word/Excel tất định khi yêu cầu có ý định xuất tường minh."
+        },
+        "EXTRACT_SYMBOL_FONT_FIX": {
+          "value": true,
+          "reason": "E1: Khôi phục ký hiệu Hy Lạp (π, γ, α...) chỉ trong span font Symbol, không ảnh hưởng chữ Latin thường."
+        },
+        "LECTURE_GLOSSARY_ENABLED": {
+          "value": true,
+          "reason": "E2/L5: Chặn dịch sát nghĩa tên riêng (Crawler, Bridge Grid, Pacman) và cảnh báo nhầm lẫn nền tảng."
+        },
+        "LECTURE_CACHE_ENABLED": {
+          "value": true,
+          "reason": "P2: Đệm kết quả trích trang & phần bài giảng cô lập theo user_id, tiết kiệm >90% token khi chạy lại."
+        },
+        "LECTURE_TOKEN_SAVING_ENABLED": {
+          "value": true,
+          "reason": "P4: Lọc đầu/chân trang lặp (kể cả số trang), tiết kiệm ~21.6% input token không làm giảm nội dung."
+        },
+        "INTENT_ROUTER_ENABLED": {
+          "value": true,
+          "reason": "D1: Định tuyến ý định trước Planner để chỉ dùng khung giải bài khi thực sự có bài toán/đề thi."
+        },
+        "FORCED_STEPS_ENABLED": {
+          "value": true,
+          "reason": "D3: Thực hiện bước đọc tệp/truy xuất tất định ở backend trước khi gọi LLM, tránh model hướng dẫn dùng tool."
+        },
+        "ANSWER_LEAK_FILTER_ENABLED": {
+          "value": true,
+          "reason": "D4: Chặn lộ tên công cụ nội bộ (search_documents...) và ví dụ bịa ('Giả sử đề thi có...')."
+        },
+        "LOAD_CONTROLS_ENABLED": {
+          "value": true,
+          "reason": "F2: Giới hạn SSE đồng thời và idempotency theo client_message_id, tránh sập khi bấm đúp hoặc tải cao."
+        }
+      }
+    }
+  }
+}

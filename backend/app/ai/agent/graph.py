@@ -32,6 +32,11 @@ from app.ai.factory import build_chat_model
 from app.ai.stream_utils import ThinkSplitter, ThinkStripper
 from app.config import settings
 from app.models.workspace import AgentEvaluation, UserMemory
+from app.services.answer_contract import (
+    build_intent_contract_instruction,
+    check_and_filter_answer_leaks,
+    classify_intent,
+)
 from app.services.chat_memory_service import (
     build_reply_to_context_block,
     detect_explicit_export_intent,
@@ -43,6 +48,8 @@ from app.services.chat_memory_service import (
     schedule_rolling_summary_background,
     select_history_by_token_budget,
 )
+
+from app.services.scope_guard import SCOPE_SYSTEM_REMINDER
 
 logger = logging.getLogger("app.ai.agent.graph")
 
@@ -372,6 +379,8 @@ def build_study_agent_graph(
         .replace("{knowledge_policy_instruction}", knowledge_policy_instruction)
         .replace("{memory_context}", memory_context)
     )
+    if (settings.SCOPE_GUARD_MODE or "off").lower().strip() != "off":
+        system_content = f"{system_content}\n\n{SCOPE_SYSTEM_REMINDER}"
     system_msg = SystemMessage(content=system_content)
     refine_sys = SystemMessage(
         content=SELF_REFINE_PROMPT.replace("{language_instruction}", language_instruction)
@@ -381,8 +390,13 @@ def build_study_agent_graph(
         """Planner Agent: lập kế hoạch các bước trước khi Solver hành động."""
         try:
             planner_input = f"Yêu cầu của người học: {state['user_query']}"
+            extra_blocks: List[str] = []
+            for m in state.get("messages", [])[:-1]:
+                if isinstance(m, SystemMessage):
+                    txt = _extract_text(m.content).strip()
+                    if "[TRẠNG THÁI TỆP ĐÍNH KÈM" in txt:
+                        extra_blocks.append(txt)
             if settings.HISTORY_TOKEN_BUDGET_ENABLED or settings.REPLY_TO_CONTEXT_ENABLED:
-                # Cung cấp ngữ cảnh ngắn gọn của lượt trước cho Planner (sửa lỗi Planner mù lịch sử ở M0)
                 prior_snippets: List[str] = []
                 for m in state.get("messages", [])[:-1][-4:]:
                     if isinstance(m, (HumanMessage, AIMessage)):
@@ -391,9 +405,9 @@ def build_study_agent_graph(
                         if txt:
                             prior_snippets.append(f"- {role_lbl}: {txt[:220]}")
                 if prior_snippets:
-                    planner_input = (
-                        "Ngữ cảnh gần nhất:\n" + "\n".join(prior_snippets) + "\n\n" + planner_input
-                    )
+                    extra_blocks.append("Ngữ cảnh gần nhất:\n" + "\n".join(prior_snippets))
+            if extra_blocks:
+                planner_input = "\n\n".join(extra_blocks) + "\n\n" + planner_input
             res = await llm.ainvoke([
                 SystemMessage(content=PLANNER_PROMPT),
                 HumanMessage(content=planner_input),
@@ -583,19 +597,35 @@ def _initial_state(
     rolling_summary: Optional[str] = None,
     reply_context_block: Optional[str] = None,
     recent_message_id_hint: Optional[str] = None,
+    attachment_context_block: str = "",
 ) -> AgentState:
-    return {
-        "messages": _build_initial_messages(
+    msgs = _build_initial_messages(
+        user_message,
+        history=history,
+        focus_note=focus_note,
+        rolling_summary=rolling_summary,
+        reply_context_block=reply_context_block,
+        recent_message_id_hint=recent_message_id_hint,
+    )
+    has_attachments = bool(attachment_context_block.strip())
+    if has_attachments:
+        msgs.insert(0, SystemMessage(content=attachment_context_block.strip()))
+
+    enable_magicore = _needs_magicore(user_message)
+    if settings.INTENT_ROUTER_ENABLED:
+        intent = classify_intent(
             user_message,
-            history=history,
-            focus_note=focus_note,
-            rolling_summary=rolling_summary,
-            reply_context_block=reply_context_block,
-            recent_message_id_hint=recent_message_id_hint,
-        ),
+            has_attachments=has_attachments,
+            has_history=bool(history),
+        )
+        msgs.insert(0, SystemMessage(content=build_intent_contract_instruction(intent)))
+        enable_magicore = enable_magicore and intent in ("solve_problem", "solve_exam_from_attachment")
+
+    return {
+        "messages": msgs,
         "user_query": user_message,
         "enable_planning": _needs_planning(user_message),
-        "enable_magicore": _needs_magicore(user_message),
+        "enable_magicore": enable_magicore,
         "require_approval": require_approval,
         "plan_steps": [],
         "pending_actions": [],
@@ -731,6 +761,7 @@ async def run_study_agent(
     require_approval: bool = False,
     language: Optional[str] = None,
     tutor_mode: str = "default",
+    attachment_context_block: str = "",
 ) -> Dict[str, Any]:
     """Chạy Multi-Agent Study System (non-streaming)."""
     lang_instr, mem_ctx = await _load_memory_prompt(ctx, language_override=language)
@@ -763,6 +794,7 @@ async def run_study_agent(
         rolling_summary=rolling_summary,
         reply_context_block=reply_block,
         recent_message_id_hint=msg_id_hint,
+        attachment_context_block=attachment_context_block,
     )
 
     result = await graph.ainvoke(state, config={"recursion_limit": MAX_RECURSION_LIMIT})
@@ -780,6 +812,12 @@ async def run_study_agent(
     if not final_text and result.get("messages"):
         final_text = _strip_think(_extract_text(result["messages"][-1].content))
     final_clean = final_text.strip()
+
+    if settings.ANSWER_LEAK_FILTER_ENABLED and final_clean:
+        leak_rep = check_and_filter_answer_leaks(final_clean, has_attachments=bool(attachment_context_block.strip()))
+        if not leak_rep.passed:
+            logger.info("D4 answer leak filter triggered: violations=%s", leak_rep.violations)
+            final_clean = leak_rep.sanitized_text or final_clean
 
     _maybe_auto_export_artifact(ctx, user_message, final_clean, last_asst)
 
@@ -815,6 +853,7 @@ async def stream_study_agent(
     require_approval: bool = False,
     language: Optional[str] = None,
     tutor_mode: str = "default",
+    attachment_context_block: str = "",
 ) -> AsyncIterator[Dict[str, Any]]:
     """Chạy Multi-Agent Study System dạng stream SSE."""
     lang_instr, mem_ctx = await _load_memory_prompt(ctx, language_override=language)
@@ -847,6 +886,7 @@ async def stream_study_agent(
         rolling_summary=rolling_summary,
         reply_context_block=reply_block,
         recent_message_id_hint=msg_id_hint,
+        attachment_context_block=attachment_context_block,
     )
     use_magicore = state["enable_magicore"]
 

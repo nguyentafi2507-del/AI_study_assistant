@@ -14,6 +14,9 @@ from app.models.workspace import (
     Conversation,
     ChatMessage,
     ConversationSummary,
+    VisionConsent,
+    ScopeFeedback,
+    ExamJob,
 )
 from app.models.adaptive import SmartNote, StudyPlanItem, KnowledgeGraphSnapshot, ConceptMastery, BktDailyItemLog
 from app.models.lecture_job import LectureJob

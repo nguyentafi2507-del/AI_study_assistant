@@ -207,3 +207,74 @@ class ConversationSummary(Base):
         default=lambda: datetime.now(timezone.utc),
         onupdate=lambda: datetime.now(timezone.utc),
     )
+
+
+class VisionConsent(Base):
+    """B4: Ghi nhận đồng ý gửi ảnh lên nhà cung cấp đám mây theo user (chỉ lần này / nhớ cho workspace, thu hồi được)."""
+
+    __tablename__ = "vision_consents"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    workspace_id: Mapped[Optional[uuid.UUID]] = mapped_column(Uuid, nullable=True, index=True)
+    provider: Mapped[str] = mapped_column(String(32), nullable=False)
+    scope: Mapped[str] = mapped_column(String(16), nullable=False, default="once")  # once | workspace
+    revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+
+
+class ScopeFeedback(Base):
+    """E.6: Ghi nhận phản hồi 'Câu này thuộc chủ đề' khi Scope Guard từ chối nhầm (không lưu nội dung nhạy cảm)."""
+
+    __tablename__ = "scope_feedbacks"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    workspace_id: Mapped[Optional[uuid.UUID]] = mapped_column(Uuid, nullable=True, index=True)
+    conversation_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    scope_mode: Mapped[str] = mapped_column(String(16), nullable=False, default="study")
+    reason_code: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+
+
+class ExamJob(Base):
+    """Phần C: Tác vụ nền 'Giải đề → xuất lời giải' (dùng chung hạ tầng job tiến độ/hủy/tiếp tục)."""
+
+    __tablename__ = "exam_jobs"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    workspace_id: Mapped[Optional[uuid.UUID]] = mapped_column(Uuid, nullable=True, index=True)
+    document_ids: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    grade_level: Mapped[str] = mapped_column(String(32), nullable=False, default="lop_9")
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="pending")
+    progress_current: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    progress_total: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    provider: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    model_name: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    cancelled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    parsed_exam_json: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    solutions_json: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
+    verification_summary_json: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    output_file_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )

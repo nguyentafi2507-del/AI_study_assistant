@@ -1,9 +1,23 @@
+import json
 import os
-from typing import Literal, Optional
-from pydantic import AnyHttpUrl, EmailStr, validator
+from pathlib import Path
+from typing import Any, Dict, Literal, Optional
+from pydantic import AnyHttpUrl, EmailStr, model_validator, validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+_PROFILES_PATH = Path(__file__).resolve().parents[2] / "config" / "profiles.json"
+
+
+def load_profile_definitions() -> Dict[str, Any]:
+    if not _PROFILES_PATH.is_file():
+        return {"profiles": {"safe": {"flags": {}}, "recommended": {"flags": {}}}}
+    return json.loads(_PROFILES_PATH.read_text(encoding="utf-8"))
+
+
 class Settings(BaseSettings):
+    # Profile cấu hình (0.5): safe (mặc định, mọi cờ TẮT) | recommended (bật cờ đã qua cổng).
+    # Mọi biến đặt tường minh trong .env / environment luôn ghi đè hồ sơ.
+    MOON_PROFILE: Literal["safe", "recommended"] = "safe"
     # App Config
     APP_NAME: str = "AI Study Assistant"
     APP_ENV: str = "development"
@@ -132,6 +146,28 @@ class Settings(BaseSettings):
     LECTURE_WRITER_MODEL: str = ""
     LECTURE_TOKEN_SAVING_ENABLED: bool = False
 
+    # Attachment, Vision, Exam Solver, Answer Contract, Scope Guard & Load Resilience Flags (tất cả mặc định TẮT)
+    ATTACHMENT_USE_ONCE_ENABLED: bool = False
+    VISION_INPUT_ENABLED: bool = False
+    VISION_OCR_ENABLED: bool = False
+    EXAM_SOLVER_ENABLED: bool = False
+    INTENT_ROUTER_ENABLED: bool = False
+    FORCED_STEPS_ENABLED: bool = False
+    ANSWER_LEAK_FILTER_ENABLED: bool = False
+    SCOPE_GUARD_MODE: Literal["off", "study", "workspace"] = "off"
+    LLM_RATE_LIMITER_ENABLED: bool = False
+    LOAD_CONTROLS_ENABLED: bool = False
+    LOAD_SHEDDING_ENABLED: bool = False
+
+    # Load & resource resilience limits (F1-F5)
+    MAX_CONCURRENT_STREAMS_GLOBAL: int = 40
+    MAX_CONCURRENT_STREAMS_PER_USER: int = 3
+    OLLAMA_MAX_CONCURRENT_PER_MODEL: int = 1
+    EXTERNAL_CALL_TIMEOUT_SECONDS: float = 45.0
+    DB_POOL_SIZE: int = 10
+    DB_MAX_OVERFLOW: int = 20
+    DB_POOL_TIMEOUT: int = 30
+
     # BKT Default Parameters (giá trị khởi đầu, chưa hiệu chỉnh theo dữ liệu thật)
     BKT_P_INIT: float = 0.2
     BKT_LEARN: float = 0.15
@@ -144,6 +180,22 @@ class Settings(BaseSettings):
     BKT_MIN_ATTEMPTS_FOR_RECOMMENDATION: int = 3
     BKT_LABEL_MIN_SIM: float = 0.45
     BKT_LABEL_MARGIN: float = 0.02
+
+    @model_validator(mode="after")
+    def _apply_moon_profile(self) -> "Settings":
+        """Áp dụng hồ sơ `MOON_PROFILE` cho các cờ KHÔNG được đặt tường minh trong .env/env."""
+        if self.MOON_PROFILE == "safe":
+            return self
+        profiles = load_profile_definitions().get("profiles") or {}
+        spec = profiles.get(self.MOON_PROFILE) or {}
+        flags = spec.get("flags") or {}
+        for key, entry in flags.items():
+            if key in self.model_fields_set:
+                continue
+            if hasattr(self, key):
+                val = entry["value"] if isinstance(entry, dict) and "value" in entry else entry
+                object.__setattr__(self, key, val)
+        return self
 
     model_config = SettingsConfigDict(
         env_file=os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), ".env"),

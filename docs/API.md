@@ -2,15 +2,17 @@
 
 **Base URL:** `http://localhost:8000/api/v1`  
 **Swagger UI:** `http://localhost:8000/docs` · **ReDoc:** `http://localhost:8000/redoc`  
-**Xác thực:** Mọi endpoint (trừ `/auth/register`, `/auth/login`, `/auth/refresh`, `/health`) yêu cầu header `Authorization: Bearer <access_token>`.
+**Xác thực:** Mọi endpoint nghiệp vụ (trừ `/`, `/health`, `/ready`, `/auth/register`, `/auth/login`, `/auth/refresh`) yêu cầu header `Authorization: Bearer <access_token>`.
 
 ---
 
-## 1. General & Health
+## 1. General, Health & Observability
 | Method | Endpoint | Mô tả |
 |---|---|---|
-| `GET` | `/` | Thông tin trạng thái ứng dụng & LLM provider đang dùng |
+| `GET` | `/` | Thông tin trạng thái ứng dụng & LLM provider mặc định |
 | `GET` | `/health` | Kiểm tra sức khỏe PostgreSQL, Redis và Qdrant (`200` / `503`) |
+| `GET` | `/ready` | Kiểm tra sẵn sàng phân biệt `ready` / `degraded` / `unhealthy` (F6) |
+| `GET` | `/metrics/light` | Số liệu vận hành nhẹ: luồng SSE đang mở, circuit breaker, load shedding, đếm 429 (không lộ nội dung/key) |
 
 ---
 
@@ -21,123 +23,81 @@
 | `POST` | `/auth/login` | Đăng nhập, trả về `access_token` và `refresh_token` |
 | `POST` | `/auth/refresh` | Làm mới cặp token JWT |
 | `GET` | `/auth/me` | Lấy thông tin người dùng hiện tại |
-| `PUT` | `/auth/me` | Cập nhật tên hiển thị (`full_name`) của người dùng |
-| `GET` | `/auth/me/summary` | Thông tin chi tiết tài khoản, thống kê học tập toàn hệ thống & hồ sơ Agent Memory |
-| `POST` | `/auth/logout` | Thu hồi `refresh_token` khi đăng xuất |
+| `PUT` | `/auth/me` | Cập nhật tên hiển thị (`full_name`) |
+| `GET` | `/auth/me/summary` | Tổng quan tài khoản, thống kê học tập & hồ sơ `UserMemory` |
+| `POST` | `/auth/logout` | Thu hồi `refresh_token` |
 
 ---
 
-## 2.5. Study Workspaces & Workspace Document Library (`/workspaces`)
+## 3. Study Workspaces (`/workspaces`)
 | Method | Endpoint | Mô tả |
 |---|---|---|
 | `POST` | `/workspaces` | Tạo Không gian học tập (`StudyWorkspace`) mới |
 | `GET` | `/workspaces` | Danh sách không gian học tập kèm số lượng tài liệu, hội thoại, quiz, flashcard |
-| `GET` | `/workspaces/by-conversation/{conversation_id}` | Tìm không gian học tập chứa cuộc trò chuyện hiện tại (phục vụ Active Workspace UI) |
+| `GET` | `/workspaces/by-conversation/{conversation_id}` | Tìm không gian học tập chứa cuộc trò chuyện hiện tại |
 | `GET` | `/workspaces/{workspace_id}` | Chi tiết một không gian học tập |
 | `PATCH` | `/workspaces/{workspace_id}` | Cập nhật tên, môn học, mô tả, mục tiêu học tập |
-| `DELETE` | `/workspaces/{workspace_id}` | Xóa mềm không gian học tập (tài liệu gốc vẫn giữ nguyên trong thư viện) |
+| `DELETE` | `/workspaces/{workspace_id}` | Xóa mềm không gian học tập (giữ nguyên tài liệu gốc) |
 | `GET` | `/workspaces/{workspace_id}/documents` | Danh sách tài liệu thuộc không gian học tập |
-| `POST` | `/workspaces/{workspace_id}/documents` | Upload tài liệu mới trực tiếp vào không gian học tập (tạo `WorkspaceDocument`) |
-| `POST` | `/workspaces/{workspace_id}/documents/attach` | Gắn tài liệu đã có từ thư viện cá nhân vào không gian học tập |
-| `DELETE` | `/workspaces/{workspace_id}/documents/{document_id}` | Gỡ liên kết tài liệu khỏi không gian học tập (không xóa file gốc) |
-| `GET` | `/workspaces/{workspace_id}/conversations` | Danh sách cuộc trò chuyện thuộc không gian học tập |
-| `POST` | `/workspaces/{workspace_id}/conversations` | Tạo cuộc trò chuyện mới trong không gian học tập |
-| `GET` | `/workspaces/{workspace_id}/progress` | Thống kê tiến độ học tập tổng hợp theo không gian học tập |
-| `POST` | `/workspaces/{workspace_id}/chat` | Chat với AI Study Agent khóa chặt vào ngữ cảnh `workspace_id` |
+| `POST` | `/workspaces/{workspace_id}/documents` | Upload tài liệu trực tiếp vào không gian học tập |
+| `POST` | `/workspaces/{workspace_id}/documents/attach` | Gắn tài liệu có sẵn từ thư viện cá nhân vào không gian |
+| `DELETE` | `/workspaces/{workspace_id}/documents/{document_id}` | Gỡ liên kết tài liệu khỏi không gian (không xóa file gốc) |
+| `GET` | `/workspaces/{workspace_id}/conversations` | Danh sách cuộc trò chuyện của không gian |
+| `POST` | `/workspaces/{workspace_id}/conversations` | Tạo cuộc trò chuyện mới trong không gian |
+| `GET` | `/workspaces/{workspace_id}/progress` | Tiến độ học tập tổng hợp theo không gian |
+| `POST` | `/workspaces/{workspace_id}/chat` | Chat với AI Agent khóa chặt vào `workspace_id` |
 
 ---
 
-## 3. Documents (`/documents`)
+## 4. Documents & Approval Gate (`/documents`)
 | Method | Endpoint | Mô tả |
 |---|---|---|
-| `POST` | `/documents/upload` | Upload tài liệu (PDF, DOCX, TXT/MD, EPUB, ảnh scan) kèm `conversation_id` và/hoặc `workspace_id` |
-| `GET` | `/documents` | Danh sách tài liệu chưa xóa (hỗ trợ lọc `?conversation_id=` hoặc `?workspace_id=`) |
-| `GET` | `/documents/{id}` | Chi tiết một tài liệu |
-| `GET` | `/documents/{id}/status` | Kiểm tra trạng thái xử lý Celery (`PENDING` / `PROCESSING` / `READY` / `ERROR`) |
-| `DELETE` | `/documents/{id}` | Chuyển tài liệu vào Thùng rác (soft-delete) |
-| `DELETE` | `/documents/conversation/{conversation_id}` | Xóa sạch toàn bộ dữ liệu của một cuộc trò chuyện |
+| `POST` | `/documents/upload` | Upload tài liệu (PDF, DOCX, TXT/MD, EPUB, ảnh scan) kèm `conversation_id` / `workspace_id` |
+| `GET` | `/documents` | Danh sách tài liệu chưa xóa (`?conversation_id=`, `?workspace_id=`) |
+| `GET` | `/documents/{id}` | Chi tiết tài liệu, trạng thái xử lý & kết quả phân loại AI |
+| `GET` | `/documents/{id}/status` | Kiểm tra tiến độ Celery (`PENDING` / `PROCESSING` / `READY` / `ERROR`) |
+| `POST` | `/documents/{id}/approve` | Duyệt tài liệu (kích hoạt giai đoạn 2: chunking, embedding & Qdrant) |
+| `POST` | `/documents/{id}/reject` | Từ chối tài liệu (chặn truy xuất RAG) |
+| `POST` | `/documents/{id}/retry-classification` | Chạy lại bước phân loại AI |
+| `DELETE` | `/documents/{id}` | Xóa mềm tài liệu vào Thùng rác |
+| `DELETE` | `/documents/conversation/{conversation_id}` | Xóa toàn bộ dữ liệu của một cuộc trò chuyện |
 
 ---
 
-## 4. Study & LangGraph Multi-Agent (`/study`)
+## 5. Study, LangGraph Multi-Agent, Vision Consent & Scope Feedback (`/study`)
 | Method | Endpoint | Mô tả |
 |---|---|---|
-| `POST` | `/study/chat` | Chat đồng bộ với Multi-Agent (`workspace_id`, `session_id`, `document_scope`, `allow_external`, `use_agent`, `tutor_mode`, `require_approval`, `language`, `history`) |
-| `POST` | `/study/chat/stream` | Chat SSE streaming (events: `plan`, `tool_start`, `tool_end`, `approval_required`, `sources`, `artifacts`, `token`, `evaluation`, `done`) |
+| `GET` | `/study/models` | Danh sách model AI khả dụng & trạng thái cấu hình API key |
+| `POST` | `/study/chat` | Chat đồng bộ với Multi-Agent (`workspace_id`, `document_scope`, `mentioned_document_ids`, `use_once_document_ids`, `confirm_vision_consent`, `client_message_id`, `tutor_mode`, `require_approval`, `language`, `history`) |
+| `POST` | `/study/chat/stream` | Chat SSE streaming (events: `thinking`, `sources`, `artifacts`, `approval_required`, `grounding_note`, `token`, `done`, `error`) |
 | `POST` | `/study/agent/stream` | Alias cho `/study/chat/stream` |
-| `POST` | `/study/quiz` | Sinh đề trắc nghiệm từ 1 tài liệu hoặc toàn bộ phiên |
-| `GET` | `/study/quizzes?conversation_id=` | Danh sách Quiz của phiên |
-| `GET` | `/study/quiz/{quiz_id}?conversation_id=` | Chi tiết một Quiz |
-| `DELETE` | `/study/quiz/{quiz_id}?conversation_id=` | Chuyển Quiz vào Thùng rác |
-| `POST` | `/study/flashcards` | Sinh bộ thẻ nhớ kèm mẹo mnemonic |
-| `GET` | `/study/flashcard-sets?conversation_id=` | Danh sách bộ thẻ nhớ |
-| `GET` | `/study/flashcard-sets/{set_id}?conversation_id=` | Chi tiết bộ thẻ |
-| `POST` | `/study/flashcards/review` | Ghi nhận kết quả ôn 1 thẻ (cập nhật hộp Leitner 1–5 & `next_review_at`) |
-| `DELETE` | `/study/flashcard-sets/{set_id}?conversation_id=` | Chuyển bộ thẻ vào Thùng rác |
-| `POST` | `/study/summary` | Tóm tắt tài liệu (`brief`, `detailed`, `bullet_points`, `executive`, `mindmap`) |
-| `GET` | `/study/summaries?conversation_id=` | Danh sách bản tóm tắt |
+| `POST` | `/study/vision-consent` | Ghi nhận đồng ý gửi ảnh lên nhà cung cấp đám mây (`once` / `workspace`, B4) |
+| `DELETE` | `/study/vision-consent` | Thu hồi đồng ý gửi ảnh đám mây theo user / workspace / provider |
+| `POST` | `/study/scope-feedback` | Báo cáo "Câu này thuộc chủ đề" khi Scope Guard từ chối nhầm (E.6) |
+| `POST` | `/study/quiz` · `/study/quiz/manual` | Tạo Quiz bằng AI hoặc thủ công (`MCQ` / `TRUE_FALSE`) |
+| `GET` / `DELETE` | `/study/quizzes`, `/study/quiz/{quiz_id}` | Danh sách, chi tiết & xóa mềm Quiz |
+| `POST` | `/study/flashcards` · `/manual` · `/from-mistakes` | Tạo bộ Flashcard bằng AI, thủ công hoặc từ câu Quiz sai |
+| `POST` / `PUT` / `DELETE` | `/study/flashcard-sets/{id}/cards`, `/study/flashcards/{id}` | Thêm / sửa / xóa từng thẻ ghi nhớ |
+| `POST` | `/study/flashcards/review` | Ghi nhận ôn thẻ 4 mức SRS (cập nhật hộp Leitner 1–5) |
+| `POST` / `GET` | `/study/summary`, `/study/summaries` | Tóm tắt tài liệu (`brief`, `detailed`, `bullet_points`, `executive`, `mindmap`) |
 
 ---
 
-## 5. Learning Path (`/learning-path`)
+## 6. Lecture Mode (`/lecture`) & LLM Capabilities (`/llm`)
 | Method | Endpoint | Mô tả |
 |---|---|---|
-| `POST` | `/learning-path/generate` | Tạo lộ trình 4–8 chặng (hỗ trợ `allow_external`) |
-| `GET` | `/learning-path?conversation_id=` | Danh sách lộ trình của phiên |
-| `GET` | `/learning-path/{id}?conversation_id=` | Chi tiết lộ trình & các chặng |
-| `PUT` | `/learning-path/{id}?conversation_id=` | Cập nhật lộ trình |
-| `DELETE` | `/learning-path/{id}?conversation_id=` | Chuyển lộ trình vào Thùng rác |
-| `POST` | `/learning-path/steps/{step_id}/lesson` | Sinh bài giảng Markdown cho chặng (có bản `/stream`) |
-| `POST` | `/learning-path/steps/{step_id}/chat` | Hỏi đáp AI chuyên sâu trong chặng |
-| `POST` | `/learning-path/steps/{step_id}/quiz` | Tạo Quiz trực tiếp từ bài giảng chặng |
-| `POST` | `/learning-path/steps/{step_id}/flashcards` | Tạo Flashcards trực tiếp từ bài giảng chặng |
-| `POST` | `/learning-path/steps/{step_id}/complete` | Đánh dấu hoàn thành chặng |
+| `GET` | `/llm/models` | Danh sách model động kèm bảng năng lực (`supports_tools`, `supports_vision`, `supports_file_input`, `thinking_mode`) |
+| `POST` | `/lecture/estimate` | Ước tính dàn ý, số trang ít chữ (C5), token & cảnh báo quyền riêng tư Native PDF |
+| `POST` | `/lecture/jobs` | Khởi tạo tác vụ nền soạn bài giảng (`depth`: `overview`/`standard`/`deep`) |
+| `GET` | `/lecture/jobs` | Danh sách tác vụ soạn bài giảng của người dùng hiện tại |
+| `GET` | `/lecture/jobs/{job_id}` | Tiến độ, xem trước từng phần đã xong (`sections_preview`), báo cáo kiểm chứng & link tải PDF |
+| `POST` | `/lecture/jobs/{job_id}/cancel` | Hủy tác vụ soạn bài giảng đang chạy (P6) |
 
 ---
 
-## 6. Progress Analytics (`/progress`)
-| Method | Endpoint | Mô tả |
-|---|---|---|
-| `GET` | `/progress/dashboard?conversation_id=&days=14&tz_offset=` | Dashboard 6 phân khu P0/P1: `summary` (Overview), `quiz_performance`, `daily` & `activity_breakdown`, `learning_paths`, `knowledge_mastery` + `leitner`, `weaknesses`, `due_cards`, `history` |
-| `POST` | `/progress/quiz-attempts` | Ghi nhận kết quả làm Quiz / Mock Exam |
-| `POST` | `/progress/sessions` | Ghi nhận thời lượng học theo hoạt động (`chat`, `quiz`, `flashcards`, `learning_path`, `reading`, `summary`) |
-
----
-
-## 7. Export & Inline PDF Preview (`/export`)
-| Method | Endpoint | Mô tả |
-|---|---|---|
-| `GET` | `/export/quiz/{quiz_id}?conversation_id=&format=pdf\|docx\|xlsx\|csv` | Xuất Quiz |
-| `GET` | `/export/flashcards/{set_id}?conversation_id=&format=pdf\|docx\|xlsx\|csv\|apkg` | Xuất Flashcards (gồm cả Anki `.apkg`) |
-| `GET` | `/export/learning-path/{path_id}?conversation_id=&format=pdf\|docx\|xlsx\|csv` | Xuất Lộ trình học kèm bài giảng |
-| `GET` | `/export/summary/{summary_id}?conversation_id=&format=pdf\|docx` | Xuất Bản tóm tắt |
-| `GET` | `/export/generated/{file_id}?inline=true\|false` | Xem trực tiếp hoặc tải file tùy chỉnh do AI Agent tạo |
-
----
-
-## 8. Workspace Management (`/workspace`)
-| Method | Endpoint | Mô tả |
-|---|---|---|
-| `GET` / `PUT` | `/workspace/memory` | Đọc / cập nhật Bộ nhớ dài hạn của Agent & ngôn ngữ (`vi/en/ja/ko/zh`) |
-| `GET` | `/workspace/search?q=` | Tìm kiếm toàn cục (Tài liệu, Quiz, Flashcards, Roadmap, Bookmarks) |
-| `GET` | `/workspace/trash` | Danh sách nội dung trong Thùng rác |
-| `POST` | `/workspace/trash/restore` | Khôi phục một mục từ Thùng rác |
-| `DELETE` | `/workspace/trash/purge?item_type=&item_id=` | Xóa vĩnh viễn một mục khỏi Thùng rác |
-| `GET` | `/workspace/notifications` | Trung tâm thông báo (thẻ đến hạn, mục tiêu ngày, deadline) |
-| `GET` | `/workspace/calendar?year=&month=&tz_offset=` | Dữ liệu lịch học & lịch ôn tập theo tháng |
-| `GET` / `POST` / `DELETE` | `/workspace/goals` (`/{goal_id}`) | Quản lý mục tiêu học tập (ngày/tuần/tháng) kèm tiến độ |
-| `GET` / `POST` / `DELETE` | `/workspace/bookmarks` (`/{bookmark_id}`) | Quản lý Đánh dấu kiến thức quan trọng |
-| `GET` | `/workspace/evaluations` | Thống kê điểm đánh giá chất lượng AI Agent |
-| `GET` / `POST` | `/workspace/backup` & `/workspace/restore` | Sao lưu & khôi phục dữ liệu học tập dạng JSON |
-
----
-
-## 9. Adaptive Learning Phase 2 (`/adaptive`)
-| Method | Endpoint | Mô tả |
-|---|---|---|
-| `GET` | `/adaptive/recommendations?conversation_id=` | Chẩn đoán điểm yếu, độ khó đề xuất & hành động học thích ứng |
-| `GET` / `POST` | `/adaptive/knowledge-graph` (`/generate`) | Lấy / tạo Đồ thị Kiến thức (nodes & edges) từ tài liệu |
-| `GET` / `POST` | `/adaptive/planner` (`/generate`, `/{id}/toggle`) | AI lập lịch học từng ngày & đánh dấu hoàn thành |
-| `POST` | `/adaptive/mock-exam/generate` | Tạo đề thi thử bấm giờ (Mock Exam) |
-| `POST` | `/adaptive/exercises/generate` & `/grade` | Tạo bài tập tương tác (có gợi ý) & AI chấm điểm 0–10 |
-| `GET` / `POST` / `PUT` / `DELETE` | `/adaptive/notes` (`/{note_id}`, `/{note_id}/ai-assist`) | Quản lý Ghi chú thông minh + 4 lệnh AI (`expand`, `summarize`, `polish`, `flashcards`) |
+## 7. Learning Path (`/learning-path`), Progress (`/progress`), Export (`/export`), Workspace Utilities (`/workspace`), Adaptive (`/adaptive`)
+- **Learning Path**: `POST /learning-path`, `POST /learning-path/manual`, `GET /learning-path`, `POST /learning-path/{id}/steps`, `PUT/DELETE /learning-path/steps/{id}`, `POST /learning-path/steps/{id}/lesson/stream`, `POST /learning-path/steps/{id}/chat`.
+- **Progress**: `GET /progress/dashboard`, `POST /progress/quiz-attempt`, `POST /progress/study-session`.
+- **Export**: `GET /export/{quiz|flashcards|learning-path|summary}/{id}?format=pdf|docx|xlsx|csv|apkg`, `GET /export/generated/{file_id}?inline=true|false`.
+- **Workspace Utilities**: `/workspace/{memory|search|trash|notifications|calendar|goals|bookmarks|evaluations|backup|restore}`.
+- **Adaptive**: `/adaptive/{recommendations|knowledge-graph|planner|mock-exam|exercises|notes}` (tích hợp BKT Concept Mastery).

@@ -10,15 +10,20 @@ database_url = settings.DATABASE_URL
 if database_url.startswith("sqlite://"):
     database_url = database_url.replace("sqlite://", "sqlite+aiosqlite://")
 
-# Cấu hình engine dựa trên loại DB
+# Cấu hình engine dựa trên loại DB (F3: pool_size, max_overflow, pool_timeout, pool_pre_ping)
 connect_args = {}
+engine_kwargs = {"echo": settings.APP_DEBUG, "pool_pre_ping": True}
 if "sqlite" in database_url:
     connect_args["check_same_thread"] = False
+else:
+    engine_kwargs["pool_size"] = settings.DB_POOL_SIZE
+    engine_kwargs["max_overflow"] = settings.DB_MAX_OVERFLOW
+    engine_kwargs["pool_timeout"] = settings.DB_POOL_TIMEOUT
 
 engine = create_async_engine(
     database_url,
-    echo=settings.APP_DEBUG,
-    connect_args=connect_args if connect_args else {}
+    connect_args=connect_args if connect_args else {},
+    **engine_kwargs,
 )
 
 AsyncSessionLocal = async_sessionmaker(

@@ -109,3 +109,32 @@ async def health():
         status_code=200 if healthy else 503,
         content={"status": "healthy" if healthy else "unhealthy", "services": results},
     )
+
+
+@app.get("/ready", tags=["General"])
+async def readiness():
+    """F6: Endpoint sẵn sàng phân biệt trạng thái `ready` / `degraded` / `unhealthy`."""
+    checks = {"database": _check_db, "redis": _check_redis, "qdrant": _check_qdrant}
+    results = {}
+    for name, fn in checks.items():
+        try:
+            await asyncio.wait_for(fn(), timeout=3)
+            results[name] = "ok"
+        except Exception:
+            results[name] = "error"
+
+    if results["database"] != "ok":
+        status_str, code = "unhealthy", 503
+    elif all(v == "ok" for v in results.values()):
+        status_str, code = "ready", 200
+    else:
+        status_str, code = "degraded", 200
+    return JSONResponse(status_code=code, content={"status": status_str, "services": results})
+
+
+@app.get("/metrics/light", tags=["General"])
+async def light_metrics():
+    """F6: Số liệu vận hành nhẹ (không lộ nội dung tài liệu hay API key)."""
+    from app.core.load_resilience import get_runtime_metrics_snapshot
+
+    return get_runtime_metrics_snapshot()
