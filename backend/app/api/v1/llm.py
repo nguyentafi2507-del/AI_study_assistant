@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Query
 
 from app.ai.model_capabilities import list_models_for_api
-from app.core.dependencies import get_current_active_user
+from app.dependencies import get_current_active_user
 from app.models.user import User
 
 router = APIRouter()

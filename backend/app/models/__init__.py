@@ -14,6 +14,7 @@ from app.models.workspace import (
     Conversation,
 )
 from app.models.adaptive import SmartNote, StudyPlanItem, KnowledgeGraphSnapshot, ConceptMastery, BktDailyItemLog
+from app.models.lecture_job import LectureJob
 
 __all__ = [
     "Base",
@@ -40,4 +41,5 @@ __all__ = [
     "SmartNote",
     "StudyPlanItem",
     "KnowledgeGraphSnapshot",
+    "LectureJob",
 ]
