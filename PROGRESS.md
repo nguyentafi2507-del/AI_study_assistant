@@ -4,18 +4,14 @@
 
 ## Trạng thái từng phần
 - [x] **A0:** Xác nhận thực trạng qua API thật (`benchmarks/a0_models_audit.json`) — `DONE`
-- [ ] **A1–A6:** Meta logging, `ModelUnavailableError`, danh sách động, fallback, bảng năng lực & tương thích Gemini (`fix/models-gemini-compat`)
-- [ ] **B1–B2:** Phát hiện cụt/tự viết tiếp & nâng cấp xuất PDF chuẩn Markdown/LaTeX (`fix/output-integrity-pdf`)
-- [ ] **C1–C5:** Chế độ soạn bài giảng từ tài liệu (`fix/lecture-mode`)
-- [ ] **D:** Đánh giá thực nghiệm trên slide tổng hợp/thật & kiểm chứng PDF
-- [ ] **Final:** Cổng kiểm tra cuối (`pytest`, `tsc`, `next build`, baseline), cập nhật docs & `benchmarks/LECTURE_MODEL_FIX_REPORT.md`
+- [x] **A1–A6:** Meta logging, `ModelUnavailableError`, danh sách động, fallback, bảng năng lực & tương thích Gemini (`fix/models-gemini-compat`) — `DONE`
+- [x] **B1–B2:** Phát hiện cụt/tự viết tiếp & nâng cấp xuất PDF chuẩn Markdown/LaTeX (`fix/output-integrity-pdf`) — `DONE`
+- [x] **C1–C5:** Chế độ soạn bài giảng từ tài liệu + Alembic `k1a8c5d39b07` (`fix/lecture-mode`) — `DONE`
+- [x] **D:** Đánh giá thực nghiệm trên slide tổng hợp 2 bài × 2 model thật (`benchmarks/part_d_lecture_eval.json`) — `DONE`
+- [x] **Final:** Cổng kiểm tra cuối (`pytest 68/68`, `tsc`, `next build`, `alembic`, baseline `+0.0 pp`), cập nhật docs & `benchmarks/LECTURE_MODEL_FIX_REPORT.md` — `DONE`
 
 ## DECISIONS
-1. **A0 Live Findings:**
-   - `gemini-2.5-flash` trả 200 nhưng `modelVersion = "gemini-3.5-flash-lite"` (chuyển ngầm sang bản Lite).
-   - `gemini-2.5-pro` trả 404 NOT_FOUND (`no longer available to new users`), gợi ý `gemini-3.8-flash`.
-   - `gemini-2.0-flash` không còn trong ListModels.
-   - Groq có 11 model thật (cả 3 model trong menu tĩnh đều hoạt động).
-2. **SDK Gemini:** Đã có sẵn `google-genai == 3.3.0` và `langchain-google-genai == 4.5.0` trong `.venv` (hỗ trợ Gemini 3.x + `thinking_level` + `thought_signature` qua LangChain message preservation).
-3. **PDF Renderer (B2 Spike):** Ưu tiên thử nghiệm **Microsoft Edge headless (`--headless --print-to-pdf`) + KaTeX local từ `frontend/node_modules/katex/dist/`** (0 phụ thuộc cài thêm, hỗ trợ đầy đủ Unicode tiếng Việt + KaTeX chuẩn sách giáo khoa), có fallback an toàn về PyMuPDF `fitz.Story` đã nâng cấp HTML Markdown + nhúng công thức dạng khối mã rõ ràng nếu không tìm thấy trình duyệt Chromium/Edge (ví dụ trong container Docker tối giản).
-4. **C2 Background Job & DB:** Lưu metadata/tiến độ tác vụ soạn bài giảng qua Alembic migration mới `lecture_jobs` (chạy thật `upgrade → downgrade → upgrade` trên PostgreSQL 16), có cô lập `user_id` nghiêm ngặt.
+1. **A0 Live Findings:** `gemini-2.5-flash` chạy ngầm `gemini-3.5-flash-lite`; `gemini-2.5-pro` lỗi 404 NOT_FOUND; `gemini-2.0-flash` đã bị gỡ khỏi `ListModels`.
+2. **A5 Gemini 3.x:** `google-genai == 3.3.0` & `langchain-google-genai == 4.5.0` đã qua 4/4 smoke test (kể cả 2-step tool calling giữ `thought_signature`); `gemini-3.5-flash-lite` bỏ qua `temperature` nên đặt `accepts_temperature=False`.
+3. **B2 PDF Engine:** Chọn Chromium/Edge headless + KaTeX local từ `frontend/node_modules/katex/dist/` (0 phụ thuộc cài thêm, 22/22 công thức qua kiểm tra trực quan), fallback PyMuPDF `fitz.Story` khi không có trình duyệt.
+4. **C2 DB & Security:** Tạo bảng `lecture_jobs` qua Alembic `k1a8c5d39b07` (đã chạy thật `upgrade → downgrade → upgrade` trên PostgreSQL 16), cô lập 2 user và chỉ cho phép tài liệu `APPROVED`.
