@@ -18,6 +18,9 @@ export interface StreamingState {
   pendingActions: AgentPendingAction[];
   evaluation: AgentEvalSummary | null;
   groundingNote: string | null;
+  thinking: string;
+  thinkingStartedAt: number | null;
+  thinkingDurationMs: number | null;
   startedAt: string;
 }
 
@@ -25,6 +28,8 @@ interface StreamState {
   active: StreamingState | null;
   start: (conversationId: string, sessionId: string) => void;
   append: (text: string) => void;
+  appendThinking: (text: string) => void;
+  finishThinking: () => void;
   setSources: (sources: ChatSource[]) => void;
   startTool: (tool: string, label: string) => void;
   finishTool: (tool: string) => void;
@@ -52,12 +57,41 @@ export const useStreamStore = create<StreamState>()((set) => ({
         pendingActions: [],
         evaluation: null,
         groundingNote: null,
+        thinking: "",
+        thinkingStartedAt: null,
+        thinkingDurationMs: null,
         startedAt: new Date().toISOString(),
       },
     }),
 
   append: (text) =>
     set((s) => (s.active ? { active: { ...s.active, content: s.active.content + text } } : s)),
+
+  appendThinking: (text) =>
+    set((s) => {
+      if (!s.active || !text) return s;
+      const startedAt = s.active.thinkingStartedAt ?? Date.now();
+      return {
+        active: {
+          ...s.active,
+          thinking: s.active.thinking + text,
+          thinkingStartedAt: startedAt,
+        },
+      };
+    }),
+
+  finishThinking: () =>
+    set((s) => {
+      if (!s.active || s.active.thinkingDurationMs !== null || s.active.thinkingStartedAt === null) {
+        return s;
+      }
+      return {
+        active: {
+          ...s.active,
+          thinkingDurationMs: Math.max(0, Date.now() - s.active.thinkingStartedAt),
+        },
+      };
+    }),
 
   setSources: (sources) => set((s) => (s.active ? { active: { ...s.active, sources } } : s)),
 

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Clock, Loader2, Timer } from "lucide-react";
 import { useGenerateMockExam, type MockExamData } from "@/hooks/useAdaptive";
 import { useSubmitQuizAttempt } from "@/hooks/useProgress";
+import { Markdown } from "@/components/study/Markdown";
 
 const inputStyle = {
   background: "var(--bg-elevated)",
@@ -192,9 +193,10 @@ export function MockExamSection({ chatId }: { chatId: string }) {
 
           {exam.questions.map((q, idx) => (
             <div key={q.id} className="card-night p-5 space-y-3">
-              <p className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-                Câu {idx + 1}: {q.question_text}
-              </p>
+              <div className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
+                <span>Câu {idx + 1}: </span>
+                <Markdown inline content={q.question_text} />
+              </div>
               <div className="space-y-2">
                 {q.options.map((opt) => {
                   const chosen = examAnswers[q.id] === opt;
@@ -220,15 +222,16 @@ export function MockExamSection({ chatId }: { chatId: string }) {
                       className="w-full text-left px-3.5 py-2.5 rounded-xl text-sm transition cursor-pointer"
                       style={{ background: bg, border: `1px solid ${border}`, color: "var(--text-primary)" }}
                     >
-                      {opt}
+                      <Markdown inline content={opt} />
                     </button>
                   );
                 })}
               </div>
               {examSubmitted && q.explanation && (
-                <p className="text-xs pt-1" style={{ color: "var(--text-secondary)" }}>
-                  Giải thích: {q.explanation}
-                </p>
+                <div className="text-xs pt-1" style={{ color: "var(--text-secondary)" }}>
+                  <span>Giải thích: </span>
+                  <Markdown inline content={q.explanation} />
+                </div>
               )}
             </div>
           ))}

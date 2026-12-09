@@ -56,3 +56,61 @@ class ThinkStripper:
         tail = "" if self.in_think else self.buf
         self.buf = ""
         return tail
+
+
+class ThinkSplitter:
+    """Tách khối <think>...</think> thành `(visible_text, thinking_text)` theo từng chunk stream."""
+
+    def __init__(self) -> None:
+        self.buf = ""
+        self.in_think = False
+        self._started_visible = False
+
+    def feed(self, text: str) -> tuple[str, str]:
+        self.buf += text
+        vis_out: list[str] = []
+        think_out: list[str] = []
+        while True:
+            if self.in_think:
+                i = self.buf.find(_CLOSE)
+                if i == -1:
+                    keep = _partial_len(self.buf, _CLOSE)
+                    emit = self.buf[: len(self.buf) - keep] if keep else self.buf
+                    self.buf = self.buf[len(emit) :]
+                    if emit:
+                        think_out.append(emit)
+                    break
+                if i > 0:
+                    think_out.append(self.buf[:i])
+                self.buf = self.buf[i + len(_CLOSE) :]
+                self.in_think = False
+            else:
+                i = self.buf.find(_OPEN)
+                if i == -1:
+                    keep = _partial_len(self.buf, _OPEN)
+                    emit = self.buf[: len(self.buf) - keep] if keep else self.buf
+                    self.buf = self.buf[len(emit) :]
+                    if emit:
+                        vis_out.append(emit)
+                    break
+                if i > 0:
+                    vis_out.append(self.buf[:i])
+                self.buf = self.buf[i + len(_OPEN) :]
+                self.in_think = True
+
+        visible = "".join(vis_out)
+        if not self._started_visible:
+            visible = visible.lstrip()
+            if visible:
+                self._started_visible = True
+        thinking = "".join(think_out)
+        return visible, thinking
+
+    def flush(self) -> tuple[str, str]:
+        if self.in_think:
+            t = self.buf
+            self.buf = ""
+            return "", t
+        v = self.buf
+        self.buf = ""
+        return v, ""

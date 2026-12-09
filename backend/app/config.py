@@ -99,6 +99,39 @@ class Settings(BaseSettings):
     OLLAMA_NUM_CTX: Optional[int] = None
     RAG_WARN_PROMPT_TRUNCATION: bool = False
 
+    # Models, Output Integrity & Lecture Mode Feature Flags (tất cả mặc định TẮT)
+    DYNAMIC_MODEL_LIST_ENABLED: bool = False
+    DYNAMIC_MODEL_LIST_TTL_SECONDS: int = 300
+    LLM_AUTO_FALLBACK: bool = False
+    LLM_FALLBACK_MODELS: str = ""  # ví dụ: "gemini:gemini-3.5-flash,groq:openai/gpt-oss-120b"
+    AUTO_CONTINUE_ON_TRUNCATION: bool = False
+    LECTURE_MODE_ENABLED: bool = False
+    LECTURE_NATIVE_PDF_ENABLED: bool = False
+    LECTURE_PAGES_PER_SECTION: int = 8
+    LECTURE_MIN_PAGE_CHARS: int = 120
+    LECTURE_MAX_SECTIONS: int = 20
+    LECTURE_MAX_OUTPUT_TOKENS: int = 8192
+
+    # Memory, Export, Extraction, Lecture Quality, Diagrams & Speed Flags (tất cả mặc định TẮT / tuần tự)
+    HISTORY_TOKEN_BUDGET_ENABLED: bool = False
+    HISTORY_TOKEN_BUDGET: int = 6000
+    HISTORY_PREV_ASSISTANT_MAX_TOKENS: int = 3000
+    HISTORY_SUMMARY_ENABLED: bool = False
+    REPLY_TO_CONTEXT_ENABLED: bool = False
+    REPLY_TO_CONTEXT_MAX_CHARS: int = 600
+    EXPORT_BY_MESSAGE_ID_ENABLED: bool = False
+    AUTO_EXPORT_ON_EXPLICIT_INTENT: bool = False
+    EXTRACT_SYMBOL_FONT_FIX: bool = False
+    LECTURE_GLOSSARY_ENABLED: bool = False
+    LECTURE_DIAGRAMS_ENABLED: bool = False
+    LECTURE_MAX_DIAGRAMS: int = 4
+    LECTURE_PARALLELISM: int = 1
+    LECTURE_CACHE_ENABLED: bool = False
+    LECTURE_STEP_MODEL_ROUTING_ENABLED: bool = False
+    LECTURE_LIGHT_MODEL: str = ""
+    LECTURE_WRITER_MODEL: str = ""
+    LECTURE_TOKEN_SAVING_ENABLED: bool = False
+
     # BKT Default Parameters (giá trị khởi đầu, chưa hiệu chỉnh theo dữ liệu thật)
     BKT_P_INIT: float = 0.2
     BKT_LEARN: float = 0.15

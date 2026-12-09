@@ -73,7 +73,10 @@
   - **Flashcards**: Tạo bằng AI hoặc thủ công, thêm/sửa/xóa từng thẻ inline, chế độ học (*Tất cả / Đến hạn / Xáo trộn*), **4 mức đánh giá Leitner SRS** (`forgot` / `hard` / `good` / `easy` → Box 1–5).
   - **Learning Path**: Tạo bằng AI hoặc thủ công, thêm/sửa/xóa chặng inline (tự đánh số lại, giữ nguyên lịch sử hoàn thành), nhãn trạng thái (*Hoàn thành / Đang học / Sắp tới*).
 - [x] **Account Profile Modal & Analytics Dashboard 6 phân khu (P0 + P1)**.
-- [x] **Bộ kiểm thử tự động Pytest (11 files · 51 tests)**: `test_workspace_architecture.py` (3), `test_document_classification.py` (5), `test_study_manual_and_srs.py` (3), `test_e2e_and_benchmark.py` (2), `test_research_flags_and_benchmark.py` (3), `test_lost_in_the_middle.py` (9), `test_bkt_mastery.py` (9), `test_model_selector_and_keys.py` (3), `test_grounding_check.py` (4), `test_diagnose_rag.py` (4), `test_prompt_stats.py` (6).
+- [x] **Bộ kiểm thử tự động Pytest (14 files · 68 tests)**: 51 test nền tảng + `test_models_and_gemini_compat.py` (5), `test_output_integrity_and_pdf.py` (6), `test_lecture_mode.py` (6).
+- [x] **Tương thích Gemini 3.x, Toàn vẹn đầu ra, Xuất PDF KaTeX & Chế độ Soạn bài giảng (`integration/models-and-lecture`):**
+  - **Sửa lỗi bật mặc định:** ghi nhận meta mỗi lượt gọi (A1, không lộ key/nội dung), `ModelUnavailableError` tiếng Việt thân thiện cho model ngừng hỗ trợ như `gemini-2.5-pro` (A2), phát hiện cụt đầu ra kèm chú thích (B1), xuất PDF chuẩn Markdown + KaTeX qua Chromium/Edge headless + lọc chữ giao diện/U+2011/emoji + bọc lệnh LaTeX trần (B2, 22/22 công thức qua kiểm tra trực quan).
+  - **Tính năng mới (mặc định TẮT sau cờ):** danh sách model động có TTL cache `GET /api/v1/llm/models` (`DYNAMIC_MODEL_LIST_ENABLED`), tự chuyển model dự phòng cùng provider có thông báo rõ (`LLM_AUTO_FALLBACK`), tự viết tiếp khi cụt tối đa 3 lần (`AUTO_CONTINUE_ON_TRUNCATION`), chế độ Soạn bài giảng từ tài liệu theo trang kèm Celery job `lecture_jobs` (migration `k1a8c5d39b07`), kiểm chứng công thức/trích dẫn phi-LLM (C3), phát hiện trang ít chữ (C5) và chế độ đọc PDF gốc có xác nhận quyền riêng tư (`LECTURE_MODE_ENABLED`, `LECTURE_NATIVE_PDF_ENABLED`). Chi tiết tại `benchmarks/LECTURE_MODEL_FIX_REPORT.md`.
 - [x] **Chẩn đoán tài liệu thật (`tools/diagnose_rag.py`) & Kiểm chứng `OLLAMA_NUM_CTX` (`integration/real-doc-quality`, `fix/numctx-followup`):** Công cụ chẩn đoán 5 tầng (`EXTRACT_FAIL` → `CHUNK_SPLIT` → `RETRIEVE_*` → `PROMPT_TRUNCATED` → `GENERATION_FAIL`, cô lập user, mặc định ẩn text), ưu tiên đọc `prompt_eval_count` thật của Ollama, cấu hình `RAG_LOG_PROMPT_STATS`, `OLLAMA_NUM_CTX`, `RAG_WARN_PROMPT_TRUNCATION` (mặc định tắt/rỗng) kèm cảnh báo khởi động log 1 lần khi chạy Ollama chưa đặt `OLLAMA_NUM_CTX`. Đã chứng minh Ollama cắt phần **đầu & giữa** (mất `AGENT_SYSTEM_PROMPT` & chunk rank 1–4) khi vượt `4096` và làm giảm chất lượng trên prompt dài (`9/12 → 12/12` ở `8192`); **khuyến nghị đặt `OLLAMA_NUM_CTX=6144` (GPU 6 GB) hoặc `8192` (tài liệu dài / GPU ≥ 8 GB)** trong `.env` (tránh `16384` trên GPU 6 GB vì tràn `1.47 GB` RAM). Toàn bộ kết luận các bài báo trước đều được xác nhận **GIỮ NGUYÊN** sau khi chạy lại ma trận Phase 1 ở `8192` (`benchmarks/NUMCTX_FOLLOWUP_REPORT.md`, `benchmarks/REAL_DOC_REPORT.md`). Các Bước 3–6 tài liệu thật đánh dấu `SKIPPED` chờ `benchmarks/real_docs/` & `benchmarks/real_questions.json`.
 - [x] **Tích hợp nghiên cứu — Giai đoạn 0 & 0.5 & Benchmark v3 (`--real`)**: 7 cờ cấu hình mặc định TẮT, bộ benchmark v2.0 (199 chunks / 36 câu) và **Benchmark v3** (`benchmarks/dataset_v3.json`: **349 chunks** kèm nhiễu OCR giả lập, **66 câu RAG**, **24 câu leak set**, **12 câu global set** + 7 chủ đề chuẩn/WS), chạy trên pipeline **Qdrant + `qwen3-embedding:0.6b` thật** (`benchmarks/baseline_real.json`, `benchmarks/baseline_real_live.json`).
 - [x] **Lost in the Middle (Liu et al. 2023) — `DONE` (giữ cờ `RAG_CONTEXT_REORDER=False`):** Hàm thuần `reorder_lost_in_the_middle` trong `retrieval.py`, ma trận 8 tổ hợp Offline + Live (`benchmarks/PHASE1_REPORT.md`); **không phát hiện hiệu ứng** trên tập mẫu nên giữ tắt mặc định.
@@ -116,3 +119,21 @@
     - Đặt ngưỡng độ giống cosine cao; đặc biệt cẩn trọng với câu hỏi chứa số liệu hoặc công thức toán học (tránh trả nhầm kết quả của bài toán gần giống).
   - *Điều kiện kích hoạt triển khai:* Chỉ code khi có **dữ liệu sử dụng thật cho thấy tỷ lệ câu hỏi lặp lại đủ lớn (≥ 15% tổng số lượt)** VÀ đã có cơ chế xóa cache đồng bộ khi tài liệu thay đổi.
 - [ ] Triển khai Kubernetes & autoscaling.
+
+---
+
+## 📊 Đề xuất tối ưu luồng Chat thường (P5 — dựa trên số đo 20 câu hỏi đa dạng)
+
+> Số đo từ `benchmarks/run_lecture_perf.py` (không đổi hành vi mặc định trong lượt hiện tại):
+> - `solver`: **58.7%** thời gian / **73.3%** token (20/20 lượt)
+> - `refiner`: **12.4%** thời gian / **13.4%** token (4/20 lượt)
+> - `tools`: **11.2%** thời gian / 0% token (19/20 lượt)
+> - `reviewer`: **8.5%** thời gian / **9.2%** token (4/20 lượt)
+> - `planner`: **8.2%** thời gian / **4.0%** token (6/20 lượt)
+> - `evaluator`: **1.0%** thời gian / 0% token (20/20 lượt)
+
+Đề xuất cho các đợt tối ưu tiếp theo:
+1. **Gộp `reviewer` + `refiner` thành 1 lượt có điều kiện** cho câu hỏi trung bình (tiết kiệm ~8–12% tổng độ trễ ở nhóm câu hỏi chứng minh/giải bài).
+2. **Đệm embedding truy vấn (query embedding cache)** theo `(user_id, normalized_query)` trong Redis TTL 10 phút để giảm độ trễ bước `tools` (`search_documents`, hiện chiếm ~11.2% thời gian).
+3. **Bổ sung chỉ mục DB composite `(user_id, conversation_id, created_at)`** trên `chat_messages` và `agent_evaluations` khi dữ liệu hội thoại tăng lớn.
+

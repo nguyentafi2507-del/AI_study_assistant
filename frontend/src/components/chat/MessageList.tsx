@@ -26,6 +26,8 @@ interface MessageListProps {
     pendingActions: AgentPendingAction[];
     evaluation: AgentEvalSummary | null;
     groundingNote?: string | null;
+    thinking: string;
+    thinkingDurationMs: number | null;
     startedAt: string;
   } | null;
 }
@@ -56,17 +58,15 @@ export function MessageList({
     messages,
     isTyping,
     streaming?.content,
-    streaming?.toolSteps.length,
+    streaming?.thinking,
     streaming?.artifacts.length,
-    streaming?.planSteps.length,
   ]);
 
   const hasStreamActivity =
     !!streaming &&
     (streaming.content.length > 0 ||
-      streaming.toolSteps.length > 0 ||
+      streaming.thinking.length > 0 ||
       streaming.artifacts.length > 0 ||
-      streaming.planSteps.length > 0 ||
       streaming.pendingActions.length > 0);
   const showTyping = (isTyping || !!streaming) && !hasStreamActivity;
 
@@ -90,12 +90,11 @@ export function MessageList({
             content: streaming.content,
             createdAt: streaming.startedAt,
             sources: streaming.sources,
-            toolSteps: streaming.toolSteps,
             artifacts: streaming.artifacts,
-            planSteps: streaming.planSteps,
             pendingActions: streaming.pendingActions,
-            evaluation: streaming.evaluation ?? undefined,
             groundingNote: streaming.groundingNote ?? undefined,
+            thinking: streaming.thinking || undefined,
+            thinkingDurationMs: streaming.thinkingDurationMs ?? undefined,
           }}
         />
       )}

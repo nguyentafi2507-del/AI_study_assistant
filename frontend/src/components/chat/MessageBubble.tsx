@@ -13,18 +13,17 @@ import {
   ArrowRight,
   Bookmark,
   Brain,
-  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Download,
   ExternalLink,
   Eye,
   FileQuestion,
   FileText,
-  ListChecks,
   Loader2,
   Map,
   ShieldCheck,
   Sparkles,
-  Star,
   User,
   Volume2,
   VolumeX,
@@ -69,6 +68,7 @@ export function MessageBubble({
   const [speaking, setSpeaking] = useState(false);
   const [approved, setApproved] = useState(false);
   const [bookmarked, setBookmarked] = useState(false);
+  const [thinkingOpen, setThinkingOpen] = useState<boolean>(false);
   const createBookmark = useCreateBookmark();
   const isUser = message.role === "user";
 
@@ -126,11 +126,14 @@ export function MessageBubble({
     }
   };
   const sources = !isUser ? message.sources ?? [] : [];
-  const toolSteps = !isUser ? message.toolSteps ?? [] : [];
   const artifacts = !isUser ? message.artifacts ?? [] : [];
-  const planSteps = !isUser ? message.planSteps ?? [] : [];
   const pendingActions = !isUser ? message.pendingActions ?? [] : [];
-  const evaluation = !isUser ? message.evaluation : undefined;
+  const thinkingText = !isUser ? (message.thinking ?? "").trim() : "";
+  const isActivelyThinking = !isUser && streaming && thinkingText.length > 0 && !message.content;
+  const thinkingSeconds =
+    typeof message.thinkingDurationMs === "number" && message.thinkingDurationMs >= 1000
+      ? Math.max(1, Math.round(message.thinkingDurationMs / 1000))
+      : null;
 
   return (
     <div
@@ -156,57 +159,59 @@ export function MessageBubble({
 
       {/* Bubble */}
       <div className={cn("flex flex-col gap-1.5 max-w-[78%]", isUser ? "items-end" : "items-start")}>
-        {/* Kế hoạch thực hiện từ Planner Agent */}
-        {planSteps.length > 0 && (
+        {/* Quá trình suy nghĩ kiểu GPT / Claude / Gemini (có thể mở rộng / thu gọn) */}
+        {thinkingText.length > 0 && (
           <div
-            className="w-full rounded-xl px-3.5 py-2.5 text-xs"
+            className="w-full rounded-xl overflow-hidden text-xs transition-all"
             style={{
-              background: "rgba(109,94,252,0.10)",
-              border: "1px solid rgba(160,140,255,0.28)",
+              background: isActivelyThinking ? "rgba(109,94,252,0.09)" : "rgba(255,255,255,0.03)",
+              border: isActivelyThinking
+                ? "1px solid rgba(160,140,255,0.32)"
+                : "1px solid var(--border-subtle)",
             }}
           >
-            <p className="flex items-center gap-1.5 font-semibold mb-1.5" style={{ color: "#c4b5fd" }}>
-              <ListChecks size={13} />
-              Kế hoạch thực hiện (Planner Agent)
-            </p>
-            <ol className="space-y-1 list-decimal pl-4" style={{ color: "var(--text-secondary)" }}>
-              {planSteps.map((st, idx) => (
-                <li key={idx}>{st}</li>
-              ))}
-            </ol>
-          </div>
-        )}
+            <button
+              type="button"
+              onClick={() => setThinkingOpen((prev) => !prev)}
+              className="w-full flex items-center justify-between gap-2 px-3 py-2 text-left hover:bg-white/5 transition"
+              style={{ color: isActivelyThinking ? "#c4b5fd" : "var(--text-secondary)" }}
+            >
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                {isActivelyThinking ? (
+                  <Sparkles size={13} className="animate-pulse text-violet-300" />
+                ) : (
+                  <Brain size={13} style={{ color: "#a5b4fc" }} />
+                )}
+                {isActivelyThinking
+                  ? "Đang suy nghĩ..."
+                  : thinkingSeconds !== null
+                    ? `Đã suy nghĩ trong ${thinkingSeconds} giây`
+                    : "Quá trình suy nghĩ"}
+              </span>
+              {thinkingOpen || isActivelyThinking ? (
+                <ChevronDown size={13} className="flex-shrink-0 opacity-75" />
+              ) : (
+                <ChevronRight size={13} className="flex-shrink-0 opacity-75" />
+              )}
+            </button>
 
-        {/* Các bước công cụ LangGraph Agent đang chạy / đã hoàn thành */}
-        {toolSteps.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {toolSteps.map((step, i) => {
-              const running = step.status === "running";
-              return (
-                <span
-                  key={`${step.tool}-${i}`}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium"
-                  style={{
-                    background: running ? "rgba(99,102,241,0.16)" : "var(--bg-secondary)",
-                    border: running
-                      ? "1px solid rgba(99,102,241,0.35)"
-                      : "1px solid var(--border-default)",
-                    color: running ? "#a5b4fc" : "var(--text-secondary)",
-                  }}
+            {(thinkingOpen || isActivelyThinking) && (
+              <div
+                className="px-3.5 pb-2.5 pt-0.5 text-[12px] leading-relaxed whitespace-pre-wrap"
+                style={{ color: "var(--text-muted)" }}
+              >
+                <div
+                  className="pl-3 space-y-1"
+                  style={{ borderLeft: "2px solid rgba(160,140,255,0.35)" }}
                 >
-                  {running ? (
-                    <Loader2 size={11} className="animate-spin" />
-                  ) : (
-                    <CheckCircle2 size={11} color="#4ade80" />
-                  )}
-                  {step.label}
-                </span>
-              );
-            })}
+                  {thinkingText}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
-        {(message.content || isUser || (streaming && toolSteps.length === 0)) && (
+        {(message.content || isUser || (streaming && !isActivelyThinking)) && (
           <div
             className={cn("rounded-2xl px-4 py-3 text-sm shadow-sm")}
             style={{
@@ -523,21 +528,6 @@ export function MessageBubble({
                   {bookmarked ? "Đã lưu" : "Lưu"}
                 </button>
               </>
-            )}
-
-            {evaluation && (
-              <span
-                className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full"
-                style={{
-                  background: "rgba(109,94,252,0.14)",
-                  border: "1px solid rgba(160,140,255,0.28)",
-                  color: "#c4b5fd",
-                }}
-                title={evaluation.feedback}
-              >
-                <Star size={10} fill="currentColor" />
-                Eval {evaluation.overall_score}/10
-              </span>
             )}
           </div>
         )}

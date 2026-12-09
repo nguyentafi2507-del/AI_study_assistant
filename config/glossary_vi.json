@@ -1,0 +1,83 @@
+{
+  "version": "1.0",
+  "description": "Bảng thuật ngữ chuẩn tiếng Việt, tên riêng cấm dịch và định nghĩa nền tảng cho Moon AI Lecture Mode (E2 & L5).",
+  "terms": [
+    {
+      "en": "Direct Evaluation",
+      "vi_preferred": "Đánh giá trực tiếp (Direct Evaluation)",
+      "definition": "Phương pháp học thụ động không cần mô hình (model-free passive RL): chạy nhiều tập thử theo chính sách π cố định và lấy trung bình tổng phần thưởng chiết khấu quan sát được từ mỗi trạng thái s."
+    },
+    {
+      "en": "Temporal Difference",
+      "vi_preferred": "Học sai khác thời gian (Temporal Difference, TD)",
+      "definition": "Phương pháp cập nhật giá trị trạng thái sau mỗi bước chuyển (s, a, s', r) theo trung bình động hàm mũ: V(s) ← (1 - α)V(s) + α(r + γ V(s'))."
+    },
+    {
+      "en": "Reinforcement Learning",
+      "vi_preferred": "Học tăng cường (Reinforcement Learning, RL)",
+      "definition": "Bài toán học TRỰC TUYẾN (online): tác nhân CHƯA biết trước xác suất chuyển trạng thái T(s,a,s') và hàm thưởng R(s,a,s'), phải học thông qua tương tác (thử-sai) trực tiếp với môi trường."
+    },
+    {
+      "en": "Offline Planning",
+      "vi_preferred": "Hoạch định ngoại tuyến (Offline Planning / MDP)",
+      "definition": "Bài toán giải MDP khi đã biết trước mô hình môi trường T(s,a,s') và R(s,a,s') (ví dụ Value Iteration, Policy Iteration), KHÔNG cần tương tác trực tiếp với môi trường."
+    },
+    {
+      "en": "Q-Learning",
+      "vi_preferred": "Q-Learning",
+      "definition": "Thuật toán học tăng cường chủ động không mô hình (model-free off-policy): cập nhật Q(s,a) ← (1 - α)Q(s,a) + α(r + γ max_{a'} Q(s',a')), hội tụ về Q*(s,a) ngay cả khi hành động theo chính sách khám phá."
+    },
+    {
+      "en": "Exploration vs Exploitation",
+      "vi_preferred": "Khám phá và Khai thác (Exploration vs Exploitation)",
+      "definition": "Đánh đổi giữa việc thử hành động mới để thu thập thông tin (exploration) và chọn hành động tốt nhất theo ước lượng hiện tại (exploitation), thường điều khiển bằng ε-greedy hoặc hàm khám phá f(u, n) = u + k/n."
+    },
+    {
+      "en": "Discount Factor",
+      "vi_preferred": "Hệ số chiết khấu (Discount Factor, γ)",
+      "definition": "Tham số γ ∈ [0, 1] cân bằng giữa phần thưởng tức thời và phần thưởng tương lai."
+    },
+    {
+      "en": "Policy",
+      "vi_preferred": "Chính sách (Policy, π)",
+      "definition": "Ánh xạ π(s) chọn hành động a cho mỗi trạng thái s."
+    }
+  ],
+  "do_not_translate": [
+    "Crawler",
+    "Gridworld",
+    "Bridge Grid",
+    "Discount Grid",
+    "Pacman",
+    "Q-Learning",
+    "SARSA",
+    "Temporal Difference",
+    "Direct Evaluation",
+    "Value Iteration",
+    "Policy Iteration",
+    "MDP",
+    "Bellman",
+    "Epsilon-Greedy"
+  ],
+  "forbidden_literal_translations": {
+    "Lưới Rò Rỉ": "Crawler",
+    "lưới rò rỉ": "Crawler",
+    "lưới cầu": "Bridge Grid",
+    "Lưới Cầu": "Bridge Grid",
+    "Robot Pacman": "Pacman",
+    "Thế giới lưới": "Gridworld",
+    "thế giới lưới": "Gridworld"
+  },
+  "contradiction_rules": [
+    {
+      "id": "rl_is_not_offline_no_interaction",
+      "concept": "Reinforcement Learning vs Offline Planning",
+      "forbidden_patterns": [
+        "rl\\s+(?:được\\s+)?áp\\s+dụng\\s+trong\\s+môi\\s+trường\\s+có\\s+sẵn,?\\s*không\\s+cần\\s+tương\\s+tác",
+        "học\\s+tăng\\s+cường\\s+là\\s+giải\\s+pháp\\s+offline\\s+không\\s+cần\\s+tương\\s+tác",
+        "reinforcement\\s+learning\\s+does\\s+not\\s+require\\s+interaction"
+      ],
+      "standard_note": "Nhầm lẫn nền tảng: Offline planning (Value/Policy Iteration) áp dụng cho MDP đã biết mô hình T, R không cần tương tác; còn RL là học TRỰC TUYẾN (online) từ tương tác với môi trường chưa biết T, R."
+    }
+  ]
+}
