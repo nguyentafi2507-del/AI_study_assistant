@@ -56,7 +56,7 @@ export function DocumentClassificationPanel({
   const retry = useRetryClassification();
   const busy = approve.isPending || reject.isPending || retry.isPending;
 
-  if (doc.status === "READY") {
+  if (doc.status === "READY" && (!doc.approval_status || doc.approval_status === "APPROVED")) {
     return (
       <div className="flex flex-wrap items-center gap-2 mt-1.5 text-xs">
         <span className="inline-flex items-center gap-1 font-medium" style={{ color: "#4ade80" }}>
