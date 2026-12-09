@@ -8,6 +8,7 @@ from app.api.v1.export import router as export_router
 from app.api.v1.workspace import router as workspace_router
 from app.api.v1.workspaces import router as workspaces_router
 from app.api.v1.adaptive import router as adaptive_router
+from app.api.v1.llm import router as llm_router
 
 api_router = APIRouter(prefix="/api/v1")
 
@@ -21,3 +22,4 @@ api_router.include_router(export_router, prefix="/export", tags=["Export"])
 api_router.include_router(workspace_router, prefix="/workspace", tags=["Workspace"])
 api_router.include_router(workspaces_router, prefix="/workspaces", tags=["Study Workspaces"])
 api_router.include_router(adaptive_router, prefix="/adaptive", tags=["Adaptive Learning"])
+api_router.include_router(llm_router, prefix="/llm", tags=["LLM Models"])

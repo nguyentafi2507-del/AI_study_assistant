@@ -99,6 +99,19 @@ class Settings(BaseSettings):
     OLLAMA_NUM_CTX: Optional[int] = None
     RAG_WARN_PROMPT_TRUNCATION: bool = False
 
+    # Models, Output Integrity & Lecture Mode Feature Flags (tất cả mặc định TẮT)
+    DYNAMIC_MODEL_LIST_ENABLED: bool = False
+    DYNAMIC_MODEL_LIST_TTL_SECONDS: int = 300
+    LLM_AUTO_FALLBACK: bool = False
+    LLM_FALLBACK_MODELS: str = ""  # ví dụ: "gemini:gemini-3.5-flash,groq:openai/gpt-oss-120b"
+    AUTO_CONTINUE_ON_TRUNCATION: bool = False
+    LECTURE_MODE_ENABLED: bool = False
+    LECTURE_NATIVE_PDF_ENABLED: bool = False
+    LECTURE_PAGES_PER_SECTION: int = 8
+    LECTURE_MIN_PAGE_CHARS: int = 120
+    LECTURE_MAX_SECTIONS: int = 20
+    LECTURE_MAX_OUTPUT_TOKENS: int = 8192
+
     # BKT Default Parameters (giá trị khởi đầu, chưa hiệu chỉnh theo dữ liệu thật)
     BKT_P_INIT: float = 0.2
     BKT_LEARN: float = 0.15

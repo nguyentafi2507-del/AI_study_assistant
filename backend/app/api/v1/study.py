@@ -251,10 +251,10 @@ async def _build_agent_focus_note(
 async def get_available_models(
     current_user: User = Depends(get_current_active_user),
 ):
-    from app.ai.key_pool import list_available_models
+    from app.ai.model_capabilities import list_models_for_api
 
     _ = current_user
-    return list_available_models()
+    return list_models_for_api()
 
 
 @router.post("/chat", response_model=ChatResponse, summary="Chat với AI Study Agent (LangGraph) hoặc RAG")
@@ -287,11 +287,21 @@ async def chat(
         )
         from app.config import settings
 
+        from app.ai.model_capabilities import (
+            ModelUnavailableError,
+            build_model_unavailable_error,
+            is_model_unavailable_error,
+            resolve_fallback_model,
+        )
+
         provider_name = (data.llm_provider or settings.LLM_PROVIDER or "ollama").lower().strip()
         model_name = (data.llm_model or "").strip() or default_model_for_provider(provider_name)
         max_attempts = max(1, len(get_provider_keys(provider_name))) if provider_name != "ollama" else 1
+        fallback_used = False
+        fallback_notice = ""
 
-        for attempt in range(max_attempts):
+        attempt = 0
+        while attempt < max_attempts:
             used_key = None
             try:
                 if provider_name != "ollama":
@@ -309,7 +319,7 @@ async def chat(
                     tutor_mode=data.tutor_mode,
                 )
                 return ChatResponse(
-                    response=out["response"],
+                    response=f"{fallback_notice}{out['response']}",
                     sources=_build_sources(out["raw_sources"]),
                     artifacts=[AgentArtifactOut(**a) for a in out["artifacts"]],
                     tool_steps=[AgentToolStepOut(**t) for t in out["tool_steps"]],
@@ -317,11 +327,24 @@ async def chat(
             except AllKeysRateLimitedError as rl_exc:
                 raise HTTPException(status_code=429, detail=rl_exc.message)
             except Exception as e:
+                if is_model_unavailable_error(e):
+                    unavail = e if isinstance(e, ModelUnavailableError) else build_model_unavailable_error(provider_name, model_name, e)
+                    logger.warning("Model unavailable (%s:%s): %s", provider_name, model_name, unavail.technical_detail)
+                    if not fallback_used:
+                        fb = resolve_fallback_model(provider_name, model_name)
+                        if fb:
+                            old_model = model_name
+                            model_name = fb
+                            fallback_used = True
+                            fallback_notice = f"ℹ️ *Mô hình `{old_model}` không khả dụng, đã tự động chuyển sang `{fb}`.*\n\n"
+                            continue
+                    raise HTTPException(status_code=400, detail=unavail.user_message)
                 if provider_name != "ollama" and used_key and is_rate_limit_error(e):
                     wait_s = extract_retry_after_seconds(e)
                     mark_key_rate_limited(provider_name, used_key, cooldown_seconds=wait_s, model=model_name)
                     if attempt + 1 < max_attempts:
                         logger.warning("Key #%d của %s:%s chạm limit, tự chuyển sang key kế tiếp.", attempt + 1, provider_name, model_name)
+                        attempt += 1
                         continue
                     try:
                         acquire_api_key(provider_name, model=model_name)
@@ -446,6 +469,17 @@ async def _agent_event_stream(data: ChatRequest, db: AsyncSession, current_user:
             yield _sse({"type": "error", "detail": rl_exc.message, "retry_after_seconds": rl_exc.wait_seconds})
             return
         except Exception as e:
+            from app.ai.model_capabilities import (
+                ModelUnavailableError,
+                build_model_unavailable_error,
+                is_model_unavailable_error,
+            )
+
+            if is_model_unavailable_error(e):
+                unavail = e if isinstance(e, ModelUnavailableError) else build_model_unavailable_error(provider_name, model_name, e)
+                logger.warning("Stream: Model unavailable (%s:%s): %s", provider_name, model_name, unavail.technical_detail)
+                yield _sse({"type": "error", "detail": unavail.user_message, "code": "MODEL_UNAVAILABLE"})
+                return
             if provider_name != "ollama" and used_key and not streamed_any and is_rate_limit_error(e):
                 wait_s = extract_retry_after_seconds(e)
                 mark_key_rate_limited(provider_name, used_key, cooldown_seconds=wait_s, model=model_name)
