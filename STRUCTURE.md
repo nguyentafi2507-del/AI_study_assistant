@@ -118,7 +118,12 @@ frontend/src/
 │   │   ├── ChatInput.tsx        # Nhập tin nhắn, `@mention` tài liệu, Voice STT, HITL toggle
 │   │   ├── MessageList.tsx      # Danh sách tin nhắn & trạng thái stream (content + thinking)
 │   │   └── MessageBubble.tsx    # Hiển thị khối Quá trình suy nghĩ thu gọn/mở rộng, Markdown/KaTeX, Artifacts & PDF Modal
-│   ├── layout/                  # Sidebar theo ngữ cảnh Workspace, WorkspaceTopbar, RightPanel, GlobalUtilities
+│   ├── workspace/               # 4 tab tinh gọn của Trung tâm học tập (/workspace, lazy load)
+│   │   ├── CalendarGoalsTab.tsx # Lịch học (đầu tuần T2) & Mục tiêu học tập
+│   │   ├── BookmarksTab.tsx     # Đánh dấu (chống trùng, kiểm tra conversation_exists)
+│   │   ├── MemoryTab.tsx        # Bộ nhớ AI & Ngôn ngữ mặc định (đã gỡ AgentEvaluation khỏi UI)
+│   │   └── DataManagementTab.tsx# Thùng rác (xác nhận xóa vĩnh viễn) & Sao lưu/Khôi phục JSON
+│   ├── layout/                  # Sidebar theo ngữ cảnh Workspace, WorkspaceTopbar, RightPanel, GlobalUtilities (search debounce)
 │   └── study/                   # Markdown (KaTeX), KnowledgeGraphViewer, MockExamSection, InteractiveExercisesSection, ExportMenu
 ├── hooks/                       # useChat (SSE thinking/token/sources/artifacts), useDocuments, useStudy, useWorkspace...
 └── store/                       # chatStore (lưu thinking/thinkingDurationMs/groundingNote), streamStore, workspaceStore

@@ -23,9 +23,16 @@ export function GlobalSearchButton() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
+  const [debouncedQ, setDebouncedQ] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const conversations = useChatStore((s) => s.conversations);
-  const { data, isFetching } = useGlobalSearch(q);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQ(q.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [q]);
+
+  const { data, isFetching } = useGlobalSearch(debouncedQ);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
