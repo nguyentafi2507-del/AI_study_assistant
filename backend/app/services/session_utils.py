@@ -144,9 +144,16 @@ def _repair_latex_backslashes_in_json(snippet: str) -> str:
     return repaired
 
 
+_CTRL_CHAR_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+_TRAILING_COMMA_RE = re.compile(r",\s*([}\]])")
+
+
 def parse_llm_json(raw: str) -> Any:
-    """Lấy JSON từ câu trả lời LLM (bỏ ```json fence, bỏ chữ thừa quanh JSON, an toàn với LaTeX)."""
-    text = re.sub(r"```(?:json)?", "", raw).strip()
+    """Lấy JSON từ câu trả lời LLM (bỏ <think>, bỏ ```json fence, an toàn với LaTeX & ký tự điều khiển)."""
+    from app.ai.stream_utils import strip_orphan_think_tags
+
+    cleaned = strip_orphan_think_tags(raw or "")
+    text = re.sub(r"```(?:json)?", "", cleaned).strip()
     starts = [i for i in (text.find("["), text.find("{")) if i != -1]
     if not starts:
         raise ValueError("Không tìm thấy JSON trong câu trả lời của AI")
@@ -154,9 +161,19 @@ def parse_llm_json(raw: str) -> Any:
     end = max(text.rfind("]"), text.rfind("}"))
     if end <= start:
         raise ValueError("JSON của AI bị cắt giữa chừng")
-    snippet = text[start : end + 1]
+    snippet = _CTRL_CHAR_RE.sub(" ", text[start : end + 1])
     repaired = _repair_latex_backslashes_in_json(snippet)
-    try:
-        return json.loads(repaired)
-    except json.JSONDecodeError:
-        return json.loads(snippet)
+    candidates = [
+        repaired,
+        _TRAILING_COMMA_RE.sub(r"\1", repaired),
+        snippet,
+        _TRAILING_COMMA_RE.sub(r"\1", snippet),
+    ]
+    last_err: Exception | None = None
+    for cand in candidates:
+        try:
+            # strict=False cho phép ký tự xuống dòng/tab thật nằm trong chuỗi JSON (explanation nhiều dòng)
+            return json.loads(cand, strict=False)
+        except json.JSONDecodeError as exc:
+            last_err = exc
+    raise last_err or ValueError("Không thể phân tích JSON từ câu trả lời của AI")

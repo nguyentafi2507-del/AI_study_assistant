@@ -92,12 +92,18 @@ async def record_quiz_attempt(db: AsyncSession, user_id: uuid.UUID, data: QuizAt
 
 
 async def record_study_session(db: AsyncSession, user_id: uuid.UUID, data: StudySessionCreate) -> StudySession:
+    from app.services import workspace_service
+
+    ws_id = await workspace_service.validate_conversation_workspace(
+        db, user_id, workspace_id=None, conversation_id=data.conversation_id
+    )
     session = StudySession(
         user_id=user_id,
         conversation_id=data.conversation_id,
+        workspace_id=ws_id,
         activity_type=data.activity_type,
         duration_seconds=data.duration_seconds,
-        duration_minutes=data.duration_seconds // 60,
+        duration_minutes=max(1, round(data.duration_seconds / 60)) if data.duration_seconds >= 30 else 0,
     )
     db.add(session)
     await db.commit()

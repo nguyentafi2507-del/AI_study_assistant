@@ -261,15 +261,37 @@ export function useDeleteNote(chatId: string) {
 export function useNoteAIAssist(chatId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (p: { id: string; action: "expand" | "summarize" | "polish" | "flashcards" }) =>
-      (await api.post(`/adaptive/notes/${p.id}/ai-assist`, { action: p.action }, { timeout: 120000 })).data,
+    mutationFn: async (p: {
+      id: string;
+      action: "generate_from_docs" | "expand" | "summarize" | "polish" | "flashcards";
+      title?: string;
+      content?: string;
+      workspace_id?: string | null;
+    }) =>
+      (
+        await api.post(
+          `/adaptive/notes/${p.id}/ai-assist`,
+          {
+            action: p.action,
+            title: p.title,
+            content: p.content,
+            workspace_id: p.workspace_id || undefined,
+          },
+          { timeout: 120000 }
+        )
+      ).data,
     onSuccess: (res: any) => {
       qc.invalidateQueries({ queryKey: ["adaptive", "notes", chatId] });
       if (res.action === "flashcards") {
         qc.invalidateQueries({ queryKey: ["flashcard-sets", chatId] });
         toast.success(`Đã tạo ${res.cards_count} thẻ Flashcard từ ghi chú!`);
       } else {
-        toast.success("AI đã cập nhật ghi chú!");
+        const srcCount = Array.isArray(res.sources_used) ? res.sources_used.length : 0;
+        toast.success(
+          srcCount > 0
+            ? `AI đã cập nhật ghi chú dựa trên ${srcCount} tài liệu trong Không gian!`
+            : "AI đã cập nhật ghi chú!"
+        );
       }
     },
     onError: (e: any) => toast.error(e?.response?.data?.detail || "AI xử lý ghi chú thất bại"),

@@ -924,8 +924,29 @@ def export_learning_path(path: LearningPath, fmt: str) -> Tuple[bytes, str, str]
     return data, CONTENT_TYPES[fmt], safe_filename(path.title, fmt)
 
 
+def _wrap_svg_label(label: str, max_chars: int = 26) -> List[str]:
+    """Tự ngắt dòng gọn gàng tối đa 2 dòng cho nhãn tiếng Việt để không tràn khỏi khung SVG."""
+    words = label.split()
+    if not words or len(label) <= max_chars:
+        return [label]
+    line1: List[str] = []
+    line2: List[str] = []
+    for w in words:
+        if not line2 and (sum(len(x) for x in line1) + len(line1) + len(w) <= max_chars or not line1):
+            line1.append(w)
+        else:
+            line2.append(w)
+    out = [" ".join(line1)]
+    if line2:
+        l2 = " ".join(line2)
+        if len(l2) > max_chars + 4:
+            l2 = l2[: max_chars + 1].rstrip() + "…"
+        out.append(l2)
+    return out
+
+
 def _render_mindmap_svg(mindmap_text: str) -> Optional[str]:
-    """Vẽ sơ đồ tư duy dạng SVG vector sắc nét (không phụ thuộc thư viện ngoài, hỗ trợ đầy đủ tiếng Việt) để nhúng vào PDF."""
+    """Vẽ sơ đồ tư duy dạng SVG vector sắc nét (ngắt dòng tiếng Việt thông minh, không tràn khung) để nhúng vào PDF."""
     if not mindmap_text or not mindmap_text.strip():
         return None
     try:
@@ -945,7 +966,17 @@ def _render_mindmap_svg(mindmap_text: str) -> Optional[str]:
             parent_idx = stack[-1][1] if stack else -1
             depth = len(stack)
             idx = len(nodes)
-            nodes.append({"id": idx, "label": label[:48], "parent": parent_idx, "depth": depth, "children": []})
+            lines = _wrap_svg_label(label[:64], max_chars=26)
+            nodes.append(
+                {
+                    "id": idx,
+                    "label": label[:64],
+                    "lines": lines,
+                    "parent": parent_idx,
+                    "depth": depth,
+                    "children": [],
+                }
+            )
             if parent_idx >= 0:
                 nodes[parent_idx]["children"].append(idx)
             stack.append((indent, idx))
@@ -953,12 +984,12 @@ def _render_mindmap_svg(mindmap_text: str) -> Optional[str]:
         if not nodes:
             return None
 
-        row_h = 46
-        box_w = 195
-        box_h = 34
-        col_step = 245
-        pad_x = 24
-        pad_y = 24
+        row_h = 54
+        box_w = 220
+        box_h = 42
+        col_step = 268
+        pad_x = 28
+        pad_y = 28
         y_cursor = [0.0]
 
         def _assign_y(n_idx: int) -> float:
@@ -995,7 +1026,7 @@ def _render_mindmap_svg(mindmap_text: str) -> Optional[str]:
 
         svg_parts = [
             f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {svg_w} {svg_h}" '
-            f'width="100%" style="max-width:{svg_w}px;height:auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:10px;">',
+            f'width="100%" style="max-width:100%;height:auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:10px;display:block;margin:0 auto;">',
             '<style>text{font-family:"DejaVu Sans","Segoe UI",Arial,sans-serif;}</style>',
         ]
 
@@ -1015,7 +1046,7 @@ def _render_mindmap_svg(mindmap_text: str) -> Optional[str]:
                 f'fill="none" stroke="{c}" stroke-width="2" stroke-opacity="0.78" />'
             )
 
-        # Vẽ các hộp node bo tròn
+        # Vẽ các hộp node bo tròn với ngắt dòng 1-2 dòng gọn gàng
         for n in nodes:
             x = pad_x + n["depth"] * col_step
             y = pad_y + n["y"]
@@ -1028,12 +1059,23 @@ def _render_mindmap_svg(mindmap_text: str) -> Optional[str]:
                 ci = n["color_idx"] % len(branch_colors)
                 fc, ec, tc, fs, fw = "#f8fafc", branch_colors[ci], "#1f2937", 10, "400"
 
-            lbl = html.escape(n["label"])
+            lines = n["lines"]
+            if len(lines) == 1:
+                text_el = (
+                    f'<text x="{x + box_w / 2:.1f}" y="{y + box_h / 2 + 4:.1f}" text-anchor="middle" '
+                    f'font-size="{fs}" font-weight="{fw}" fill="{tc}">{html.escape(lines[0])}</text>'
+                )
+            else:
+                text_el = (
+                    f'<text x="{x + box_w / 2:.1f}" y="{y + box_h / 2 - 2:.1f}" text-anchor="middle" '
+                    f'font-size="{fs}" font-weight="{fw}" fill="{tc}">{html.escape(lines[0])}</text>'
+                    f'<text x="{x + box_w / 2:.1f}" y="{y + box_h / 2 + 12:.1f}" text-anchor="middle" '
+                    f'font-size="{fs}" font-weight="{fw}" fill="{tc}">{html.escape(lines[1])}</text>'
+                )
             svg_parts.append(
                 f'<rect x="{x:.1f}" y="{y:.1f}" width="{box_w}" height="{box_h}" rx="8" ry="8" '
                 f'fill="{fc}" stroke="{ec}" stroke-width="1.5" />'
-                f'<text x="{x + box_w / 2:.1f}" y="{y + box_h / 2 + 4:.1f}" text-anchor="middle" '
-                f'font-size="{fs}" font-weight="{fw}" fill="{tc}">{lbl}</text>'
+                f'{text_el}'
             )
 
         svg_parts.append("</svg>")
@@ -1053,7 +1095,8 @@ def export_summary(summary: Summary, fmt: str) -> Tuple[bytes, str, str]:
         if summary.style == "mindmap":
             svg_markup = _render_mindmap_svg(summary.content)
             mindmap_html = (
-                f'<div style="text-align:center;margin:14px 0;">{svg_markup}</div>'
+                f'<style>@page {{ size: A4 landscape; margin: 12mm; }}</style>'
+                f'<div style="text-align:center;margin:10px 0;">{svg_markup}</div>'
                 if svg_markup
                 else f"<pre>{html.escape(summary.content)}</pre>"
             )

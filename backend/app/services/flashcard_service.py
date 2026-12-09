@@ -117,6 +117,7 @@ async def generate_flashcards(
     card_set = FlashcardSet(
         user_id=user_id,
         conversation_id=conversation_id,
+        workspace_id=ws_id,
         document_id=docs[0].id if document_id else None,
         title=f"Flashcard — {source_title(docs)}"[:255],
         cards=cards,

@@ -269,11 +269,46 @@ export function GlobalSearchButton() {
 }
 
 /** Chuông Trung tâm Thông báo (Notification Center). */
+const DISMISSED_NOTIFS_KEY = "moon-dismissed-notifications";
+
 export function NotificationBell() {
   const [open, setOpen] = useState(false);
+  const [dismissedIds, setDismissedIds] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = localStorage.getItem(DISMISSED_NOTIFS_KEY);
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
   const wrapRef = useRef<HTMLDivElement>(null);
   const { data } = useNotifications();
-  const count = data?.unread_count ?? 0;
+
+  const visibleItems = (data?.items ?? []).filter((n) => !dismissedIds.includes(n.id));
+  const count = visibleItems.length;
+
+  const dismissOne = (id: string) => {
+    setDismissedIds((prev) => {
+      const next = Array.from(new Set([...prev, id])).slice(-100);
+      try {
+        localStorage.setItem(DISMISSED_NOTIFS_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const dismissAll = () => {
+    const allIds = visibleItems.map((n) => n.id);
+    if (!allIds.length) return;
+    setDismissedIds((prev) => {
+      const next = Array.from(new Set([...prev, ...allIds])).slice(-100);
+      try {
+        localStorage.setItem(DISMISSED_NOTIFS_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -290,7 +325,7 @@ export function NotificationBell() {
         type="button"
         onClick={() => setOpen((v) => !v)}
         title="Trung tâm thông báo"
-        className="relative flex items-center justify-center w-9 h-9 rounded-xl transition hover:bg-white/10"
+        className="relative flex items-center justify-center w-9 h-9 rounded-xl transition hover:bg-white/10 cursor-pointer"
         style={{
           background: "rgba(13, 13, 38, 0.8)",
           border: "1px solid var(--border-default)",
@@ -313,33 +348,73 @@ export function NotificationBell() {
           className="card-night absolute right-0 mt-2 w-80 p-3 z-40 animate-fade-in"
           style={{ borderColor: "var(--border-strong)" }}
         >
-          <p className="text-xs font-semibold uppercase tracking-widest px-2 mb-2" style={{ color: "#c4b5fd" }}>
-            Thông báo học tập ({count})
-          </p>
+          <div className="flex items-center justify-between gap-2 px-1 mb-2">
+            <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: "#c4b5fd" }}>
+              Thông báo học tập ({count})
+            </p>
+            <div className="flex items-center gap-1">
+              {count > 0 && (
+                <button
+                  type="button"
+                  onClick={dismissAll}
+                  className="text-[11px] px-2 py-0.5 rounded-md hover:bg-white/10 transition cursor-pointer"
+                  style={{ color: "var(--text-muted)" }}
+                  title="Tắt tất cả thông báo hiện tại"
+                >
+                  Tắt tất cả
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                title="Đóng bảng thông báo"
+                className="p-1 rounded-md hover:bg-white/10 transition cursor-pointer"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                <X size={14} />
+              </button>
+            </div>
+          </div>
           {count === 0 ? (
             <p className="text-xs px-2 py-4 text-center" style={{ color: "var(--text-secondary)" }}>
               Mọi thứ đều ổn! Chưa có thông báo mới.
             </p>
           ) : (
             <div className="space-y-1.5 max-h-72 overflow-y-auto">
-              {data?.items.map((n) => (
-                <Link
+              {visibleItems.map((n) => (
+                <div
                   key={n.id}
-                  href={n.url}
-                  onClick={() => setOpen(false)}
-                  className="block px-3 py-2.5 rounded-xl hover:bg-white/5 transition"
+                  className="relative group rounded-xl transition hover:bg-white/5"
                   style={{
                     background: "rgba(20, 20, 58, 0.6)",
                     border: "1px solid var(--border-subtle)",
                   }}
                 >
-                  <p className="text-xs font-semibold" style={{ color: "var(--text-primary)" }}>
-                    {n.title}
-                  </p>
-                  <p className="text-[11px] mt-0.5 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-                    {n.body}
-                  </p>
-                </Link>
+                  <Link
+                    href={n.url}
+                    onClick={() => setOpen(false)}
+                    className="block pl-3 pr-8 py-2.5"
+                  >
+                    <p className="text-xs font-semibold" style={{ color: "var(--text-primary)" }}>
+                      {n.title}
+                    </p>
+                    <p className="text-[11px] mt-0.5 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+                      {n.body}
+                    </p>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      dismissOne(n.id);
+                    }}
+                    title="Tắt thông báo này"
+                    className="absolute top-2 right-2 p-1 rounded-md opacity-70 hover:opacity-100 hover:bg-white/10 transition cursor-pointer"
+                    style={{ color: "var(--text-muted)" }}
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
               ))}
             </div>
           )}

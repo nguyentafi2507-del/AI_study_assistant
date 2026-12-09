@@ -4,6 +4,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
+import { MindmapCanvas } from "@/components/study/MindmapCanvas";
 
 const BARE_LATEX_ENV_RE =
   /\\begin\{(equation|align|gather|multline|split|cases|pmatrix|bmatrix|vmatrix|matrix)(\*?)\}[\s\S]*?\\end\{\1\2\}/g;
@@ -63,6 +64,20 @@ export function Markdown({ content, className = "", inline = false }: MarkdownPr
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[[rehypeKatex, { strict: false, throwOnError: false }]]}
+        components={{
+          code({ className: codeClass, children, ...props }) {
+            const rawCode = String(children ?? "").replace(/\n$/, "");
+            const isMermaid = /language-mermaid/i.test(codeClass || "");
+            if (isMermaid && rawCode.trim().toLowerCase().startsWith("mindmap")) {
+              return <MindmapCanvas code={rawCode} />;
+            }
+            return (
+              <code className={codeClass} {...props}>
+                {children}
+              </code>
+            );
+          },
+        }}
       >
         {normalized}
       </ReactMarkdown>

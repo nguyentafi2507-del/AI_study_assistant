@@ -164,6 +164,7 @@ async def generate_quiz(
     quiz = Quiz(
         user_id=user_id,
         conversation_id=conversation_id,
+        workspace_id=ws_id,
         document_id=docs[0].id if document_id else None,
         title=f"Quiz — {source_title(docs)}"[:255],
         difficulty=difficulty,

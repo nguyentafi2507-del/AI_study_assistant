@@ -712,7 +712,10 @@ class NoteUpdate(BaseModel):
 
 
 class NoteAIAssistRequest(BaseModel):
-    action: Literal["expand", "summarize", "polish", "flashcards"]
+    action: Literal["generate_from_docs", "expand", "summarize", "polish", "flashcards"]
+    title: Optional[str] = None
+    content: Optional[str] = None
+    workspace_id: Optional[uuid.UUID] = None
 
 
 @router.get("/notes", summary="Danh sách Ghi chú thông minh của cuộc trò chuyện")
@@ -804,36 +807,183 @@ async def delete_note(
     return {"success": True}
 
 
-@router.post("/notes/{note_id}/ai-assist", summary="AI hỗ trợ trên ghi chú: mở rộng, tóm gọn, chuẩn hóa, hoặc tạo Flashcards")
+@router.post("/notes/{note_id}/ai-assist", summary="AI hỗ trợ trên ghi chú theo đúng chủ đề & tài liệu Không gian học tập")
 async def note_ai_assist(
     note_id: uuid.UUID,
     data: NoteAIAssistRequest,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
+    from app.ai.stream_utils import strip_orphan_think_tags
+    from app.models.workspace import StudyWorkspace
+
     note = (
         await db.execute(select(SmartNote).where(SmartNote.id == note_id, SmartNote.user_id == current_user.id))
     ).scalar_one_or_none()
     if note is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy ghi chú.")
 
+    # Đồng bộ nội dung mới nhất từ editor trước khi chạy AI (tránh mất chữ chưa bấm Lưu)
+    if data.title is not None and data.title.strip():
+        note.title = data.title.strip()[:255]
+    if data.content is not None:
+        note.content = data.content
+
     if data.action == "flashcards":
         if not note.content.strip():
-            raise HTTPException(status_code=400, detail="Ghi chú đang trống.")
+            raise HTTPException(status_code=400, detail="Ghi chú đang trống. Hãy viết nội dung hoặc bấm 'AI Tạo từ tài liệu Không gian' trước.")
         card_set = await flashcard_service.generate_flashcards_from_context(
             db, current_user.id, note.conversation_id, [note.content], f"Từ ghi chú: {note.title}", 6
         )
         return {"action": "flashcards", "flashcard_set_id": str(card_set.id), "cards_count": len(card_set.cards)}
 
-    instructions = {
-        "expand": "Mở rộng ghi chú sau thành bản chi tiết hơn, bổ sung giải thích từng bước, công thức LaTeX ($...$) và ví dụ minh họa rõ ràng bằng tiếng Việt.",
-        "summarize": "Tóm gọn ghi chú sau thành các gạch đầu dòng cốt lõi, súc tích dễ ôn thi bằng tiếng Việt.",
-        "polish": "Chuẩn hóa cấu trúc Markdown, sửa chính tả và định dạng lại công thức toán sang LaTeX ($...$ / $$...$$) cho ghi chú sau bằng tiếng Việt.",
-    }
+    # Lấy thông tin Không gian học tập & tài liệu sẵn sàng để AI bám sát chủ đề thật
+    ws_id = await workspace_service.validate_conversation_workspace(
+        db, current_user.id, workspace_id=data.workspace_id, conversation_id=note.conversation_id
+    )
+    ws_obj = None
+    if ws_id:
+        ws_obj = (
+            await db.execute(
+                select(StudyWorkspace).where(
+                    StudyWorkspace.id == ws_id,
+                    StudyWorkspace.user_id == current_user.id,
+                    StudyWorkspace.deleted_at.is_(None),
+                )
+            )
+        ).scalar_one_or_none()
+
+    docs = await _ready_docs(db, current_user.id, note.conversation_id)
+    if not docs and ws_id:
+        allowed_ids = await workspace_service.resolve_authorized_document_ids(
+            db=db,
+            user_id=current_user.id,
+            workspace_id=ws_id,
+            conversation_id=note.conversation_id,
+            document_scope="workspace",
+            only_ready=True,
+        )
+        if allowed_ids:
+            docs = list(
+                (
+                    await db.execute(
+                        select(Document).where(
+                            Document.user_id == current_user.id,
+                            Document.id.in_(allowed_ids),
+                            Document.approval_status == DocumentApprovalStatus.APPROVED.value,
+                            Document.status == DocumentStatus.READY.value,
+                            Document.deleted_at.is_(None),
+                        )
+                    )
+                ).scalars().all()
+            )
+
+    if data.action == "generate_from_docs" and not docs:
+        raise HTTPException(
+            status_code=400,
+            detail="Không gian học tập chưa có tài liệu đã duyệt và sẵn sàng để AI tạo ghi chú.",
+        )
+    if data.action in ("summarize", "polish") and not note.content.strip():
+        raise HTTPException(status_code=400, detail="Ghi chú đang trống. Hãy nhập nội dung trước.")
+
     ai = AIService()
+    rag_blocks: List[str] = []
+    sources_used: List[str] = []
+    if docs:
+        query_seed = " ".join(
+            part
+            for part in (
+                note.title if note.title.lower() != "ghi chú mới" else "",
+                note.content[:300],
+                ws_obj.subject if ws_obj and ws_obj.subject else "",
+                ws_obj.name if ws_obj else "",
+            )
+            if part
+        ).strip() or "các khái niệm trọng tâm, công thức và ví dụ quan trọng"
+        try:
+            items = await ai.retrieve_with_sources(docs, query_seed, total_k=8, db=db)
+            seen_titles: set[str] = set()
+            for it in items:
+                title = str(it.get("title") or "Tài liệu")
+                page = it.get("page")
+                where = f"{title}, trang {page}" if page else title
+                rag_blocks.append(f"[Nguồn: {where}]\n{it['content']}")
+                if title not in seen_titles:
+                    seen_titles.add(title)
+                    sources_used.append(title)
+        except Exception:
+            logger.warning("Không truy xuất được RAG cho Smart Note, tiếp tục với ngữ cảnh Workspace")
+
+    ws_lines: List[str] = []
+    if ws_obj:
+        ws_lines.append(f"- Không gian học tập: {ws_obj.name}")
+        if ws_obj.subject:
+            ws_lines.append(f"- Môn học / Chủ đề: {ws_obj.subject}")
+        if ws_obj.learning_goal:
+            ws_lines.append(f"- Mục tiêu học tập: {ws_obj.learning_goal}")
+    ws_header = ("=== NGỮ CẢNH KHÔNG GIAN HỌC TẬP ===\n" + "\n".join(ws_lines) + "\n\n") if ws_lines else ""
+    docs_section = (
+        "=== TRÍCH ĐOẠN TÀI LIỆU TRONG KHÔNG GIAN ===\n" + "\n\n---\n\n".join(rag_blocks) + "\n\n"
+        if rag_blocks
+        else ""
+    )
+
+    instructions = {
+        "generate_from_docs": (
+            "Dựa CHẶT CHẼ vào ngữ cảnh Không gian học tập và các trích đoạn tài liệu bên dưới, "
+            "hãy tạo một bản **Ghi chú học tập thông minh** bằng tiếng Việt có cấu trúc Markdown rõ ràng gồm:\n"
+            "1. **Tổng quan chủ đề**\n"
+            "2. **Khái niệm & Công thức cốt lõi** (viết công thức bằng LaTeX chuẩn `$...$` / `$$...$$`)\n"
+            "3. **Ví dụ & Ứng dụng từ tài liệu**\n"
+            "4. **Lưu ý dễ nhầm lẫn & Mẹo ôn thi**\n"
+            "5. **Câu hỏi tự kiểm tra nhanh (2–3 câu)**\n"
+            "Ghi trích dẫn tên tài liệu (và trang nếu có). Không bịa kiến thức ngoài tài liệu."
+        ),
+        "expand": (
+            "Mở rộng ghi chú của người học thành bản chi tiết hơn, **bám sát chủ đề Không gian học tập và đối chiếu với các trích đoạn tài liệu bên dưới**. "
+            "Bổ sung giải thích từng bước, công thức LaTeX (`$...$` / `$$...$$`), ví dụ minh họa và trích dẫn nguồn từ tài liệu bằng tiếng Việt."
+        ),
+        "summarize": (
+            "Tóm gọn ghi chú sau thành các gạch đầu dòng cốt lõi, súc tích dễ ôn thi bằng tiếng Việt, "
+            "giữ đúng thuật ngữ chuyên môn của Không gian học tập."
+        ),
+        "polish": (
+            "Chuẩn hóa cấu trúc Markdown, sửa lỗi chính tả, kiểm tra tính nhất quán với tài liệu Không gian và "
+            "định dạng lại toàn bộ công thức toán sang LaTeX (`$...$` / `$$...$$`) bằng tiếng Việt."
+        ),
+    }
+
+    prompt = (
+        f"{instructions[data.action]}\n\n"
+        f"{ws_header}"
+        f"{docs_section}"
+        f"=== TIÊU ĐỀ GHI CHÚ ===\n{note.title}\n\n"
+        f"=== NỘI DUNG GHI CHÚ HIỆN TẠI ===\n{note.content or '(Chưa có nội dung)'}\n\n"
+        "Chỉ trả về nội dung ghi chú Markdown hoàn chỉnh bằng tiếng Việt (không kèm lời chào hay thẻ <think>):"
+    )
     provider = ai.get_llm_provider()
-    improved = await provider.generate(f"{instructions[data.action]}\n\n=== GHI CHÚ ===\n{note.content}")
-    note.content = improved.strip()
+    raw_improved = await provider.generate(prompt)
+    improved = strip_orphan_think_tags(raw_improved).strip()
+    if not improved:
+        raise HTTPException(status_code=502, detail="AI không sinh được nội dung ghi chú, hãy thử lại.")
+
+    # Tự động cập nhật thẻ (tags) theo môn học Không gian & tài liệu trích dẫn
+    auto_tags = list(note.tags or [])
+    if ws_obj and ws_obj.subject and ws_obj.subject not in auto_tags:
+        auto_tags.append(ws_obj.subject[:40])
+    for src in sources_used[:3]:
+        short_src = src.rsplit(".", 1)[0][:40]
+        if short_src and short_src not in auto_tags:
+            auto_tags.append(short_src)
+
+    note.content = improved
+    note.tags = auto_tags[:8]
     note.updated_at = datetime.now(timezone.utc)
     await db.commit()
-    return {"action": data.action, "content": note.content}
+    return {
+        "action": data.action,
+        "content": note.content,
+        "tags": note.tags,
+        "workspace_name": ws_obj.name if ws_obj else None,
+        "sources_used": sources_used,
+    }

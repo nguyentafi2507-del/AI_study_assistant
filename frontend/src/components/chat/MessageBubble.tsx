@@ -65,6 +65,7 @@ export function MessageBubble({
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [previewingId, setPreviewingId] = useState<string | null>(null);
   const [pdfPreview, setPdfPreview] = useState<{ blobUrl: string; filename: string; url: string } | null>(null);
+  const [pdfFullscreen, setPdfFullscreen] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [approved, setApproved] = useState(false);
   const [bookmarked, setBookmarked] = useState(false);
@@ -114,9 +115,19 @@ export function MessageBubble({
     };
   }, [pdfPreview]);
 
+  useEffect(() => {
+    if (!pdfPreview) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closePreview();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pdfPreview]);
+
   const closePreview = () => {
     if (pdfPreview?.blobUrl) window.URL.revokeObjectURL(pdfPreview.blobUrl);
     setPdfPreview(null);
+    setPdfFullscreen(false);
   };
 
   const openPdfPreview = async (a: AgentArtifact) => {
@@ -542,12 +553,14 @@ export function MessageBubble({
       {/* Modal xem trước PDF trực tiếp ngay trong ứng dụng */}
       {pdfPreview && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 md:p-8"
-          style={{ background: "rgba(4, 3, 18, 0.82)", backdropFilter: "blur(6px)" }}
+          className={`fixed inset-0 z-50 flex items-center justify-center ${pdfFullscreen ? "p-1.5" : "p-4 md:p-8"}`}
+          style={{ background: "rgba(4, 3, 18, 0.85)", backdropFilter: "blur(6px)" }}
           onClick={closePreview}
         >
           <div
-            className="card-night w-full max-w-5xl h-[88vh] flex flex-col overflow-hidden"
+            className={`card-night w-full flex flex-col overflow-hidden transition-all ${
+              pdfFullscreen ? "max-w-[98vw] h-[96vh]" : "max-w-5xl h-[88vh]"
+            }`}
             onClick={(e) => e.stopPropagation()}
           >
             <div
@@ -561,6 +574,18 @@ export function MessageBubble({
                 </p>
               </div>
               <div className="flex items-center gap-2 flex-shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setPdfFullscreen((v) => !v)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium hover:brightness-125 transition cursor-pointer"
+                  style={{
+                    background: "var(--bg-elevated)",
+                    border: "1px solid var(--border-default)",
+                    color: "var(--text-primary)",
+                  }}
+                >
+                  {pdfFullscreen ? "Thu gọn" : "Toàn màn hình"}
+                </button>
                 <a
                   href={pdfPreview.blobUrl}
                   target="_blank"
@@ -578,7 +603,7 @@ export function MessageBubble({
                 <button
                   type="button"
                   onClick={() => void downloadExportFile(pdfPreview.url, pdfPreview.filename)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white hover:brightness-110 transition"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white hover:brightness-110 transition cursor-pointer"
                   style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
                 >
                   <Download size={13} />
@@ -587,8 +612,8 @@ export function MessageBubble({
                 <button
                   type="button"
                   onClick={closePreview}
-                  title="Đóng"
-                  className="p-1.5 rounded-lg hover:bg-white/10 transition"
+                  title="Đóng (Esc)"
+                  className="p-1.5 rounded-lg hover:bg-white/10 transition cursor-pointer"
                   style={{ color: "var(--text-secondary)" }}
                 >
                   <X size={16} />
@@ -596,7 +621,7 @@ export function MessageBubble({
               </div>
             </div>
             <iframe
-              src={pdfPreview.blobUrl}
+              src={`${pdfPreview.blobUrl}#view=FitH`}
               title={pdfPreview.filename}
               className="flex-1 w-full bg-white"
             />

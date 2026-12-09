@@ -527,44 +527,65 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
                     </button>
                   </div>
 
-                  {/* Thanh công cụ AI cho Smart Notes */}
-                  <div className="flex flex-wrap gap-2">
-                    {(
-                      [
-                        { action: "expand", label: "AI Mở rộng ý", icon: Wand2 },
-                        { action: "summarize", label: "AI Tóm gọn", icon: Sparkles },
-                        { action: "polish", label: "AI Chuẩn hóa LaTeX", icon: Brain },
-                        { action: "flashcards", label: "Tạo Flashcards từ ghi chú", icon: Layers },
-                      ] as const
-                    ).map((btn) => {
-                      const Icon = btn.icon;
-                      return (
-                        <button
-                          key={btn.action}
-                          type="button"
-                          disabled={noteAI.isPending}
-                          onClick={() =>
-                            noteAI.mutate(
-                              { id: activeNoteId, action: btn.action },
-                              {
-                                onSuccess: (res: any) => {
-                                  if (res.content) setNoteContent(res.content);
+                  {/* Thanh công cụ AI cho Smart Notes (gắn ngữ cảnh Không gian & tài liệu) */}
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap gap-2">
+                      {(
+                        [
+                          { action: "generate_from_docs", label: "AI Tạo từ tài liệu Không gian", icon: Sparkles },
+                          { action: "expand", label: "AI Mở rộng theo tài liệu", icon: Wand2 },
+                          { action: "summarize", label: "AI Tóm gọn ôn thi", icon: Brain },
+                          { action: "polish", label: "AI Chuẩn hóa LaTeX", icon: FilePenLine },
+                          { action: "flashcards", label: "Tạo Flashcards từ ghi chú", icon: Layers },
+                        ] as const
+                      ).map((btn) => {
+                        const Icon = btn.icon;
+                        return (
+                          <button
+                            key={btn.action}
+                            type="button"
+                            disabled={noteAI.isPending}
+                            onClick={() =>
+                              noteAI.mutate(
+                                {
+                                  id: activeNoteId,
+                                  action: btn.action,
+                                  title: noteTitle,
+                                  content: noteContent,
+                                  workspace_id: wsLookup.data?.id ?? null,
                                 },
-                              }
-                            )
-                          }
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium hover:brightness-125 transition"
-                          style={{
-                            background: "rgba(109,94,252,0.16)",
-                            border: "1px solid rgba(160,140,255,0.32)",
-                            color: "#c4b5fd",
-                          }}
-                        >
-                          {noteAI.isPending ? <Loader2 size={12} className="animate-spin" /> : <Icon size={12} />}
-                          {btn.label}
-                        </button>
-                      );
-                    })}
+                                {
+                                  onSuccess: (res: any) => {
+                                    if (res.content) setNoteContent(res.content);
+                                  },
+                                }
+                              )
+                            }
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium hover:brightness-125 transition cursor-pointer disabled:opacity-60"
+                            style={{
+                              background:
+                                btn.action === "generate_from_docs"
+                                  ? "rgba(52, 211, 153, 0.16)"
+                                  : "rgba(109,94,252,0.16)",
+                              border:
+                                btn.action === "generate_from_docs"
+                                  ? "1px solid rgba(52, 211, 153, 0.38)"
+                                  : "1px solid rgba(160,140,255,0.32)",
+                              color: btn.action === "generate_from_docs" ? "#6ee7b7" : "#c4b5fd",
+                            }}
+                          >
+                            {noteAI.isPending ? <Loader2 size={12} className="animate-spin" /> : <Icon size={12} />}
+                            {btn.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {wsLookup.data && (
+                      <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                        AI tự động đối chiếu chủ đề <strong style={{ color: "#c4b5fd" }}>{wsLookup.data.name}</strong>
+                        {wsLookup.data.subject ? ` (${wsLookup.data.subject})` : ""} và các tài liệu đã sẵn sàng trong Không gian.
+                      </p>
+                    )}
                   </div>
 
                   {previewNote ? (
