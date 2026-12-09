@@ -112,6 +112,10 @@ def build_chat_model(
         "base_url": settings.OLLAMA_BASE_URL,
         "temperature": temperature,
     }
+    if "reasoning" in getattr(ChatOllama, "model_fields", {}) and any(
+        tok in chosen_model.lower() for tok in ("qwen3", "deepseek-r1")
+    ):
+        ollama_kwargs["reasoning"] = False
     if settings.OLLAMA_NUM_CTX and int(settings.OLLAMA_NUM_CTX) > 0:
         ollama_kwargs["num_ctx"] = int(settings.OLLAMA_NUM_CTX)
     if max_output_tokens is not None:

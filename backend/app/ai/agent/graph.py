@@ -383,7 +383,19 @@ def build_study_agent_graph(
                 return updates
 
         if not tool_calls:
-            updates["draft_answer"] = _strip_think(_extract_text(response.content))
+            draft = _strip_think(_extract_text(response.content))
+            if not draft:
+                # Fallback 1 lượt với llm thuần (không bind_tools) cho các model reasoning như Qwen3
+                # khi model tốn toàn bộ output vào khối suy nghĩ hoặc trả content rỗng sau bước gọi tool.
+                try:
+                    retry_resp = await llm.ainvoke(msgs)
+                    retry_draft = _strip_think(_extract_text(retry_resp.content))
+                    if retry_draft:
+                        updates["messages"] = [retry_resp]
+                        draft = retry_draft
+                except Exception:
+                    logger.warning("Fallback non-tool retry in agent_node failed", exc_info=True)
+            updates["draft_answer"] = draft
         return updates
 
     async def reviewer_node(state: AgentState) -> Dict[str, Any]:
@@ -649,6 +661,9 @@ async def stream_study_agent(
             out = (event.get("data") or {}).get("output")
             if isinstance(out, dict) and out.get("plan_steps"):
                 yield {"type": "plan", "steps": out["plan_steps"]}
+
+        elif kind == "on_chain_start" and name == "agent":
+            stripper = ThinkStripper()
 
         elif kind == "on_chain_end" and name == "agent":
             out = (event.get("data") or {}).get("output")
