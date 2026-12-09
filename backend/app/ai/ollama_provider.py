@@ -52,11 +52,25 @@ class OllamaProvider(BaseLLMProvider):
         try:
             pec = response.get("prompt_eval_count") if isinstance(response, dict) else getattr(response, "prompt_eval_count", None)
             ec = response.get("eval_count") if isinstance(response, dict) else getattr(response, "eval_count", None)
+            done_reason = response.get("done_reason") if isinstance(response, dict) else getattr(response, "done_reason", None)
+            actual_model = response.get("model") if isinstance(response, dict) else getattr(response, "model", None)
             if pec is not None or ec is not None:
                 self.last_usage = {
                     "prompt_eval_count": int(pec) if pec is not None else None,
                     "eval_count": int(ec) if ec is not None else None,
                 }
+            from app.ai.model_capabilities import LLMCallMeta, is_truncated_finish_reason, log_llm_call_meta
+
+            meta = LLMCallMeta(
+                provider="ollama",
+                requested_model=self.llm_model,
+                actual_model=str(actual_model) if actual_model else self.llm_model,
+                finish_reason=str(done_reason) if done_reason else None,
+                input_tokens=int(pec) if pec is not None else None,
+                output_tokens=int(ec) if ec is not None else None,
+                truncated=is_truncated_finish_reason(done_reason),
+            )
+            self.last_meta = log_llm_call_meta(meta)
         except Exception:
             pass
 

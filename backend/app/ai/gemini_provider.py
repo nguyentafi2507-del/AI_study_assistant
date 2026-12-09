@@ -33,20 +33,46 @@ class GeminiProvider(BaseLLMProvider):
             )
         self.api_key = resolved_key
         self.model_name = model_name or getattr(settings, "GEMINI_MODEL", "gemini-2.5-flash")
-        self.client = ChatGoogleGenerativeAI(
-            model=self.model_name,
-            google_api_key=self.api_key,
-            temperature=0.7,
-        )
+        self.last_meta: Dict[str, Any] = {}
+        from app.ai.model_capabilities import get_model_capability
+
+        cap = get_model_capability("gemini", self.model_name)
+        client_kwargs: Dict[str, Any] = {
+            "model": self.model_name,
+            "google_api_key": self.api_key,
+        }
+        if cap.accepts_temperature:
+            client_kwargs["temperature"] = 0.7
+        self.client = ChatGoogleGenerativeAI(**client_kwargs)
 
     async def generate(self, prompt: str, system_prompt: str = None, **kwargs) -> str:
+        from app.ai.model_capabilities import (
+            build_model_unavailable_error,
+            extract_langchain_call_meta,
+            is_model_unavailable_error,
+            key_index_label,
+            log_llm_call_meta,
+        )
+
         messages = []
         if system_prompt:
             messages.append(SystemMessage(content=system_prompt))
         messages.append(HumanMessage(content=prompt))
 
-        response = await self.client.ainvoke(messages)
-        return response.content
+        try:
+            response = await self.client.ainvoke(messages)
+        except Exception as exc:
+            if is_model_unavailable_error(exc):
+                raise build_model_unavailable_error("gemini", self.model_name, exc) from exc
+            raise
+        meta = extract_langchain_call_meta(
+            response,
+            provider="gemini",
+            requested_model=self.model_name,
+            key_index=key_index_label("gemini", self.api_key),
+        )
+        self.last_meta = log_llm_call_meta(meta)
+        return _text_of(response.content)
 
     async def stream(self, prompt: str, system_prompt: str = None, **kwargs) -> AsyncIterator[str]:
         messages = []
