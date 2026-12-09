@@ -395,3 +395,64 @@ def test_strip_orphan_think_tags_handles_missing_open_tag():
 
     clean = "Nội dung tiếng Việt hoàn chỉnh."
     assert strip_orphan_think_tags(clean) == clean
+
+
+@pytest.mark.asyncio
+async def test_get_ready_documents_uses_workspace_id_for_unregistered_conversation():
+    """get_ready_documents phải tìm thấy tài liệu trong Workspace kể cả khi conversation_id chưa đăng ký bảng conversations."""
+    from app.models.document import Document, DocumentApprovalStatus, DocumentStatus
+    from app.models.workspace import StudyWorkspace, WorkspaceDocument
+    from app.services.session_utils import get_ready_documents
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    Session = async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSession)
+
+    async with Session() as db:
+        user = User(email="ws_scope@moon.edu.vn", full_name="WS Scope", hashed_password="x")
+        db.add(user)
+        await db.flush()
+
+        ws = StudyWorkspace(user_id=user.id, name="Reinforcement Learning")
+        db.add(ws)
+        await db.flush()
+
+        doc = Document(
+            user_id=user.id,
+            conversation_id="old-seed-conv",
+            title="CS188_Reinforcement_Learning_Demo.pdf",
+            filename="CS188_Reinforcement_Learning_Demo.pdf",
+            file_path="/tmp/cs188.pdf",
+            status=DocumentStatus.READY.value,
+            approval_status=DocumentApprovalStatus.APPROVED.value,
+        )
+        db.add(doc)
+        await db.flush()
+
+        db.add(WorkspaceDocument(workspace_id=ws.id, document_id=doc.id, added_by=user.id))
+        await db.commit()
+
+        # Cuộc trò chuyện mới tạo ở frontend (chưa có dòng trong bảng conversations) nhưng truyền workspace_id
+        found = await get_ready_documents(
+            db,
+            user_id=user.id,
+            conversation_id="brand-new-frontend-conv-id",
+            document_ids=None,
+            workspace_id=ws.id,
+            document_scope="workspace",
+        )
+        assert [d.id for d in found] == [doc.id]
+
+        # Phạm vi all_allowed cũng tìm thấy dù workspace_id=None
+        found_all = await get_ready_documents(
+            db,
+            user_id=user.id,
+            conversation_id="brand-new-frontend-conv-id",
+            document_ids=None,
+            workspace_id=None,
+            document_scope="all_allowed",
+        )
+        assert [d.id for d in found_all] == [doc.id]
+
+    await engine.dispose()

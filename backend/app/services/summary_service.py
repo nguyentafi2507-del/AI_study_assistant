@@ -67,8 +67,17 @@ async def generate_summary(
     conversation_id: str,
     document_id: Optional[uuid.UUID],
     style: str,
+    workspace_id: Optional[uuid.UUID] = None,
+    document_scope: str = "workspace",
 ) -> Summary:
-    docs = await get_ready_documents(db, user_id, conversation_id, [document_id] if document_id else None)
+    docs = await get_ready_documents(
+        db,
+        user_id,
+        conversation_id,
+        [document_id] if document_id else None,
+        workspace_id=workspace_id,
+        document_scope=document_scope,
+    )
 
     ai = AIService()
     is_mindmap = style == "mindmap"

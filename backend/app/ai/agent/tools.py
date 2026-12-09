@@ -197,6 +197,8 @@ def build_study_tools(ctx: AgentContext) -> List[BaseTool]:
                 doc_uuid,
                 safe_num,
                 safe_diff,
+                workspace_id=ctx.workspace_id,
+                document_scope=ctx.document_scope,
             )
             if ctx.workspace_id and quiz.workspace_id is None:
                 quiz.workspace_id = ctx.workspace_id
@@ -242,6 +244,8 @@ def build_study_tools(ctx: AgentContext) -> List[BaseTool]:
                 ctx.conversation_id,
                 doc_uuid,
                 safe_num,
+                workspace_id=ctx.workspace_id,
+                document_scope=ctx.document_scope,
             )
             if ctx.workspace_id and card_set.workspace_id is None:
                 card_set.workspace_id = ctx.workspace_id
@@ -288,6 +292,8 @@ def build_study_tools(ctx: AgentContext) -> List[BaseTool]:
                 ctx.conversation_id,
                 doc_uuid,
                 safe_style,
+                workspace_id=ctx.workspace_id,
+                document_scope=ctx.document_scope,
             )
             if ctx.workspace_id and summary.workspace_id is None:
                 summary.workspace_id = ctx.workspace_id

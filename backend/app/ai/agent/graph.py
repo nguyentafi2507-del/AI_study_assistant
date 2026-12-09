@@ -134,7 +134,7 @@ Nguyên tắc trình bày & giảng giải (BẮT BUỘC):
     - Nếu Không gian có **1 tài liệu** → lập tức gọi `search_documents` (hoặc `summarize_documents`) để đọc nội dung và **thực hiện NGAY toàn bộ yêu cầu** (giảng chi tiết đầy đủ các chủ đề chính trong tài liệu); **TUYỆT ĐỐI KHÔNG** dừng lại hỏi *"Bạn muốn học phần nào?"* hay *"Bạn có muốn tôi thực hiện không?"*.
     - Nếu Không gian có **nhiều tài liệu** → tự động thực hiện yêu cầu trên **TẤT CẢ tài liệu đã duyệt hiện có trong Không gian** (trình bày lần lượt hoặc tổng hợp có trích dẫn từng tài liệu), trừ khi người học chỉ định đích danh một tài liệu/chương cụ thể.
 - **Hỏi đáp về nội dung tài liệu**: LUÔN gọi `search_documents` trước khi trả lời. Nếu tài liệu không đề cập, hãy nói rõ, không bịa.
-- **Ngôn ngữ nhất quán 100%**: Luôn viết toàn bộ câu trả lời bằng ngôn ngữ ưu tiên của người học (mặc định Tiếng Việt); tuyệt đối không để lẫn đoạn suy nghĩ tiếng Anh hay thẻ `</think>`."""
+- **Ngôn ngữ nhất quán 100% & không lộ tên công cụ nội bộ**: Luôn viết toàn bộ câu trả lời bằng ngôn ngữ ưu tiên của người học (mặc định Tiếng Việt); tuyệt đối không để lẫn đoạn suy nghĩ tiếng Anh, thẻ `</think>` hay nhắc tên công cụ nội bộ (`list_documents`, `search_documents`, `summarize_documents`...) cho người học."""
 
 PLANNER_PROMPT = """Bạn là **Planner Agent** của Moon AI.
 Hãy lập kế hoạch ngắn gọn gồm 2 đến 4 bước cụ thể để hoàn thành yêu cầu của người học.

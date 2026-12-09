@@ -53,12 +53,22 @@ async def get_ready_document(
 
 
 async def get_ready_documents(
-    db: AsyncSession, user_id: uuid.UUID, conversation_id: str, document_ids: List[uuid.UUID] | None = None
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    conversation_id: str,
+    document_ids: List[uuid.UUID] | None = None,
+    workspace_id: uuid.UUID | None = None,
+    document_scope: str = "workspace",
 ) -> List[Document]:
     from app.services import workspace_service
 
     ws_id = await workspace_service.validate_conversation_workspace(
-        db, user_id, workspace_id=None, conversation_id=conversation_id
+        db, user_id, workspace_id=workspace_id, conversation_id=conversation_id
+    )
+    effective_scope = (
+        "all_allowed"
+        if document_scope == "all_allowed"
+        else ("selected" if document_ids else "workspace")
     )
     allowed_ids = await workspace_service.resolve_authorized_document_ids(
         db=db,
@@ -66,9 +76,12 @@ async def get_ready_documents(
         workspace_id=ws_id,
         conversation_id=conversation_id,
         selected_document_ids=document_ids,
-        document_scope="selected" if document_ids else "workspace",
+        document_scope=effective_scope,  # type: ignore[arg-type]
         only_ready=True,
     )
+    if document_ids:
+        wanted = set(document_ids)
+        allowed_ids = [doc_id for doc_id in allowed_ids if doc_id in wanted]
     if not allowed_ids:
         raise HTTPException(status_code=400, detail="Không gian / đoạn chat này chưa có tài liệu đã duyệt và sẵn sàng.")
     stmt = select(Document).where(

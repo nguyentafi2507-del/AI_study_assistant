@@ -51,8 +51,17 @@ async def generate_flashcards(
     conversation_id: str,
     document_id: Optional[uuid.UUID],
     num_cards: int,
+    workspace_id: Optional[uuid.UUID] = None,
+    document_scope: str = "workspace",
 ) -> FlashcardSet:
-    docs = await get_ready_documents(db, user_id, conversation_id, [document_id] if document_id else None)
+    docs = await get_ready_documents(
+        db,
+        user_id,
+        conversation_id,
+        [document_id] if document_id else None,
+        workspace_id=workspace_id,
+        document_scope=document_scope,
+    )
 
     ai = AIService()
     chunks = await ai.retrieve_across_documents(
@@ -64,7 +73,7 @@ async def generate_flashcards(
     from app.services import bkt_service, workspace_service
 
     ws_id = await workspace_service.validate_conversation_workspace(
-        db, user_id, workspace_id=None, conversation_id=conversation_id
+        db, user_id, workspace_id=workspace_id, conversation_id=conversation_id
     )
     kg_labels = await bkt_service.get_workspace_kg_labels(db, user_id, ws_id)
     concept_instruction = bkt_service.build_kg_concept_instruction(kg_labels)
