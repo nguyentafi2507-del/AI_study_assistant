@@ -27,6 +27,7 @@ import { CollapsibleCard } from "@/components/study/CollapsibleCard";
 import { ExportMenu } from "@/components/study/ExportMenu";
 import { MockExamSection } from "@/components/study/MockExamSection";
 import { InteractiveExercisesSection } from "@/components/study/InteractiveExercisesSection";
+import { Markdown } from "@/components/study/Markdown";
 import {
   useCreateFlashcardsFromMistakes,
   useCreateManualQuiz,
@@ -343,9 +344,10 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
                 }}
               >
                 <div className="flex items-start justify-between gap-3 mb-3">
-                  <p className="text-[15px] font-medium" style={{ color: "var(--text-primary)" }}>
-                    Câu {i + 1}. {q.question_text}
-                  </p>
+                  <div className="text-[15px] font-medium" style={{ color: "var(--text-primary)" }}>
+                    <span>Câu {i + 1}. </span>
+                    <Markdown inline content={q.question_text} />
+                  </div>
                   {!submitted && (
                     <button
                       type="button"
@@ -395,7 +397,7 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
                         className="w-full text-left px-4 py-2.5 rounded-xl text-sm transition-colors"
                         style={{ border: `1px solid ${border}`, background: bg, color: "var(--text-primary)" }}
                       >
-                        {opt}
+                        <Markdown inline content={opt} />
                       </button>
                     );
                   })}
@@ -407,7 +409,7 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
                     ) : (
                       <XCircle size={15} color="#ef4444" className="flex-shrink-0 mt-0.5" />
                     )}
-                    <span>{q.explanation ?? `Đáp án đúng: ${q.correct_answer}`}</span>
+                    <Markdown inline content={q.explanation ?? `Đáp án đúng: ${q.correct_answer}`} />
                   </div>
                 )}
               </div>

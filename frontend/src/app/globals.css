@@ -273,12 +273,14 @@ body {
 
 /* Công thức toán học KaTeX chuẩn sách giáo khoa trên nền tối Moon */
 .prose-chat .katex {
-  font-size: 1.06em;
+  font-size: 1.05em;
+  line-height: 1.2;
   color: var(--text-primary);
 }
 .prose-chat .katex-display {
   margin: 0.9em 0;
   padding: 0.75em 1em;
+  max-width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
   border-radius: 12px;
@@ -287,4 +289,16 @@ body {
 }
 .prose-chat .katex-display > .katex {
   font-size: 1.12em;
+}
+.prose-chat-inline {
+  display: inline;
+  line-height: inherit;
+}
+.prose-chat-inline p {
+  display: inline;
+  margin: 0;
+}
+.prose-chat-inline .katex-display {
+  margin: 0.45em 0;
+  padding: 0.5em 0.75em;
 }

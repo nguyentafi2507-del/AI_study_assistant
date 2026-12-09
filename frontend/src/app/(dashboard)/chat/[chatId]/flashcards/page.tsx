@@ -24,6 +24,7 @@ import { RightPanel } from "@/components/layout/RightPanel";
 import { CollapsibleCard } from "@/components/study/CollapsibleCard";
 import { CompletionCard, gradeFor, type Suggestion } from "@/components/study/CompletionCard";
 import { ExportMenu } from "@/components/study/ExportMenu";
+import { Markdown } from "@/components/study/Markdown";
 import {
   useAddFlashcard,
   useCreateManualFlashcards,
@@ -552,7 +553,7 @@ export default function FlashcardPage({ params }: { params: Promise<{ chatId: st
                           Câu hỏi — Click để lật
                         </p>
                         <h3 className="text-xl font-bold text-center" style={{ color: "var(--text-primary)" }}>
-                          {card.front}
+                          <Markdown inline content={card.front} />
                         </h3>
                       </div>
 
@@ -569,13 +570,14 @@ export default function FlashcardPage({ params }: { params: Promise<{ chatId: st
                         <p className="text-xs uppercase tracking-widest mb-4" style={{ color: "var(--accent-to)" }}>
                           Đáp án
                         </p>
-                        <p className="text-base text-center leading-relaxed" style={{ color: "var(--text-primary)" }}>
-                          {card.back}
-                        </p>
+                        <div className="text-base text-center leading-relaxed" style={{ color: "var(--text-primary)" }}>
+                          <Markdown inline content={card.back} />
+                        </div>
                         {card.mnemonic_hint && (
-                          <p className="text-sm text-center mt-4 italic" style={{ color: "var(--text-secondary)" }}>
-                            Mẹo nhớ: {card.mnemonic_hint}
-                          </p>
+                          <div className="text-sm text-center mt-4 italic" style={{ color: "var(--text-secondary)" }}>
+                            <span>Mẹo nhớ: </span>
+                            <Markdown inline content={card.mnemonic_hint} />
+                          </div>
                         )}
                       </div>
                     </div>
