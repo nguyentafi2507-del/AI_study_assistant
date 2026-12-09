@@ -44,38 +44,59 @@ STYLE_VI = {
 
 
 def safe_filename(title: str, ext: str) -> str:
-    """Tạo tên file an toàn cho header Content-Disposition."""
-    cleaned = re.sub(r'[\\/:*?"<>|\r\n]+', "", title or "export").strip()
+    """Tạo tên file an toàn cho header Content-Disposition (chuẩn hóa cả U+2011 non-breaking hyphen)."""
+    normalized = (title or "export").replace("\u2011", "-").replace("\u2010", "-")
+    cleaned = re.sub(r'[\\/:*?"<>|\r\n]+', "", normalized).strip()
     cleaned = re.sub(r"\s+", "_", cleaned)[:80] or "export"
     return f"{cleaned}.{ext}"
 
 
-# ───────────────────────── PDF Helper (PyMuPDF Story) ─────────────────────────
+# ───────────────────────── PDF Helper (Edge/Chromium + KaTeX, fallback PyMuPDF Story) ─────────────────────────
 _PDF_CSS = """
+@page {
+    size: A4;
+    margin: 18mm 16mm 18mm 16mm;
+}
 body {
-    font-family: "DejaVu Sans", sans-serif;
+    font-family: "Segoe UI", "Noto Sans", "DejaVu Sans", Arial, sans-serif;
     font-size: 10.5pt;
-    line-height: 1.5;
+    line-height: 1.55;
     color: #1f2937;
+    margin: 0;
 }
 h1 {
     font-size: 18pt;
     color: #312e81;
     border-bottom: 2px solid #6366f1;
     padding-bottom: 6px;
-    margin-bottom: 6px;
+    margin-top: 0;
+    margin-bottom: 10px;
 }
 h2 {
-    font-size: 13pt;
+    font-size: 13.5pt;
     color: #3730a3;
     margin-top: 16px;
     margin-bottom: 6px;
+    page-break-after: avoid;
 }
 h3 {
-    font-size: 11pt;
+    font-size: 11.5pt;
     color: #1e293b;
     margin-top: 12px;
     margin-bottom: 4px;
+    page-break-after: avoid;
+}
+h4 {
+    font-size: 10.5pt;
+    color: #334155;
+    font-weight: 700;
+    margin-top: 10px;
+    margin-bottom: 4px;
+    page-break-after: avoid;
+}
+p {
+    margin-top: 0;
+    margin-bottom: 8px;
 }
 .meta {
     font-size: 9.5pt;
@@ -87,6 +108,7 @@ h3 {
     background-color: #f9fafb;
     padding: 8px 10px;
     margin-bottom: 10px;
+    border-radius: 6px;
 }
 .ans {
     color: #065f46;
@@ -95,6 +117,19 @@ h3 {
 .hint {
     color: #92400e;
     font-style: italic;
+}
+blockquote {
+    border-left: 3px solid #6366f1;
+    background-color: #f8fafc;
+    color: #334155;
+    margin: 8px 0 10px 0;
+    padding: 6px 12px;
+    border-radius: 0 6px 6px 0;
+}
+hr {
+    border: none;
+    border-top: 1px solid #cbd5e1;
+    margin: 12px 0;
 }
 table {
     width: 100%;
@@ -118,21 +153,228 @@ td {
 ul, ol {
     margin-top: 4px;
     margin-bottom: 8px;
+    padding-left: 20px;
+}
+li {
+    margin-bottom: 3px;
+}
+code {
+    background-color: #f1f5f9;
+    padding: 1px 4px;
+    border-radius: 3px;
+    font-family: "Consolas", "DejaVu Sans Mono", monospace;
+    font-size: 9pt;
 }
 pre {
     background-color: #f3f4f6;
-    padding: 8px;
+    padding: 8px 10px;
     font-size: 9pt;
     border: 1px solid #d1d5db;
+    border-radius: 6px;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+pre code {
+    background: none;
+    padding: 0;
+}
+.math-block {
+    margin: 8px 0 10px 0;
+    padding: 6px 10px;
+    background-color: #f8fafc;
+    border-radius: 6px;
+    text-align: center;
+    overflow-x: auto;
+}
+.katex-display {
+    margin: 0.4em 0 !important;
 }
 """
 
+_UI_LEAK_LINE_RE = re.compile(
+    r"(?:tải xuống pdf|nếu bạn muốn lưu lại nội dung này|nhấn nút bên dưới|nhấn vào nút tải|thẻ xem trước và nút tải xuống|bấm nút tải xuống)",
+    re.IGNORECASE,
+)
+
+# Ký tự emoji ngoài BMP + dingbats thường không có glyph trong font PDF chuẩn
+_EMOJI_RE = re.compile(r"[\U00010000-\U0010ffff\u2600-\u27bf\ufe0f]+")
+
+# Lệnh LaTeX trần hay gặp bị rơi ngoài dấu $ (ví dụ \epsilon-greedy, \gamma, \alpha, \theta, \nabla_\theta, \hat{y}, \max_{a'})
+_BARE_LATEX_CMD_RE = re.compile(
+    r"(?<![\\$a-zA-Z])(\\(?:epsilon|varepsilon|gamma|alpha|beta|delta|theta|lambda|mu|sigma|pi|omega|eta|phi|psi|rho|tau|nabla|infty|approx|leq|geq|neq|times|cdot|sum|prod|int|max|min|arg\s*max|arg\s*min|hat|bar|tilde|vec|frac|sqrt|text|mathbb|mathcal|mathbf)(?:_\{[^}]+\}|_[a-zA-Z0-9']+|\^\{[^}]+\}|\^[a-zA-Z0-9']+|\{[^}]+\})*)"
+)
+
+
+def sanitize_export_markdown(md_text: str) -> str:
+    """Làm sạch Markdown trước khi xuất PDF (B2.3, B2.4, B2.5):
+    - Thay gạch nối không ngắt U+2011/U+2010 bằng '-'.
+    - Loại bỏ chữ giao diện bị lọt vào thân bài ('Tải xuống PDF', 'Nếu bạn muốn lưu lại nội dung này...').
+    - Loại ký tự emoji không có glyph để tránh ô vuông vỡ.
+    - Chuẩn hóa \\[...\\], \\(...\\) và bọc lệnh LaTeX trần (\\epsilon-greedy, \\gamma...) ngoài code block.
+    """
+    if not md_text:
+        return ""
+    text = md_text.replace("\u2011", "-").replace("\u2010", "-").replace("\u00a0", " ")
+
+    # Loại các dòng chữ giao diện bị lọt vào nội dung
+    cleaned_lines: List[str] = []
+    for ln in text.splitlines():
+        if _UI_LEAK_LINE_RE.search(ln):
+            continue
+        cleaned_lines.append(ln)
+    text = "\n".join(cleaned_lines)
+
+    # Bảo vệ fenced code blocks và inline code
+    segments = re.split(r"(```[\s\S]*?```|`[^`\n]+`)", text)
+    out_parts: List[str] = []
+    for idx, seg in enumerate(segments):
+        if idx % 2 == 1:
+            out_parts.append(seg)
+            continue
+        seg = _EMOJI_RE.sub("", seg)
+        # Chuẩn hóa \[...\] / \\[...\\] và \(...\) / \\(...\\)
+        seg = re.sub(r"\\{1,2}\[([\s\S]*?)\\{1,2}\]", lambda m: f"\n\n$$\n{m.group(1).strip()}\n$$\n\n", seg)
+        seg = re.sub(r"\\{1,2}\(([\s\S]*?)\\{1,2}\)", lambda m: f"${m.group(1).strip()}$", seg)
+
+        # Bọc lệnh LaTeX trần ngoài $...$ / $$...$$
+        math_split = re.split(r"(\$\$[\s\S]*?\$\$|\$[^$\n]+?\$)", seg)
+        rebuilt: List[str] = []
+        for m_idx, part in enumerate(math_split):
+            if m_idx % 2 == 1:
+                rebuilt.append(part)
+            else:
+                rebuilt.append(_BARE_LATEX_CMD_RE.sub(r"$\1$", part))
+        out_parts.append("".join(rebuilt))
+
+    return "".join(out_parts).strip()
+
+
+def _find_chromium_binary() -> Optional[str]:
+    """Tìm trình duyệt Chromium/Edge đã cài sẵn trên máy (không cần cài thêm thư viện)."""
+    import shutil
+
+    for candidate in (
+        os.environ.get("PDF_BROWSER_PATH"),
+        shutil.which("msedge"),
+        shutil.which("chrome"),
+        shutil.which("chromium"),
+        shutil.which("google-chrome"),
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+        "/usr/bin/chromium",
+        "/usr/bin/chromium-browser",
+        "/usr/bin/google-chrome",
+    ):
+        if candidate and os.path.isfile(candidate):
+            return candidate
+    return None
+
+
+def _find_katex_dist_dir() -> Optional[str]:
+    """Tìm thư mục KaTeX local trong `frontend/node_modules/katex/dist`."""
+    here = os.path.abspath(os.path.dirname(__file__))
+    root = os.path.abspath(os.path.join(here, "..", "..", ".."))
+    katex_dir = os.path.join(root, "frontend", "node_modules", "katex", "dist")
+    if (
+        os.path.isfile(os.path.join(katex_dir, "katex.min.css"))
+        and os.path.isfile(os.path.join(katex_dir, "katex.min.js"))
+        and os.path.isfile(os.path.join(katex_dir, "contrib", "auto-render.min.js"))
+    ):
+        return katex_dir
+    return None
+
+
+def _render_pdf_via_chromium(body_html: str) -> Optional[bytes]:
+    """Render HTML + KaTeX local sang PDF A4 bằng Chromium/Edge headless (chất lượng chuẩn sách giáo khoa)."""
+    import subprocess
+    from pathlib import Path
+
+    browser = _find_chromium_binary()
+    if not browser:
+        return None
+    katex_dir = _find_katex_dist_dir()
+
+    katex_head = ""
+    katex_script = ""
+    if katex_dir:
+        katex_uri = Path(katex_dir).resolve().as_uri()
+        katex_head = (
+            f'<link rel="stylesheet" href="{katex_uri}/katex.min.css">'
+            f'<script src="{katex_uri}/katex.min.js"></script>'
+            f'<script src="{katex_uri}/contrib/auto-render.min.js"></script>'
+        )
+        katex_script = """
+        <script>
+        (function() {
+          if (typeof renderMathInElement === 'function') {
+            renderMathInElement(document.body, {
+              delimiters: [
+                {left: '$$', right: '$$', display: true},
+                {left: '$', right: '$', display: false}
+              ],
+              throwOnError: false,
+              strict: false
+            });
+          }
+        })();
+        </script>
+        """
+
+    full_html = (
+        "<!DOCTYPE html><html lang='vi'><head><meta charset='utf-8'>"
+        f"{katex_head}<style>{_PDF_CSS}</style></head>"
+        f"<body>{body_html}{katex_script}</body></html>"
+    )
+
+    with tempfile.TemporaryDirectory(prefix="moon_pdf_") as tmpdir:
+        html_path = Path(tmpdir) / "doc.html"
+        pdf_path = Path(tmpdir) / "out.pdf"
+        html_path.write_text(full_html, encoding="utf-8")
+        cmd = [
+            browser,
+            "--headless=new",
+            "--disable-gpu",
+            "--no-sandbox",
+            "--disable-extensions",
+            "--allow-file-access-from-files",
+            "--virtual-time-budget=4000",
+            "--no-pdf-header-footer",
+            f"--print-to-pdf={pdf_path}",
+            html_path.as_uri(),
+        ]
+        try:
+            proc = subprocess.run(cmd, capture_output=True, timeout=30, check=False)
+            if proc.returncode == 0 and pdf_path.is_file() and pdf_path.stat().st_size > 200:
+                return pdf_path.read_bytes()
+        except Exception:
+            return None
+    return None
+
 
 def _html_to_pdf(body_html: str) -> bytes:
-    """Render HTML + CSS sang PDF nhiều trang A4 bằng PyMuPDF (fitz.Story)."""
+    """Render HTML + CSS + KaTeX sang PDF A4.
+    Ưu tiên Chromium/Edge headless + KaTeX local; fallback sang PyMuPDF `fitz.Story` nếu môi trường không có trình duyệt.
+    """
+    chromium_pdf = _render_pdf_via_chromium(body_html)
+    if chromium_pdf is not None:
+        return chromium_pdf
+
     import fitz
 
-    full_html = f"<html><head><meta charset='utf-8'></head><body>{body_html}</body></html>"
+    # Fallback: khi không có Chromium/Edge, hiển thị công thức trong khối code rõ ràng thay vì lẫn $ thô vào văn bản
+    fallback_html = re.sub(
+        r'<div class="math-block">\$\$([\s\S]*?)\$\$</div>',
+        lambda m: f"<pre><code>{m.group(1).strip()}</code></pre>",
+        body_html,
+    )
+    fallback_html = re.sub(
+        r'<span class="math-inline">\$([^$]+)\$</span>',
+        lambda m: f"<code>{m.group(1).strip()}</code>",
+        fallback_html,
+    )
+    full_html = f"<html><head><meta charset='utf-8'></head><body>{fallback_html}</body></html>"
     mediabox = fitz.paper_rect("a4")
     margin = 42
     where = mediabox + (margin, margin, -margin, -margin)
@@ -153,47 +395,187 @@ def _html_to_pdf(body_html: str) -> bytes:
 
 
 def _md_to_html(md_text: str) -> str:
-    """Chuyển đổi Markdown cơ bản (heading, list, bold, code) sang HTML sạch để xuất PDF."""
-    lines = (md_text or "").splitlines()
-    out: List[str] = []
-    in_ul = False
+    """Chuyển đổi Markdown đầy đủ (h1-h4+, danh sách lồng nhau, bold/italic, blockquote >, hr ---,
+    fenced code, bảng Markdown, link, và bảo toàn công thức $...$/$$...$$) sang HTML sạch để xuất PDF."""
+    cleaned = sanitize_export_markdown(md_text)
+    if not cleaned:
+        return ""
 
-    def close_ul():
-        nonlocal in_ul
-        if in_ul:
-            out.append("</ul>")
-            in_ul = False
+    # Tách và bảo vệ khối math display $$...$$ trước khi parse từng dòng
+    math_blocks: List[str] = []
+
+    def _stash_block_math(match: re.Match) -> str:
+        idx = len(math_blocks)
+        math_blocks.append(match.group(1).strip())
+        return f"\n@@MATHBLOCK_{idx}@@\n"
+
+    # Bảo vệ fenced code blocks trước để không chạm $$ trong code
+    code_blocks: List[str] = []
+
+    def _stash_code_block(match: re.Match) -> str:
+        idx = len(code_blocks)
+        code_blocks.append(match.group(1))
+        return f"\n@@CODEBLOCK_{idx}@@\n"
+
+    work = re.sub(r"```[^\n]*\n([\s\S]*?)```", _stash_code_block, cleaned)
+    work = re.sub(r"\$\$([\s\S]*?)\$\$", _stash_block_math, work)
 
     def fmt_inline(s: str) -> str:
+        # Bảo vệ inline math $...$ và inline code `...` khỏi bị escape/italic hóa bởi dấu _ hoặc *
+        tokens: List[str] = []
+
+        def _stash(raw_html: str) -> str:
+            t_idx = len(tokens)
+            tokens.append(raw_html)
+            return f"@@TOK_{t_idx}@@"
+
+        s = re.sub(r"`([^`]+)`", lambda m: _stash(f"<code>{html.escape(m.group(1))}</code>"), s)
+        s = re.sub(
+            r"\$([^$\n]+?)\$",
+            lambda m: _stash(f'<span class="math-inline">${html.escape(m.group(1).strip())}$</span>'),
+            s,
+        )
+        # Loại liên kết giả [text](#) -> chỉ giữ text
+        s = re.sub(r"\[([^\]]+)\]\(\s*#?\s*\)", r"\1", s)
+        # Liên kết thật [text](https://...)
+        s = re.sub(
+            r"\[([^\]]+)\]\((https?://[^)\s]+)\)",
+            lambda m: _stash(f'<a href="{html.escape(m.group(2))}">{html.escape(m.group(1))}</a>'),
+            s,
+        )
+
         s = html.escape(s)
         s = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", s)
-        s = re.sub(r"`([^`]+)`", r"<code>\1</code>", s)
+        s = re.sub(r"(?<!\*)\*([^*\n]+?)\*(?!\*)", r"<i>\1</i>", s)
+
+        for t_idx, raw_html in enumerate(tokens):
+            s = s.replace(f"@@TOK_{t_idx}@@", raw_html)
         return s
 
-    for line in lines:
-        stripped = line.strip()
-        if not stripped:
-            close_ul()
-            continue
-        if stripped.startswith("### "):
-            close_ul()
-            out.append(f"<h3>{fmt_inline(stripped[4:])}</h3>")
-        elif stripped.startswith("## "):
-            close_ul()
-            out.append(f"<h2>{fmt_inline(stripped[3:])}</h2>")
-        elif stripped.startswith("# "):
-            close_ul()
-            out.append(f"<h2>{fmt_inline(stripped[2:])}</h2>")
-        elif stripped.startswith(("- ", "* ", "• ")):
-            if not in_ul:
-                out.append("<ul>")
-                in_ul = True
-            out.append(f"<li>{fmt_inline(stripped[2:])}</li>")
-        else:
-            close_ul()
-            out.append(f"<p>{fmt_inline(stripped)}</p>")
+    lines = work.splitlines()
+    out: List[str] = []
+    list_stack: List[Tuple[str, int]] = []  # (tag: "ul"|"ol", indent)
+    in_blockquote = False
+    i = 0
 
-    close_ul()
+    def close_lists(target_indent: int = -1) -> None:
+        while list_stack and list_stack[-1][1] >= target_indent:
+            tag, _ = list_stack.pop()
+            out.append(f"</{tag}>")
+
+    def close_blockquote() -> None:
+        nonlocal in_blockquote
+        if in_blockquote:
+            out.append("</blockquote>")
+            in_blockquote = False
+
+    while i < len(lines):
+        raw_line = lines[i]
+        stripped = raw_line.strip()
+
+        if not stripped:
+            close_lists(-1)
+            close_blockquote()
+            i += 1
+            continue
+
+        # Placeholder code block / math block
+        m_code = re.fullmatch(r"@@CODEBLOCK_(\d+)@@", stripped)
+        if m_code:
+            close_lists(-1)
+            close_blockquote()
+            code_txt = code_blocks[int(m_code.group(1))]
+            out.append(f"<pre><code>{html.escape(code_txt)}</code></pre>")
+            i += 1
+            continue
+
+        m_math = re.fullmatch(r"@@MATHBLOCK_(\d+)@@", stripped)
+        if m_math:
+            close_lists(-1)
+            close_blockquote()
+            math_txt = math_blocks[int(m_math.group(1))]
+            out.append(f'<div class="math-block">$${html.escape(math_txt)}$$</div>')
+            i += 1
+            continue
+
+        # Horizontal rule --- / *** / ___
+        if re.fullmatch(r"[-*_]{3,}", stripped):
+            close_lists(-1)
+            close_blockquote()
+            out.append("<hr>")
+            i += 1
+            continue
+
+        # Headings #..######
+        m_head = re.match(r"^(#{1,6})\s+(.*)$", stripped)
+        if m_head:
+            close_lists(-1)
+            close_blockquote()
+            lvl = min(4, max(2, len(m_head.group(1))))
+            out.append(f"<h{lvl}>{fmt_inline(m_head.group(2).strip())}</h{lvl}>")
+            i += 1
+            continue
+
+        # Blockquote > ...
+        if stripped.startswith(">"):
+            close_lists(-1)
+            if not in_blockquote:
+                out.append("<blockquote>")
+                in_blockquote = True
+            bq_text = stripped[1:].strip()
+            if bq_text:
+                out.append(f"<p>{fmt_inline(bq_text)}</p>")
+            i += 1
+            continue
+        else:
+            close_blockquote()
+
+        # Markdown Table: | a | b | followed by | --- | --- |
+        if stripped.startswith("|") and i + 1 < len(lines) and re.match(r"^\|?[\s:\-|]+\|?$", lines[i + 1].strip()):
+            close_lists(-1)
+            headers = [c.strip() for c in stripped.strip("|").split("|")]
+            out.append("<table><thead><tr>" + "".join(f"<th>{fmt_inline(h)}</th>" for h in headers) + "</tr></thead><tbody>")
+            i += 2
+            while i < len(lines) and lines[i].strip().startswith("|"):
+                cells = [c.strip() for c in lines[i].strip().strip("|").split("|")]
+                out.append("<tr>" + "".join(f"<td>{fmt_inline(c)}</td>" for c in cells) + "</tr>")
+                i += 1
+            out.append("</tbody></table>")
+            continue
+
+        # Unordered / Ordered list (có hỗ trợ lồng nhau theo indent)
+        m_ul = re.match(r"^(\s*)[-*•]\s+(.*)$", raw_line)
+        m_ol = re.match(r"^(\s*)\d+[.)]\s+(.*)$", raw_line)
+        if m_ul or m_ol:
+            tag = "ul" if m_ul else "ol"
+            indent = len((m_ul or m_ol).group(1).replace("\t", "  "))
+            body = (m_ul or m_ol).group(2).strip()
+            if not list_stack or indent > list_stack[-1][1]:
+                out.append(f"<{tag}>")
+                list_stack.append((tag, indent))
+            elif indent < list_stack[-1][1]:
+                close_lists(indent + 1)
+                if not list_stack or list_stack[-1][0] != tag:
+                    if list_stack:
+                        old_tag, _ = list_stack.pop()
+                        out.append(f"</{old_tag}>")
+                    out.append(f"<{tag}>")
+                    list_stack.append((tag, indent))
+            elif list_stack[-1][0] != tag:
+                old_tag, old_ind = list_stack.pop()
+                out.append(f"</{old_tag}>")
+                out.append(f"<{tag}>")
+                list_stack.append((tag, old_ind))
+            out.append(f"<li>{fmt_inline(body)}</li>")
+            i += 1
+            continue
+
+        close_lists(-1)
+        out.append(f"<p>{fmt_inline(stripped)}</p>")
+        i += 1
+
+    close_lists(-1)
+    close_blockquote()
     return "\n".join(out)
 
 
@@ -580,7 +962,7 @@ def export_custom_content(
     """Xuất nội dung tùy chỉnh theo đúng yêu cầu người học (lời giải, bài tập, đề cương, bảng so sánh...)
     sang PDF, Word (.docx), Excel (.xlsx) hoặc CSV (.csv)."""
     fmt = fmt.lower().strip()
-    clean_title = (title or "Tài liệu Moon").strip()[:120]
+    clean_title = _EMOJI_RE.sub("", (title or "Tài liệu Moon").replace("\u2011", "-").replace("\u2010", "-")).strip()[:120]
 
     if fmt == "pdf":
         parts = [f"<h1>{html.escape(clean_title)}</h1>"]

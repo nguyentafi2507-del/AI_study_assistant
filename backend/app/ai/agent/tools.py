@@ -484,7 +484,7 @@ def build_study_tools(ctx: AgentContext) -> List[BaseTool]:
         LUÔN dùng công cụ này khi người học muốn xuất nội dung tùy chỉnh (KHÔNG được tự ý gọi create_quiz hay create_flashcards để thay thế!).
         Tham số:
         - title: tiêu đề ngắn gọn, rõ ràng của tài liệu (vd: 'Lời giải bài tập Chương 2').
-        - content_markdown: toàn bộ nội dung chi tiết bằng Markdown tiếng Việt (dùng #, ##, danh sách -, **in đậm** rõ ràng).
+        - content_markdown: toàn bộ nội dung học thuật chi tiết bằng Markdown tiếng Việt + LaTeX chuẩn (`$...$`, `$$...$$`, dùng #, ##, ###, ####, danh sách -, **in đậm**, bảng, trích dẫn > rõ ràng). TUYỆT ĐỐI KHÔNG đưa chữ giao diện như 'Tải xuống PDF', 'Nếu bạn muốn lưu lại nội dung này...', hay nút bấm/emoji tải file vào `content_markdown`.
         - file_format: 'pdf' | 'docx' | 'xlsx' | 'csv' (mặc định 'pdf').
         - table_headers: (tùy chọn, nên dùng cho Excel/CSV hoặc bảng so sánh) danh sách tên cột.
         - table_rows: (tùy chọn) danh sách các dòng dữ liệu tương ứng với table_headers."""
