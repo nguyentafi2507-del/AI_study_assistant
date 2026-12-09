@@ -6,6 +6,7 @@ import { useConversationDocuments } from "@/hooks/useDocuments";
 import { useStudyTimer } from "@/hooks/useProgress";
 import { useAvailableModels } from "@/hooks/useStudy";
 import { useStreamStore } from "@/store/streamStore";
+import { useWorkspaceStore } from "@/store/workspaceStore";
 import { MessageList } from "@/components/chat/MessageList";
 import { ChatInput } from "@/components/chat/ChatInput";
 import { RightPanel } from "@/components/layout/RightPanel";
@@ -33,14 +34,14 @@ const TUTOR_MODES = [
 
 const DOC_SCOPES = [
   { id: "workspace", label: "Toàn bộ Workspace" },
-  { id: "selected", label: "Tài liệu đã chọn (@)" },
   { id: "all_allowed", label: "Toàn bộ thư viện" },
 ] as const;
 
 export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps) {
   void _conversationId;
   const [tutorMode, setTutorMode] = useState("default");
-  const [documentScope, setDocumentScope] = useState<"selected" | "workspace" | "all_allowed">("workspace");
+  const [documentScope, setDocumentScope] = useState<"workspace" | "all_allowed">("workspace");
+  const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
   const { data: modelsData } = useAvailableModels();
   const [selectedModelId, setSelectedModelId] = useState<string>(() => {
     if (typeof window === "undefined") return "";
@@ -95,13 +96,15 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
 
   const handleSend = (
     content: string,
-    mentions: { id: string; title: string }[],
+    _mentions: { id: string; title: string }[],
     options?: { requireApproval?: boolean }
   ) => {
-    sendMessage(content, mentions, {
+    void _mentions;
+    sendMessage(content, [], {
       ...options,
       tutorMode,
       documentScope,
+      workspaceId: activeWorkspaceId || undefined,
       allowExternal: true,
       llmProvider: activeModelObj?.provider,
       llmModel: activeModelObj?.model,
@@ -113,6 +116,7 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
       requireApproval: false,
       tutorMode,
       documentScope,
+      workspaceId: activeWorkspaceId || undefined,
       allowExternal: true,
       llmProvider: activeModelObj?.provider,
       llmModel: activeModelObj?.model,
@@ -199,7 +203,7 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
             )}
             <select
               value={documentScope}
-              onChange={(e) => setDocumentScope(e.target.value as "selected" | "workspace" | "all_allowed")}
+              onChange={(e) => setDocumentScope(e.target.value as "workspace" | "all_allowed")}
               title="Phạm vi tài liệu Agent được phép truy xuất"
               className="px-2.5 py-1 rounded-lg text-xs font-medium focus:outline-none"
               style={{
