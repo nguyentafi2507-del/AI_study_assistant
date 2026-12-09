@@ -119,3 +119,21 @@
     - Đặt ngưỡng độ giống cosine cao; đặc biệt cẩn trọng với câu hỏi chứa số liệu hoặc công thức toán học (tránh trả nhầm kết quả của bài toán gần giống).
   - *Điều kiện kích hoạt triển khai:* Chỉ code khi có **dữ liệu sử dụng thật cho thấy tỷ lệ câu hỏi lặp lại đủ lớn (≥ 15% tổng số lượt)** VÀ đã có cơ chế xóa cache đồng bộ khi tài liệu thay đổi.
 - [ ] Triển khai Kubernetes & autoscaling.
+
+---
+
+## 📊 Đề xuất tối ưu luồng Chat thường (P5 — dựa trên số đo 20 câu hỏi đa dạng)
+
+> Số đo từ `benchmarks/run_lecture_perf.py` (không đổi hành vi mặc định trong lượt hiện tại):
+> - `solver`: **58.7%** thời gian / **73.3%** token (20/20 lượt)
+> - `refiner`: **12.4%** thời gian / **13.4%** token (4/20 lượt)
+> - `tools`: **11.2%** thời gian / 0% token (19/20 lượt)
+> - `reviewer`: **8.5%** thời gian / **9.2%** token (4/20 lượt)
+> - `planner`: **8.2%** thời gian / **4.0%** token (6/20 lượt)
+> - `evaluator`: **1.0%** thời gian / 0% token (20/20 lượt)
+
+Đề xuất cho các đợt tối ưu tiếp theo:
+1. **Gộp `reviewer` + `refiner` thành 1 lượt có điều kiện** cho câu hỏi trung bình (tiết kiệm ~8–12% tổng độ trễ ở nhóm câu hỏi chứng minh/giải bài).
+2. **Đệm embedding truy vấn (query embedding cache)** theo `(user_id, normalized_query)` trong Redis TTL 10 phút để giảm độ trễ bước `tools` (`search_documents`, hiện chiếm ~11.2% thời gian).
+3. **Bổ sung chỉ mục DB composite `(user_id, conversation_id, created_at)`** trên `chat_messages` và `agent_evaluations` khi dữ liệu hội thoại tăng lớn.
+

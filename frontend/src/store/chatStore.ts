@@ -51,6 +51,8 @@ export interface ChatMessage {
   pendingPrompt?: string;
   evaluation?: AgentEvalSummary;
   groundingNote?: string;
+  thinking?: string;
+  thinkingDurationMs?: number;
 }
 
 // Một phiên trò chuyện: lịch sử tin nhắn riêng
@@ -125,6 +127,8 @@ interface ChatState {
       pendingPrompt?: string;
       evaluation?: AgentEvalSummary;
       groundingNote?: string;
+      thinking?: string;
+      thinkingDurationMs?: number;
     }
   ) => void;
 
@@ -255,7 +259,9 @@ export const useChatStore = create<ChatState>()(
               ...(msg.planSteps && msg.planSteps.length > 0 ? { planSteps: msg.planSteps } : {}),
               ...(msg.pendingActions && msg.pendingActions.length > 0 ? { pendingActions: msg.pendingActions } : {}),
               ...(msg.pendingPrompt ? { pendingPrompt: msg.pendingPrompt } : {}),
-              ...(msg.evaluation ? { evaluation: msg.evaluation } : {}),
+              ...(msg.groundingNote ? { groundingNote: msg.groundingNote } : {}),
+              ...(msg.thinking && msg.thinking.trim() ? { thinking: msg.thinking.trim() } : {}),
+              ...(typeof msg.thinkingDurationMs === "number" ? { thinkingDurationMs: msg.thinkingDurationMs } : {}),
             };
             const isFirstUserMsg = msg.role === "user";
             return {

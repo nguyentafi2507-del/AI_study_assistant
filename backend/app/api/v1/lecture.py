@@ -40,6 +40,7 @@ class LectureRequest(BaseModel):
     workspace_id: Optional[uuid.UUID] = None
     provider: Optional[str] = None
     model_name: Optional[str] = None
+    depth: str = Field("standard", pattern="^(overview|standard|deep)$")
     confirm_native_pdf: bool = False
 
 
@@ -111,6 +112,7 @@ async def create_lecture_job(
         status="pending",
         provider=(req.provider or settings.LLM_PROVIDER or "ollama").lower().strip(),
         model_name=req.model_name,
+        depth=req.depth,
         native_pdf_confirmed=bool(req.confirm_native_pdf),
     )
     db.add(job)
@@ -180,11 +182,43 @@ async def get_lecture_job(
         "job_id": str(job.id),
         "title": job.title,
         "status": job.status,
+        "depth": job.depth,
+        "cancelled": job.cancelled,
         "progress_current": job.progress_current,
         "progress_total": job.progress_total,
         "estimate": job.estimate_json,
+        "sections_preview": [
+            {
+                "index": s.get("index"),
+                "title": s.get("title"),
+                "markdown_preview": str(s.get("markdown") or "")[:600],
+            }
+            for s in (job.sections_json or [])
+            if isinstance(s, dict)
+        ],
         "verification_report": job.verification_report_json,
         "output_file_id": job.output_file_id,
         "download_url": f"/api/v1/export/generated/{job.output_file_id}" if job.output_file_id else None,
         "error_message": job.error_message,
     }
+
+
+@router.post("/jobs/{job_id}/cancel", summary="Hủy tác vụ soạn bài giảng đang chạy (P6)")
+async def cancel_lecture_job(
+    job_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    _ensure_lecture_mode_enabled()
+    job = (
+        await db.execute(
+            select(LectureJob).where(LectureJob.id == job_id, LectureJob.user_id == current_user.id)
+        )
+    ).scalar_one_or_none()
+    if job is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy tác vụ soạn bài giảng.")
+    job.cancelled = True
+    if job.status in ("pending", "running"):
+        job.status = "cancelled"
+    await db.commit()
+    return {"job_id": str(job.id), "status": job.status, "cancelled": True}

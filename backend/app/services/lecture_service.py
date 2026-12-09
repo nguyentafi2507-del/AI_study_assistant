@@ -16,14 +16,30 @@ import base64
 import logging
 import math
 import os
+import random
 import re
+import time
 import unicodedata
+from collections import Counter
 from dataclasses import asdict, dataclass, field
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 
 from app.ai.model_capabilities import get_model_capability
 from app.ai.output_integrity import complete_with_auto_continue, get_task_output_budget
 from app.config import settings
+from app.services.lecture_cache import EXTRACTOR_VERSION, lecture_cache, sha256_file, sha256_text
+from app.services.lecture_diagrams import (
+    render_formula_plot_png_base64,
+    render_mermaid_from_template,
+    sanitize_lecture_mermaid_blocks,
+    suggest_templates_for_text,
+)
+from app.services.lecture_quality import (
+    DEPTH_CONFIG,
+    build_l2_section_prompt,
+    evaluate_section_quality,
+    normalize_depth,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -95,15 +111,82 @@ class SlidePageInfo:
     heading_guess: str
 
 
-def extract_pdf_pages_text(file_path: str, doc_id: str, doc_title: str) -> List[SlidePageInfo]:
-    """Trích văn bản từng trang từ PDF và chấm điểm trang ít chữ (C5)."""
+def _normalize_hf_line(line: str) -> str:
+    """Chuẩn hóa số trang ở cuối dòng để nhận diện đầu/chân trang lặp (vd: 'Lecture Slides | Page 12')."""
+    s = re.sub(r"\b(?:page|trang|tr\.|slide)\s*\d+(?:\s*/\s*\d+)?\b", "<PAGE>", line.strip(), flags=re.IGNORECASE)
+    s = re.sub(r"\b\d+\s*/\s*\d+\b", "<PAGE>", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def strip_repeated_headers_footers(pages: List[Tuple[int, str]]) -> Tuple[List[Tuple[int, str]], int]:
+    """P4: Loại bỏ các dòng đầu/chân trang lặp lại >= 3 trang để tiết kiệm token đầu vào."""
+    if len(pages) < 3:
+        return pages, 0
+    line_freq: Counter[str] = Counter()
+    for _, txt in pages:
+        seen = {
+            _normalize_hf_line(ln)
+            for ln in (txt or "").splitlines()
+            if 3 <= len(ln.strip()) <= 100
+        }
+        for ln in seen:
+            line_freq[ln] += 1
+    repeated = {ln for ln, c in line_freq.items() if c >= max(3, int(len(pages) * 0.4))}
+    if not repeated:
+        return pages, 0
+
+    removed_chars = 0
+    cleaned_pages: List[Tuple[int, str]] = []
+    for pnum, txt in pages:
+        kept_lines = []
+        for ln in (txt or "").splitlines():
+            if _normalize_hf_line(ln) in repeated:
+                removed_chars += len(ln)
+            else:
+                kept_lines.append(ln)
+        cleaned_pages.append((pnum, "\n".join(kept_lines).strip()))
+    return cleaned_pages, removed_chars
+
+
+def extract_pdf_pages_text(
+    file_path: str,
+    doc_id: str,
+    doc_title: str,
+    *,
+    user_id: Optional[str] = None,
+    fix_symbol_font: Optional[bool] = None,
+) -> List[SlidePageInfo]:
+    """Trích văn bản từng trang từ PDF, hỗ trợ E1 (Symbol font fix), P2 (cache theo user_id) & C5."""
     import fitz
+
+    use_sym = settings.EXTRACT_SYMBOL_FONT_FIX if fix_symbol_font is None else bool(fix_symbol_font)
+    ext_ver = f"{EXTRACTOR_VERSION}_{'sym1' if use_sym else 'sym0'}"
+
+    content_hash = ""
+    if settings.LECTURE_CACHE_ENABLED and user_id:
+        content_hash = sha256_file(file_path)
+        cached = lecture_cache.get_pages(user_id, doc_id, content_hash, ext_ver)
+        if cached is not None:
+            return cached
 
     pages_raw: List[Tuple[int, str]] = []
     with fitz.open(file_path) as pdf:
         for idx, page in enumerate(pdf, start=1):
-            pages_raw.append((idx, (page.get_text("text") or "").strip()))
-    return analyze_slide_pages(pages_raw, doc_id=doc_id, doc_title=doc_title)
+            if use_sym:
+                from app.core.symbol_font_fix import extract_page_text_with_symbol_fix
+
+                txt, _ = extract_page_text_with_symbol_fix(page)
+                pages_raw.append((idx, txt.strip()))
+            else:
+                pages_raw.append((idx, (page.get_text("text") or "").strip()))
+
+    if settings.LECTURE_TOKEN_SAVING_ENABLED:
+        pages_raw, _ = strip_repeated_headers_footers(pages_raw)
+
+    analyzed = analyze_slide_pages(pages_raw, doc_id=doc_id, doc_title=doc_title)
+    if settings.LECTURE_CACHE_ENABLED and user_id and content_hash:
+        lecture_cache.set_pages(user_id, doc_id, content_hash, analyzed, ext_ver)
+    return analyzed
 
 
 def analyze_slide_pages(
@@ -459,6 +542,17 @@ def can_use_native_pdf(provider: str, model: str, user_confirmed: bool) -> Tuple
 # ───────────────────────── C2 Orchestrator: Chạy soạn bài giảng theo phần ─────────────────────────
 
 
+def resolve_step_model(step: str, default_model: str) -> str:
+    """P3: Định tuyến model theo bước khi bật `LECTURE_STEP_MODEL_ROUTING_ENABLED` (mặc định giữ nguyên)."""
+    if not settings.LECTURE_STEP_MODEL_ROUTING_ENABLED:
+        return default_model
+    if step in ("outline", "wrapper", "light") and settings.LECTURE_LIGHT_MODEL.strip():
+        return settings.LECTURE_LIGHT_MODEL.strip()
+    if step in ("section", "writer") and settings.LECTURE_WRITER_MODEL.strip():
+        return settings.LECTURE_WRITER_MODEL.strip()
+    return default_model
+
+
 async def generate_lecture_from_pages(
     title: str,
     all_pages: List[SlidePageInfo],
@@ -470,30 +564,92 @@ async def generate_lecture_from_pages(
     native_pdf_confirmed: bool = False,
     completed_sections: Optional[Dict[int, Dict[str, Any]]] = None,
     on_progress: Optional[Callable[[int, int], None]] = None,
+    depth: str = "standard",
+    user_id: Optional[str] = None,
+    use_l2_framework: bool = False,
+    parallelism: Optional[int] = None,
+    cancelled_fn: Optional[Callable[[], bool]] = None,
 ) -> Dict[str, Any]:
-    """Soạn bài giảng đầy đủ theo phần (C1–C5), hỗ trợ resume từ `completed_sections`,
-    thử lại tối đa 2 lần/phần với lùi dần khi gặp 429, kiểm chứng C3 từng phần."""
+    """Soạn bài giảng đầy đủ theo phần (C1–C5 + L1–L5 + G1–G3 + P1–P4 + P6).
+
+    - Hỗ trợ resume từ `completed_sections`, kiểm tra hủy tác vụ `cancelled_fn` (P6).
+    - Hỗ trợ song song có kiểm soát (`LECTURE_PARALLELISM`, mặc định 1 = tuần tự) với jitter backoff 429 (P1).
+    - Hỗ trợ cache từng phần theo `user_id` (`LECTURE_CACHE_ENABLED`, P2).
+    - Hỗ trợ cổng chất lượng L3 + sinh lại tối đa 1 lần phần thiếu, kiểm chứng số học L4, glossary E2/L5 & sơ đồ G1–G3.
+    """
+    t0_total = time.perf_counter()
+    norm_depth = normalize_depth(depth)
+    eff_parallelism = max(1, int(parallelism if parallelism is not None else settings.LECTURE_PARALLELISM or 1))
     plans, estimate = build_lecture_sections(all_pages)
+    estimate["depth"] = norm_depth
     use_native, native_reason = can_use_native_pdf(provider, model_name, native_pdf_confirmed)
     fallback_notice = ""
     if native_pdf_confirmed and not use_native:
         fallback_notice = f"> ℹ️ *{native_reason}*\n\n"
 
     sections_done: Dict[int, Dict[str, Any]] = dict(completed_sections or {})
-    total_steps = len(plans) + 1  # các phần + phần mở đầu/kết luận tổng hợp
+    total_steps = len(plans) + 1
+    stats_lock = asyncio.Lock()
+    sem = asyncio.Semaphore(eff_parallelism)
+
     total_429 = 0
+    total_429_wait_s = 0.0
     total_calls = 0
     total_in_tokens = 0
     total_out_tokens = 0
+    cache_hits = 0
     any_truncated = False
+    section_timings: Dict[int, float] = {}
+    outline_brief = "\n".join(f"- {pl.title}" for pl in plans)
 
-    for plan in plans:
+    async def _run_one_section(plan: LectureSectionPlan) -> None:
+        nonlocal total_429, total_429_wait_s, total_calls, total_in_tokens, total_out_tokens, cache_hits, any_truncated, fallback_notice
+
+        if cancelled_fn and cancelled_fn():
+            return
+
         if plan.index in sections_done:
             if on_progress:
                 on_progress(len(sections_done), total_steps)
-            continue
+            return
 
-        prompt = build_section_prompt(plan, native_pdf_available=get_model_capability(provider, model_name).supports_file_input)
+        sec_t0 = time.perf_counter()
+        source_concat = "\n\n".join(f"=== [{p.doc_title} | Trang {p.page_number}] ===\n{p.text}" for p in plan.pages)
+        sec_hash = sha256_text(source_concat)
+
+        # P2: kiểm tra cache phần bài giảng (cô lập theo user_id)
+        if settings.LECTURE_CACHE_ENABLED and user_id:
+            cached_sec = lecture_cache.get_section(user_id, sec_hash, norm_depth, model_name)
+            if cached_sec is not None:
+                async with stats_lock:
+                    cache_hits += 1
+                    sections_done[plan.index] = cached_sec
+                    section_timings[plan.index] = round(time.perf_counter() - sec_t0, 4)
+                if on_progress:
+                    on_progress(len(sections_done), total_steps)
+                return
+
+        if use_l2_framework or settings.LECTURE_GLOSSARY_ENABLED or settings.LECTURE_DIAGRAMS_ENABLED:
+            low_notes = ""
+            if plan.low_text_pages:
+                pages_str = ", ".join(str(p) for p in plan.low_text_pages)
+                low_notes = f"CẢNH BÁO TRANG ÍT CHỮ (C5): Các trang [{pages_str}] chủ yếu là hình/video, không đoán bừa."
+            prompt = build_l2_section_prompt(
+                section_title=plan.title,
+                source_scope=f"{plan.doc_title}, trang {plan.start_page}–{plan.end_page}",
+                source_text=source_concat,
+                low_text_notes=low_notes,
+                depth=norm_depth,
+                outline_brief="",
+                glossary_enabled=settings.LECTURE_GLOSSARY_ENABLED,
+                diagrams_enabled=settings.LECTURE_DIAGRAMS_ENABLED,
+            )
+        else:
+            prompt = build_section_prompt(
+                plan,
+                native_pdf_available=get_model_capability(provider, model_name).supports_file_input,
+            )
+
         pdf_bytes: Optional[bytes] = None
         section_used_native = False
         if use_native and pdf_paths_by_doc and plan.doc_id in pdf_paths_by_doc and os.path.isfile(pdf_paths_by_doc[plan.doc_id]):
@@ -504,76 +660,179 @@ async def generate_lecture_from_pages(
                 logger.warning("C4 native PDF slice failed (%s), fallback to text mode.", type(exc).__name__)
                 pdf_bytes = None
 
-        raw_text = ""
-        finish_reason: Optional[str] = None
-        last_err: Optional[Exception] = None
-        for retry in range(3):  # 1 lần chính + tối đa 2 lần thử lại
-            try:
-                total_calls += 1
-                raw_text, finish_reason, usage = await call_section_fn(prompt, pdf_bytes)
-                total_in_tokens += int(usage.get("input_tokens") or 0)
-                total_out_tokens += int(usage.get("output_tokens") or 0)
-                last_err = None
+        async with sem:
+            if cancelled_fn and cancelled_fn():
+                return
+            raw_text = ""
+            finish_reason: Optional[str] = None
+            last_err: Optional[Exception] = None
+            for retry in range(3):
+                try:
+                    async with stats_lock:
+                        total_calls += 1
+                    raw_text, finish_reason, usage = await call_section_fn(prompt, pdf_bytes)
+                    async with stats_lock:
+                        total_in_tokens += int(usage.get("input_tokens") or 0)
+                        total_out_tokens += int(usage.get("output_tokens") or 0)
+                    last_err = None
+                    break
+                except Exception as exc:
+                    last_err = exc
+                    if section_used_native and retry == 0:
+                        logger.warning("C4 native PDF call failed (%s), falling back to text mode.", type(exc).__name__)
+                        pdf_bytes = None
+                        section_used_native = False
+                        fallback_notice = "> ℹ️ *Gửi PDF gốc gặp lỗi, hệ thống đã tự quay về chế độ văn bản (C2).*\n\n"
+                        continue
+                    if "429" in str(exc) or "rate" in str(exc).lower():
+                        wait_s = min(2.0 * (retry + 1), 6.0) + random.uniform(0.05, 0.35)
+                        async with stats_lock:
+                            total_429 += 1
+                            total_429_wait_s += wait_s
+                        await asyncio.sleep(wait_s)
+                    else:
+                        await asyncio.sleep(0.25)
+
+            if last_err is not None:
+                raise RuntimeError(f"Lỗi soạn phần {plan.index} sau 2 lần thử lại: {type(last_err).__name__}") from last_err
+
+            async def _cont_fn(cont_prompt: str) -> Tuple[str, Optional[str]]:
+                nonlocal total_calls, total_in_tokens, total_out_tokens
+                async with stats_lock:
+                    total_calls += 1
+                t, fr, u = await call_section_fn(cont_prompt, None)
+                async with stats_lock:
+                    total_in_tokens += int(u.get("input_tokens") or 0)
+                    total_out_tokens += int(u.get("output_tokens") or 0)
+                return t, fr
+
+            b1_res = await complete_with_auto_continue(raw_text, finish_reason, _cont_fn, max_continuations=3)
+            if b1_res["truncated"]:
+                async with stats_lock:
+                    any_truncated = True
+
+            # L3 + L4 + E2 + L5: Cổng chất lượng phi-LLM & sinh lại tối đa 1 lần nếu thiếu thành phần L2
+            candidate_md = b1_res["text"]
+            q_report = None
+            if use_l2_framework or settings.LECTURE_GLOSSARY_ENABLED:
+                candidate_md, q_report = evaluate_section_quality(
+                    candidate_md,
+                    source_text=source_concat,
+                    depth=norm_depth,
+                    glossary_enabled=settings.LECTURE_GLOSSARY_ENABLED,
+                    auto_fix_glossary=settings.LECTURE_GLOSSARY_ENABLED,
+                )
+                if not q_report.passed and q_report.missing_components:
+                    retry_prompt = (
+                        f"{prompt}\n\nLƯU Ý BỔ SUNG (L3): Bản nháp trước còn thiếu các thành phần bắt buộc: "
+                        f"{', '.join(q_report.missing_components)}. Hãy viết đầy đủ tất cả thành phần và KHÔNG kết thúc bằng câu hỏi đề nghị."
+                    )
+                    try:
+                        async with stats_lock:
+                            total_calls += 1
+                        regen_text, _, regen_u = await call_section_fn(retry_prompt, None)
+                        async with stats_lock:
+                            total_in_tokens += int(regen_u.get("input_tokens") or 0)
+                            total_out_tokens += int(regen_u.get("output_tokens") or 0)
+                        if regen_text.strip():
+                            candidate_md, q_report = evaluate_section_quality(
+                                regen_text,
+                                source_text=source_concat,
+                                depth=norm_depth,
+                                glossary_enabled=settings.LECTURE_GLOSSARY_ENABLED,
+                                auto_fix_glossary=settings.LECTURE_GLOSSARY_ENABLED,
+                            )
+                    except Exception:
+                        pass
+
+            # G1 + G3: Sơ đồ khái niệm Mermaid từ mẫu & kiểm tra hợp lệ
+            diagram_report_dict: Dict[str, Any] = {"valid_count": 0, "invalid_count": 0, "dropped_reasons": []}
+            if settings.LECTURE_DIAGRAMS_ENABLED:
+                if "```mermaid" not in candidate_md.lower():
+                    suggested = suggest_templates_for_text(source_concat, max_diagrams=1)
+                    if suggested:
+                        rendered = render_mermaid_from_template(suggested[0], from_source=False)
+                        if rendered:
+                            candidate_md = (
+                                candidate_md
+                                + f"\n\n#### {rendered['caption']}\n\n```mermaid\n{rendered['mermaid_code']}\n```"
+                            )
+                candidate_md, drep = sanitize_lecture_mermaid_blocks(candidate_md)
+                diagram_report_dict = asdict(drep)
+
+            # C3: kiểm chứng công thức, trích dẫn trang và liên kết giả
+            verified_md, ver_report = verify_lecture_section(
+                candidate_md,
+                plan.pages,
+                used_native_pdf=section_used_native,
+            )
+            if q_report is not None:
+                ver_report["l3_passed"] = q_report.passed
+                ver_report["l3_missing_components"] = q_report.missing_components
+                ver_report["l4_arithmetic_checked"] = q_report.arithmetic_checked
+                ver_report["l4_arithmetic_incorrect"] = q_report.arithmetic_incorrect
+                ver_report["l4_arithmetic_unverifiable"] = q_report.arithmetic_unverifiable
+                ver_report["e2_forbidden_translations"] = q_report.forbidden_translations
+                ver_report["l5_contradictions"] = q_report.contradictions
+            if settings.LECTURE_DIAGRAMS_ENABLED:
+                ver_report["diagrams"] = diagram_report_dict
+
+            # C5: chèn ghi chú rõ ràng nếu phần có trang ít chữ ở chế độ văn bản
+            if plan.low_text_pages and not section_used_native:
+                low_note_lines = [
+                    f"> *Ghi chú C5: Trang {pn} ({plan.doc_title}) chủ yếu là hình/video, không trích được nội dung chi tiết.*"
+                    for pn in plan.low_text_pages
+                    if f"Trang {pn}" not in verified_md
+                ]
+                if low_note_lines:
+                    verified_md = verified_md + "\n\n" + "\n".join(low_note_lines)
+
+            sec_obj = {
+                "index": plan.index,
+                "title": plan.title,
+                "doc_title": plan.doc_title,
+                "markdown": verified_md,
+                "verification": ver_report,
+                "used_native_pdf": section_used_native,
+                "truncated": b1_res["truncated"],
+            }
+            if settings.LECTURE_CACHE_ENABLED and user_id:
+                lecture_cache.set_section(user_id, sec_hash, norm_depth, model_name, sec_obj)
+
+            async with stats_lock:
+                sections_done[plan.index] = sec_obj
+                section_timings[plan.index] = round(time.perf_counter() - sec_t0, 4)
+            if on_progress:
+                on_progress(len(sections_done), total_steps)
+
+    # P1: tuần tự khi parallelism == 1, song song có kiểm soát khi parallelism > 1 (giữ đúng thứ tự ghép)
+    if eff_parallelism <= 1:
+        for plan in plans:
+            await _run_one_section(plan)
+            if cancelled_fn and cancelled_fn():
                 break
-            except Exception as exc:
-                last_err = exc
-                if section_used_native and retry == 0:
-                    # Tự quay về chế độ văn bản (C4.3)
-                    logger.warning("C4 native PDF call failed (%s), falling back to text mode.", type(exc).__name__)
-                    pdf_bytes = None
-                    section_used_native = False
-                    fallback_notice = "> ℹ️ *Gửi PDF gốc gặp lỗi, hệ thống đã tự quay về chế độ văn bản (C2).*\n\n"
-                    continue
-                if "429" in str(exc) or "rate" in str(exc).lower():
-                    total_429 += 1
-                    await asyncio.sleep(min(2.0 * (retry + 1), 6.0))
-                else:
-                    await asyncio.sleep(0.5)
+    else:
+        await asyncio.gather(*[_run_one_section(plan) for plan in plans])
 
-        if last_err is not None:
-            raise RuntimeError(f"Lỗi soạn phần {plan.index} sau 2 lần thử lại: {type(last_err).__name__}") from last_err
-
-        # B1: phát hiện cụt & tự viết tiếp nếu bật cờ
-        async def _cont_fn(cont_prompt: str) -> Tuple[str, Optional[str]]:
-            nonlocal total_calls, total_in_tokens, total_out_tokens
-            total_calls += 1
-            t, fr, u = await call_section_fn(cont_prompt, None)
-            total_in_tokens += int(u.get("input_tokens") or 0)
-            total_out_tokens += int(u.get("output_tokens") or 0)
-            return t, fr
-
-        b1_res = await complete_with_auto_continue(raw_text, finish_reason, _cont_fn, max_continuations=3)
-        if b1_res["truncated"]:
-            any_truncated = True
-
-        # C3: kiểm chứng công thức, trích dẫn trang và liên kết giả
-        verified_md, ver_report = verify_lecture_section(
-            b1_res["text"],
-            plan.pages,
-            used_native_pdf=section_used_native,
-        )
-
-        # C5: chèn ghi chú rõ ràng nếu phần có trang ít chữ ở chế độ văn bản
-        if plan.low_text_pages and not section_used_native:
-            low_note_lines = [
-                f"> *Ghi chú C5: Trang {pn} ({plan.doc_title}) chủ yếu là hình/video, không trích được nội dung chi tiết.*"
-                for pn in plan.low_text_pages
-                if f"Trang {pn}" not in verified_md
-            ]
-            if low_note_lines:
-                verified_md = verified_md + "\n\n" + "\n".join(low_note_lines)
-
-        sections_done[plan.index] = {
-            "index": plan.index,
-            "title": plan.title,
-            "doc_title": plan.doc_title,
-            "markdown": verified_md,
-            "verification": ver_report,
-            "used_native_pdf": section_used_native,
-            "truncated": b1_res["truncated"],
+    if cancelled_fn and cancelled_fn():
+        return {
+            "title": title,
+            "markdown": "",
+            "estimate": estimate,
+            "sections": [sections_done[pl.index] for pl in plans if pl.index in sections_done],
+            "verification_report": {},
+            "cancelled": True,
+            "stats": {
+                "total_calls": total_calls,
+                "total_429": total_429,
+                "total_429_wait_s": round(total_429_wait_s, 3),
+                "input_tokens": total_in_tokens,
+                "output_tokens": total_out_tokens,
+                "cache_hits": cache_hits,
+                "parallelism": eff_parallelism,
+                "elapsed_s": round(time.perf_counter() - t0_total, 4),
+            },
         }
-        if on_progress:
-            on_progress(len(sections_done), total_steps)
 
     # Phần mở đầu + Kết luận cho từng tài liệu + Câu hỏi tổng hợp
     doc_titles = list(dict.fromkeys(p.doc_title for p in plans))
@@ -589,14 +848,21 @@ async def generate_lecture_from_pages(
     if on_progress:
         on_progress(total_steps, total_steps)
 
-    # Tổng hợp báo cáo C3
-    agg_ver = {
+    # Tổng hợp báo cáo C3 + L3/L4/L5/E2/G3
+    agg_ver: Dict[str, Any] = {
         "verified_formulas": wrapper_ver["verified_formulas"],
         "unverified_formulas": wrapper_ver["unverified_formulas"],
         "unverified_formula_list": list(wrapper_ver["unverified_formula_list"]),
         "valid_citations": wrapper_ver["valid_citations"],
         "invalid_citations": wrapper_ver["invalid_citations"],
         "removed_fake_links": wrapper_ver["removed_fake_links"],
+        "l3_passed_sections": 0,
+        "l4_arithmetic_checked": 0,
+        "l4_arithmetic_incorrect": 0,
+        "l4_arithmetic_unverifiable": 0,
+        "l5_contradictions_count": 0,
+        "diagrams_valid": 0,
+        "diagrams_invalid": 0,
     }
     ordered_md_parts = [fallback_notice] if fallback_notice else []
     for pl in plans:
@@ -609,6 +875,15 @@ async def generate_lecture_from_pages(
         agg_ver["valid_citations"] += v["valid_citations"]
         agg_ver["invalid_citations"] += v["invalid_citations"]
         agg_ver["removed_fake_links"] += v["removed_fake_links"]
+        if v.get("l3_passed"):
+            agg_ver["l3_passed_sections"] += 1
+        agg_ver["l4_arithmetic_checked"] += int(v.get("l4_arithmetic_checked") or 0)
+        agg_ver["l4_arithmetic_incorrect"] += int(v.get("l4_arithmetic_incorrect") or 0)
+        agg_ver["l4_arithmetic_unverifiable"] += int(v.get("l4_arithmetic_unverifiable") or 0)
+        agg_ver["l5_contradictions_count"] += len(v.get("l5_contradictions") or [])
+        if isinstance(v.get("diagrams"), dict):
+            agg_ver["diagrams_valid"] += int(v["diagrams"].get("valid_count") or 0)
+            agg_ver["diagrams_invalid"] += int(v["diagrams"].get("invalid_count") or 0)
 
     ordered_md_parts.append(f"## Tổng kết & Câu hỏi tự kiểm tra tổng hợp\n\n{wrapper_md}")
     final_markdown = "\n\n---\n\n".join(ordered_md_parts)
@@ -622,8 +897,14 @@ async def generate_lecture_from_pages(
         "stats": {
             "total_calls": total_calls,
             "total_429": total_429,
+            "total_429_wait_s": round(total_429_wait_s, 3),
             "input_tokens": total_in_tokens,
             "output_tokens": total_out_tokens,
+            "cache_hits": cache_hits,
+            "parallelism": eff_parallelism,
+            "depth": norm_depth,
+            "section_timings_s": section_timings,
+            "elapsed_s": round(time.perf_counter() - t0_total, 4),
             "any_truncated": any_truncated,
             "used_native_pdf": any(sections_done[pl.index]["used_native_pdf"] for pl in plans),
         },

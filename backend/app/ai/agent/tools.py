@@ -43,6 +43,8 @@ TOOL_LABELS: Dict[str, str] = {
     "get_learning_progress": "Kiểm tra tiến độ học tập",
     "export_study_file": "Chuẩn bị file tải xuống",
     "create_custom_document_file": "Tạo file theo yêu cầu",
+    "export_message_as_document": "Xuất nội dung đã lưu ra file",
+    "list_recent_messages": "Kiểm tra tin nhắn gần đây",
     "save_user_memory": "Cập nhật bộ nhớ học tập",
     "agent_planner": "Planner Agent: Lập kế hoạch thực hiện",
     "magicore_reviewer": "Reviewer Agent (MAGiCore): Phản biện lời giải",
@@ -552,7 +554,74 @@ def build_study_tools(ctx: AgentContext) -> List[BaseTool]:
         await ctx.db.commit()
         return "Đã cập nhật vào bộ nhớ dài hạn của Moon AI Agent."
 
-    return [
+    @tool
+    async def list_recent_messages(limit: int = 5) -> str:
+        """Liệt kê nhanh các tin nhắn gần đây trong cuộc trò chuyện hiện tại (kèm `message_id`, vai trò và đoạn mở đầu).
+        Dùng trước khi gọi `export_message_as_document` nếu cần biết `message_id` của câu trả lời trợ lý gần nhất."""
+        from app.services.chat_memory_service import get_recent_chat_messages
+
+        rows = await get_recent_chat_messages(
+            ctx.db,
+            user_id=ctx.user_id,
+            conversation_id=ctx.conversation_id,
+            limit=max(1, min(int(limit or 5), 20)),
+        )
+        if not rows:
+            return "Chưa có tin nhắn nào được lưu trên máy chủ cho cuộc trò chuyện này."
+        lines = [f"Có {len(rows)} tin nhắn gần nhất trong cuộc trò chuyện này:"]
+        for r in rows:
+            preview = " ".join((r.content or "").split())[:90]
+            offer_tag = " [có lời đề nghị]" if (r.metadata_json or {}).get("pending_offer") else ""
+            lines.append(f"- id={r.id} | role={r.role}{offer_tag} | {preview}...")
+        return "\n".join(lines)
+
+    @tool
+    async def export_message_as_document(
+        message_id: str,
+        file_format: str = "pdf",
+        title: Optional[str] = None,
+    ) -> str:
+        """Xuất ĐÚNG nội dung gốc đã lưu của một tin nhắn trợ lý theo `message_id` sang PDF/Word/Excel/CSV mà không cần chép lại nội dung.
+        Chỉ đọc được tin nhắn thuộc đúng người dùng và cuộc trò chuyện hiện tại.
+        Tham số:
+        - message_id: UUID của tin nhắn trợ lý cần xuất (lấy từ ngữ cảnh hoặc `list_recent_messages`).
+        - file_format: 'pdf' (mặc định) | 'docx' | 'xlsx' | 'csv'.
+        - title: (tùy chọn) tiêu đề file; bỏ trống sẽ tự suy ra từ nội dung tin nhắn."""
+        from app.services.chat_memory_service import (
+            export_text_to_artifact,
+            get_chat_message_for_user,
+        )
+
+        msg_uuid = _parse_optional_uuid(message_id)
+        if msg_uuid is None:
+            return "message_id không hợp lệ. Hãy gọi `list_recent_messages` để lấy đúng UUID tin nhắn."
+
+        row = await get_chat_message_for_user(
+            ctx.db,
+            user_id=ctx.user_id,
+            conversation_id=ctx.conversation_id,
+            message_id=msg_uuid,
+        )
+        if row is None:
+            return "Không tìm thấy tin nhắn thuộc quyền sở hữu của bạn trong cuộc trò chuyện này."
+
+        try:
+            artifact = export_text_to_artifact(
+                user_id=ctx.user_id,
+                content=row.content,
+                file_format=file_format or "pdf",
+                title=title,
+            )
+        except Exception as exc:
+            return _friendly_error(exc)
+
+        ctx.created_artifacts.append(artifact)
+        return (
+            f"Đã xuất thành công file '{artifact['title']}' trực tiếp từ nội dung gốc (message_id={row.id}). "
+            f"Thẻ xem trước và nút tải xuống đã hiển thị ngay bên dưới."
+        )
+
+    tools_list: List[BaseTool] = [
         list_documents,
         search_documents,
         create_quiz,
@@ -564,3 +633,8 @@ def build_study_tools(ctx: AgentContext) -> List[BaseTool]:
         create_custom_document_file,
         save_user_memory,
     ]
+    from app.config import settings
+
+    if settings.EXPORT_BY_MESSAGE_ID_ENABLED:
+        tools_list.extend([list_recent_messages, export_message_as_document])
+    return tools_list

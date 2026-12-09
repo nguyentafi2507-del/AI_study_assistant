@@ -12,6 +12,8 @@ from app.models.workspace import (
     StudyWorkspace,
     WorkspaceDocument,
     Conversation,
+    ChatMessage,
+    ConversationSummary,
 )
 from app.models.adaptive import SmartNote, StudyPlanItem, KnowledgeGraphSnapshot, ConceptMastery, BktDailyItemLog
 from app.models.lecture_job import LectureJob
@@ -38,6 +40,8 @@ __all__ = [
     "StudyWorkspace",
     "WorkspaceDocument",
     "Conversation",
+    "ChatMessage",
+    "ConversationSummary",
     "SmartNote",
     "StudyPlanItem",
     "KnowledgeGraphSnapshot",

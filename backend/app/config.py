@@ -112,6 +112,26 @@ class Settings(BaseSettings):
     LECTURE_MAX_SECTIONS: int = 20
     LECTURE_MAX_OUTPUT_TOKENS: int = 8192
 
+    # Memory, Export, Extraction, Lecture Quality, Diagrams & Speed Flags (tất cả mặc định TẮT / tuần tự)
+    HISTORY_TOKEN_BUDGET_ENABLED: bool = False
+    HISTORY_TOKEN_BUDGET: int = 6000
+    HISTORY_PREV_ASSISTANT_MAX_TOKENS: int = 3000
+    HISTORY_SUMMARY_ENABLED: bool = False
+    REPLY_TO_CONTEXT_ENABLED: bool = False
+    REPLY_TO_CONTEXT_MAX_CHARS: int = 600
+    EXPORT_BY_MESSAGE_ID_ENABLED: bool = False
+    AUTO_EXPORT_ON_EXPLICIT_INTENT: bool = False
+    EXTRACT_SYMBOL_FONT_FIX: bool = False
+    LECTURE_GLOSSARY_ENABLED: bool = False
+    LECTURE_DIAGRAMS_ENABLED: bool = False
+    LECTURE_MAX_DIAGRAMS: int = 4
+    LECTURE_PARALLELISM: int = 1
+    LECTURE_CACHE_ENABLED: bool = False
+    LECTURE_STEP_MODEL_ROUTING_ENABLED: bool = False
+    LECTURE_LIGHT_MODEL: str = ""
+    LECTURE_WRITER_MODEL: str = ""
+    LECTURE_TOKEN_SAVING_ENABLED: bool = False
+
     # BKT Default Parameters (giá trị khởi đầu, chưa hiệu chỉnh theo dữ liệu thật)
     BKT_P_INIT: float = 0.2
     BKT_LEARN: float = 0.15

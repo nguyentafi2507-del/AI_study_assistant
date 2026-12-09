@@ -29,6 +29,8 @@ class LectureJob(Base):
     progress_total: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     provider: Mapped[str | None] = mapped_column(String(64), nullable=True)
     model_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    depth: Mapped[str] = mapped_column(String(16), nullable=False, default="standard")
+    cancelled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     native_pdf_confirmed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     estimate_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     sections_json: Mapped[list | None] = mapped_column(JSON, nullable=True)

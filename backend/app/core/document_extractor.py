@@ -108,12 +108,19 @@ def _overlap_ratio(block: "fitz.Rect", other: "fitz.Rect") -> float:
 
 def _page_text(page) -> str:
     """Văn bản của một trang. Trang có bảng kẻ ô: phần chữ ngoài bảng + bảng dạng Markdown theo đúng vị trí."""
+    from app.config import settings
+
     try:
         finder = page.find_tables()
         tables = list(finder.tables) if finder else []
     except Exception:
         tables = []
     if not tables:
+        if settings.EXTRACT_SYMBOL_FONT_FIX:
+            from app.core.symbol_font_fix import extract_page_text_with_symbol_fix
+
+            text_fixed, _ = extract_page_text_with_symbol_fix(page)
+            return text_fixed
         return page.get_text()
 
     rects = [fitz.Rect(t.bbox) for t in tables]

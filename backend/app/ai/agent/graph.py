@@ -19,7 +19,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from typing import Annotated, Any, AsyncIterator, Dict, List, Optional, Sequence, TypedDict
+from typing import Annotated, Any, AsyncIterator, Dict, List, Optional, Sequence, Tuple, TypedDict
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
 from langgraph.graph import END, START, StateGraph
@@ -29,8 +29,20 @@ from sqlalchemy import select
 
 from app.ai.agent.tools import AgentContext, SENSITIVE_TOOLS, TOOL_LABELS, build_study_tools
 from app.ai.factory import build_chat_model
-from app.ai.stream_utils import ThinkStripper
+from app.ai.stream_utils import ThinkSplitter, ThinkStripper
+from app.config import settings
 from app.models.workspace import AgentEvaluation, UserMemory
+from app.services.chat_memory_service import (
+    build_reply_to_context_block,
+    detect_explicit_export_intent,
+    export_text_to_artifact,
+    get_conversation_summary,
+    get_recent_chat_messages,
+    is_short_confirmation_reply,
+    save_chat_message,
+    schedule_rolling_summary_background,
+    select_history_by_token_budget,
+)
 
 logger = logging.getLogger("app.ai.agent.graph")
 
@@ -232,10 +244,33 @@ def _build_initial_messages(
     user_message: str,
     history: Optional[List[Dict[str, str]]] = None,
     focus_note: str = "",
+    *,
+    rolling_summary: Optional[str] = None,
+    reply_context_block: Optional[str] = None,
+    recent_message_id_hint: Optional[str] = None,
 ) -> List[BaseMessage]:
     msgs: List[BaseMessage] = []
+    if rolling_summary:
+        msgs.append(
+            SystemMessage(
+                content=(
+                    "**Bản ghi nhớ cuốn chiếu của cuộc trò chuyện hiện tại (M2):**\n"
+                    f"{rolling_summary.strip()}"
+                )
+            )
+        )
+    if recent_message_id_hint:
+        msgs.append(SystemMessage(content=recent_message_id_hint))
+    if reply_context_block:
+        msgs.append(SystemMessage(content=reply_context_block))
+
     if history:
-        for item in history[-MAX_HISTORY_MESSAGES:]:
+        if settings.HISTORY_TOKEN_BUDGET_ENABLED:
+            sel = select_history_by_token_budget(history)
+            selected_items = sel.kept_messages
+        else:
+            selected_items = list(history[-MAX_HISTORY_MESSAGES:])
+        for item in selected_items:
             role = (item.get("role") or "").lower()
             text = (item.get("content") or "").strip()
             if not text:
@@ -345,9 +380,23 @@ def build_study_agent_graph(
     async def planner_node(state: AgentState) -> Dict[str, Any]:
         """Planner Agent: lập kế hoạch các bước trước khi Solver hành động."""
         try:
+            planner_input = f"Yêu cầu của người học: {state['user_query']}"
+            if settings.HISTORY_TOKEN_BUDGET_ENABLED or settings.REPLY_TO_CONTEXT_ENABLED:
+                # Cung cấp ngữ cảnh ngắn gọn của lượt trước cho Planner (sửa lỗi Planner mù lịch sử ở M0)
+                prior_snippets: List[str] = []
+                for m in state.get("messages", [])[:-1][-4:]:
+                    if isinstance(m, (HumanMessage, AIMessage)):
+                        role_lbl = "User" if isinstance(m, HumanMessage) else "Assistant"
+                        txt = _extract_text(m.content).strip()
+                        if txt:
+                            prior_snippets.append(f"- {role_lbl}: {txt[:220]}")
+                if prior_snippets:
+                    planner_input = (
+                        "Ngữ cảnh gần nhất:\n" + "\n".join(prior_snippets) + "\n\n" + planner_input
+                    )
             res = await llm.ainvoke([
                 SystemMessage(content=PLANNER_PROMPT),
-                HumanMessage(content=f"Yêu cầu của người học: {state['user_query']}"),
+                HumanMessage(content=planner_input),
             ])
             parsed = _parse_json_obj(_extract_text(res.content), {"steps": []})
             steps = [str(s).strip() for s in (parsed.get("steps") or []) if str(s).strip()][:5]
@@ -530,9 +579,20 @@ def _initial_state(
     history: Optional[List[Dict[str, str]]] = None,
     focus_note: str = "",
     require_approval: bool = False,
+    *,
+    rolling_summary: Optional[str] = None,
+    reply_context_block: Optional[str] = None,
+    recent_message_id_hint: Optional[str] = None,
 ) -> AgentState:
     return {
-        "messages": _build_initial_messages(user_message, history=history, focus_note=focus_note),
+        "messages": _build_initial_messages(
+            user_message,
+            history=history,
+            focus_note=focus_note,
+            rolling_summary=rolling_summary,
+            reply_context_block=reply_context_block,
+            recent_message_id_hint=recent_message_id_hint,
+        ),
         "user_query": user_message,
         "enable_planning": _needs_planning(user_message),
         "enable_magicore": _needs_magicore(user_message),
@@ -545,6 +605,119 @@ def _initial_state(
         "refine_round": 0,
         "evaluation": {},
     }
+
+
+def _any_memory_flag_enabled() -> bool:
+    return bool(
+        settings.HISTORY_TOKEN_BUDGET_ENABLED
+        or settings.HISTORY_SUMMARY_ENABLED
+        or settings.REPLY_TO_CONTEXT_ENABLED
+        or settings.EXPORT_BY_MESSAGE_ID_ENABLED
+    )
+
+
+async def _prepare_memory_enhancements(
+    ctx: AgentContext,
+    user_message: str,
+    history: Optional[List[Dict[str, str]]],
+) -> Tuple[List[Dict[str, str]], Optional[str], Optional[str], Optional[str], str]:
+    """Chuẩn bị các bổ sung M1–M4 (chỉ chạy khi các cờ tương ứng BẬT; khi TẮT trả về nguyên gốc)."""
+    effective_history: List[Dict[str, str]] = list(history or [])
+    rolling_summary: Optional[str] = None
+    reply_context_block: Optional[str] = None
+    recent_msg_hint: Optional[str] = None
+    last_assistant_text = ""
+
+    if not _any_memory_flag_enabled():
+        return effective_history, None, None, None, ""
+
+    db_rows = await get_recent_chat_messages(
+        ctx.db,
+        user_id=ctx.user_id,
+        conversation_id=ctx.conversation_id,
+        limit=24,
+    )
+    if not effective_history and db_rows:
+        effective_history = [{"role": r.role, "content": r.content} for r in db_rows]
+
+    # Tìm lượt trợ lý liền trước và pending_offer (nếu có)
+    pending_offer: Optional[str] = None
+    last_assistant_id: Optional[str] = None
+    for r in reversed(db_rows):
+        if r.role == "assistant":
+            last_assistant_text = r.content
+            last_assistant_id = str(r.id)
+            pending_offer = (r.metadata_json or {}).get("pending_offer")
+            break
+    if not last_assistant_text:
+        for item in reversed(effective_history):
+            if (item.get("role") or "").lower() == "assistant" and (item.get("content") or "").strip():
+                last_assistant_text = str(item.get("content"))
+                break
+
+    if settings.HISTORY_SUMMARY_ENABLED:
+        rolling_summary = await get_conversation_summary(ctx.db, ctx.user_id, ctx.conversation_id)
+        if settings.HISTORY_TOKEN_BUDGET_ENABLED and effective_history:
+            sel = select_history_by_token_budget(effective_history)
+            if sel.dropped_messages:
+                schedule_rolling_summary_background(
+                    user_id=ctx.user_id,
+                    conversation_id=ctx.conversation_id,
+                    dropped_messages=sel.dropped_messages,
+                    existing_summary=rolling_summary or "",
+                )
+
+    if settings.REPLY_TO_CONTEXT_ENABLED:
+        reply_context_block = build_reply_to_context_block(
+            user_message=user_message,
+            last_assistant_text=last_assistant_text,
+            pending_offer=pending_offer,
+        )
+
+    if settings.EXPORT_BY_MESSAGE_ID_ENABLED and last_assistant_id:
+        recent_msg_hint = (
+            f"[M4] Tin nhắn trợ lý gần nhất đã lưu trên máy chủ có `message_id={last_assistant_id}`. "
+            f"Nếu người dùng yêu cầu xuất nội dung lượt trước ra PDF/Word/Excel, hãy gọi "
+            f"`export_message_as_document(message_id='{last_assistant_id}', file_format='pdf')` "
+            f"thay vì chép lại toàn bộ văn bản."
+        )
+
+    return effective_history, rolling_summary, reply_context_block, recent_msg_hint, last_assistant_text
+
+
+def _maybe_auto_export_artifact(
+    ctx: AgentContext,
+    user_message: str,
+    final_answer: str,
+    last_assistant_text: str,
+) -> Optional[Dict[str, Any]]:
+    """M4: Khi `AUTO_EXPORT_ON_EXPLICIT_INTENT=True` và yêu cầu có ý định xuất tường minh nhưng chưa có file artifact."""
+    if not settings.AUTO_EXPORT_ON_EXPLICIT_INTENT:
+        return None
+    target_fmt = detect_explicit_export_intent(user_message)
+    if not target_fmt:
+        return None
+    if any(a.get("type") == "file" for a in ctx.created_artifacts):
+        return None
+
+    # Nếu người dùng xác nhận ngắn ("có, xuất ra pdf đi") và câu trả lời mới ngắn hơn lượt trước, xuất nội dung lượt trước
+    export_body = final_answer.strip()
+    if is_short_confirmation_reply(user_message) and len(last_assistant_text.strip()) > len(export_body):
+        export_body = last_assistant_text.strip()
+    if not export_body:
+        return None
+
+    try:
+        artifact = export_text_to_artifact(
+            user_id=ctx.user_id,
+            content=export_body,
+            file_format=target_fmt,
+        )
+        ctx.created_artifacts.append(artifact)
+        return artifact
+    except Exception:
+        logger.warning("AUTO_EXPORT_ON_EXPLICIT_INTENT failed (ignored)", exc_info=True)
+        return None
 
 
 async def run_study_agent(
@@ -561,6 +734,18 @@ async def run_study_agent(
 ) -> Dict[str, Any]:
     """Chạy Multi-Agent Study System (non-streaming)."""
     lang_instr, mem_ctx = await _load_memory_prompt(ctx, language_override=language)
+    eff_history, rolling_summary, reply_block, msg_id_hint, last_asst = await _prepare_memory_enhancements(
+        ctx, user_message, history
+    )
+    if _any_memory_flag_enabled():
+        await save_chat_message(
+            ctx.db,
+            user_id=ctx.user_id,
+            conversation_id=ctx.conversation_id,
+            session_id=ctx.session_id,
+            role="user",
+            content=user_message,
+        )
     graph = build_study_agent_graph(
         ctx,
         lang_instr,
@@ -570,7 +755,15 @@ async def run_study_agent(
         model_name=model_name,
         api_key=api_key,
     )
-    state = _initial_state(user_message, history=history, focus_note=focus_note, require_approval=require_approval)
+    state = _initial_state(
+        user_message,
+        history=eff_history,
+        focus_note=focus_note,
+        require_approval=require_approval,
+        rolling_summary=rolling_summary,
+        reply_context_block=reply_block,
+        recent_message_id_hint=msg_id_hint,
+    )
 
     result = await graph.ainvoke(state, config={"recursion_limit": MAX_RECURSION_LIMIT})
 
@@ -586,9 +779,22 @@ async def run_study_agent(
     final_text = result.get("draft_answer") or ""
     if not final_text and result.get("messages"):
         final_text = _strip_think(_extract_text(result["messages"][-1].content))
+    final_clean = final_text.strip()
+
+    _maybe_auto_export_artifact(ctx, user_message, final_clean, last_asst)
+
+    if _any_memory_flag_enabled() and final_clean:
+        await save_chat_message(
+            ctx.db,
+            user_id=ctx.user_id,
+            conversation_id=ctx.conversation_id,
+            session_id=ctx.session_id,
+            role="assistant",
+            content=final_clean,
+        )
 
     return {
-        "response": final_text.strip(),
+        "response": final_clean,
         "raw_sources": ctx.collected_sources,
         "artifacts": ctx.created_artifacts,
         "tool_steps": tool_steps,
@@ -612,6 +818,18 @@ async def stream_study_agent(
 ) -> AsyncIterator[Dict[str, Any]]:
     """Chạy Multi-Agent Study System dạng stream SSE."""
     lang_instr, mem_ctx = await _load_memory_prompt(ctx, language_override=language)
+    eff_history, rolling_summary, reply_block, msg_id_hint, last_asst = await _prepare_memory_enhancements(
+        ctx, user_message, history
+    )
+    if _any_memory_flag_enabled():
+        await save_chat_message(
+            ctx.db,
+            user_id=ctx.user_id,
+            conversation_id=ctx.conversation_id,
+            session_id=ctx.session_id,
+            role="user",
+            content=user_message,
+        )
     graph = build_study_agent_graph(
         ctx,
         lang_instr,
@@ -621,16 +839,48 @@ async def stream_study_agent(
         model_name=model_name,
         api_key=api_key,
     )
-    state = _initial_state(user_message, history=history, focus_note=focus_note, require_approval=require_approval)
+    state = _initial_state(
+        user_message,
+        history=eff_history,
+        focus_note=focus_note,
+        require_approval=require_approval,
+        rolling_summary=rolling_summary,
+        reply_context_block=reply_block,
+        recent_message_id_hint=msg_id_hint,
+    )
     use_magicore = state["enable_magicore"]
 
-    stripper = ThinkStripper()
+    _THINKING_TOOL_START: Dict[str, str] = {
+        "list_documents": "Đang xem các tài liệu hiện có trong không gian học tập...",
+        "search_documents": "Đang tra cứu các đoạn nội dung liên quan trong tài liệu...",
+        "summarize_documents": "Đang đọc và tổng hợp các ý trọng tâm từ tài liệu...",
+        "create_quiz": "Đang soạn câu hỏi trắc nghiệm từ nội dung tài liệu...",
+        "create_flashcards": "Đang xây dựng bộ thẻ ghi nhớ và mẹo học...",
+        "create_learning_path": "Đang thiết kế lộ trình học tập theo từng chặng...",
+        "get_learning_progress": "Đang kiểm tra tiến độ học tập gần đây của bạn...",
+        "export_study_file": "Đang chuẩn bị và đóng gói file tài liệu tải xuống...",
+        "create_custom_document_file": "Đang định dạng nội dung và xuất file theo yêu cầu...",
+        "export_message_as_document": "Đang xuất nội dung bài giảng đã lưu sang file...",
+        "list_recent_messages": "Đang đối chiếu lại nội dung lượt trò chuyện trước...",
+        "save_user_memory": "Đang ghi nhận sở thích và mục tiêu học tập của bạn...",
+    }
+
+    splitter = ThinkSplitter()
     emitted_sources_count = 0
     emitted_artifacts_count = 0
     streamed_any_token = False
+    streamed_chunks: List[str] = []
     latest_draft = ""
     entered_refiner = False
     has_pending_approval = False
+    emitted_thinking_lines: set[str] = set()
+
+    def _emit_thought_once(line: str) -> Optional[Dict[str, Any]]:
+        clean_line = (line or "").strip()
+        if not clean_line or clean_line in emitted_thinking_lines:
+            return None
+        emitted_thinking_lines.add(clean_line)
+        return {"type": "thinking", "text": clean_line + "\n"}
 
     async for event in graph.astream_events(
         state,
@@ -642,6 +892,9 @@ async def stream_study_agent(
         metadata = event.get("metadata") or {}
 
         if kind == "on_tool_start":
+            thought_evt = _emit_thought_once(_THINKING_TOOL_START.get(name, "Đang xử lý thông tin cần thiết..."))
+            if thought_evt:
+                yield thought_evt
             yield {"type": "tool_start", "tool": name, "label": TOOL_LABELS.get(name, name)}
 
         elif kind == "on_tool_end":
@@ -649,21 +902,31 @@ async def stream_study_agent(
             if len(ctx.collected_sources) > emitted_sources_count:
                 emitted_sources_count = len(ctx.collected_sources)
                 yield {"type": "sources_raw", "items": list(ctx.collected_sources)}
+                thought_evt = _emit_thought_once(
+                    f"Đã tìm thấy {emitted_sources_count} đoạn trích dẫn liên quan, đang tổng hợp câu trả lời..."
+                )
+                if thought_evt:
+                    yield thought_evt
             if len(ctx.created_artifacts) > emitted_artifacts_count:
                 emitted_artifacts_count = len(ctx.created_artifacts)
                 yield {"type": "artifacts", "artifacts": list(ctx.created_artifacts)}
 
         elif kind == "on_chain_start" and name == "planner":
+            thought_evt = _emit_thought_once("Đang phân tích yêu cầu và sắp xếp hướng giải quyết...")
+            if thought_evt:
+                yield thought_evt
             yield {"type": "tool_start", "tool": "agent_planner", "label": TOOL_LABELS["agent_planner"]}
 
         elif kind == "on_chain_end" and name == "planner":
             yield {"type": "tool_end", "tool": "agent_planner", "label": TOOL_LABELS["agent_planner"]}
             out = (event.get("data") or {}).get("output")
             if isinstance(out, dict) and out.get("plan_steps"):
+                steps_txt = "\n".join(f"• {s}" for s in out["plan_steps"])
+                yield {"type": "thinking", "text": f"{steps_txt}\n"}
                 yield {"type": "plan", "steps": out["plan_steps"]}
 
         elif kind == "on_chain_start" and name == "agent":
-            stripper = ThinkStripper()
+            splitter = ThinkSplitter()
 
         elif kind == "on_chain_end" and name == "agent":
             out = (event.get("data") or {}).get("output")
@@ -675,6 +938,9 @@ async def stream_study_agent(
                     latest_draft = out["draft_answer"]
 
         elif kind == "on_chain_start" and name == "reviewer":
+            thought_evt = _emit_thought_once("Đang tự kiểm tra lại độ chính xác, công thức và tính đầy đủ...")
+            if thought_evt:
+                yield thought_evt
             yield {"type": "tool_start", "tool": "magicore_reviewer", "label": TOOL_LABELS["magicore_reviewer"]}
 
         elif kind == "on_chain_end" and name == "reviewer":
@@ -682,14 +948,20 @@ async def stream_study_agent(
 
         elif kind == "on_chain_start" and name == "refiner":
             entered_refiner = True
-            stripper = ThinkStripper()
+            splitter = ThinkSplitter()
+            thought_evt = _emit_thought_once("Đang tinh chỉnh câu trả lời cho rõ ràng và mạch lạc hơn...")
+            if thought_evt:
+                yield thought_evt
             yield {"type": "tool_start", "tool": "self_refine", "label": TOOL_LABELS["self_refine"]}
 
         elif kind == "on_chain_end" and name == "refiner":
-            tail = stripper.flush()
-            if tail:
+            tail_vis, tail_think = splitter.flush()
+            if tail_think:
+                yield {"type": "thinking", "text": tail_think}
+            if tail_vis:
                 streamed_any_token = True
-                yield {"type": "token", "text": tail}
+                streamed_chunks.append(tail_vis)
+                yield {"type": "token", "text": tail_vis}
             yield {"type": "tool_end", "tool": "self_refine", "label": TOOL_LABELS["self_refine"]}
 
         elif kind == "on_chain_end" and name == "evaluator":
@@ -708,16 +980,22 @@ async def stream_study_agent(
             raw_piece = _extract_text(getattr(chunk, "content", ""))
             if not raw_piece:
                 continue
-            clean_piece = stripper.feed(raw_piece)
+            clean_piece, think_piece = splitter.feed(raw_piece)
+            if think_piece:
+                yield {"type": "thinking", "text": think_piece}
             if clean_piece:
                 streamed_any_token = True
+                streamed_chunks.append(clean_piece)
                 yield {"type": "token", "text": clean_piece}
 
     if not entered_refiner:
-        tail = stripper.flush()
-        if tail:
+        tail_vis, tail_think = splitter.flush()
+        if tail_think:
+            yield {"type": "thinking", "text": tail_think}
+        if tail_vis:
             streamed_any_token = True
-            yield {"type": "token", "text": tail}
+            streamed_chunks.append(tail_vis)
+            yield {"type": "token", "text": tail_vis}
 
     if has_pending_approval and not streamed_any_token:
         yield {
@@ -725,9 +1003,25 @@ async def stream_study_agent(
             "text": "Moon AI Agent cần bạn **duyệt hành động** bên dưới trước khi thực hiện.",
         }
     elif not streamed_any_token and latest_draft:
+        streamed_chunks.append(latest_draft)
         yield {"type": "token", "text": latest_draft}
     elif not streamed_any_token:
         yield {
             "type": "token",
             "text": "Xin lỗi, mô hình AI vừa trả về phản hồi rỗng. Bạn hãy thử gửi lại hoặc chọn mô hình khác ở góc trên nhé.",
         }
+
+    final_streamed_text = ("".join(streamed_chunks) or latest_draft or "").strip()
+    auto_art = _maybe_auto_export_artifact(ctx, user_message, final_streamed_text, last_asst)
+    if auto_art is not None:
+        yield {"type": "artifacts", "artifacts": list(ctx.created_artifacts)}
+
+    if _any_memory_flag_enabled() and final_streamed_text:
+        await save_chat_message(
+            ctx.db,
+            user_id=ctx.user_id,
+            conversation_id=ctx.conversation_id,
+            session_id=ctx.session_id,
+            role="assistant",
+            content=final_streamed_text,
+        )

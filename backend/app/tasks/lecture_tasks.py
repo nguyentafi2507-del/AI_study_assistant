@@ -67,7 +67,7 @@ async def _run_lecture_job_async(job_id: str) -> Dict[str, Any]:
         pdf_paths: Dict[str, str] = {}
         for d in docs:
             if d.file_path and os.path.isfile(d.file_path) and d.file_path.lower().endswith(".pdf"):
-                all_pages.extend(extract_pdf_pages_text(d.file_path, str(d.id), d.title))
+                all_pages.extend(extract_pdf_pages_text(d.file_path, str(d.id), d.title, user_id=str(job.user_id)))
                 pdf_paths[str(d.id)] = d.file_path
 
         provider = (job.provider or "gemini").lower().strip()
@@ -124,7 +124,15 @@ async def _run_lecture_job_async(job_id: str) -> Dict[str, Any]:
                 pdf_paths_by_doc=pdf_paths,
                 native_pdf_confirmed=bool(job.native_pdf_confirmed),
                 completed_sections=completed_map,
+                depth=getattr(job, "depth", None) or "standard",
+                user_id=str(job.user_id),
+                cancelled_fn=lambda: bool(getattr(job, "cancelled", False)),
             )
+            if result.get("cancelled"):
+                job.status = "cancelled"
+                job.sections_json = result["sections"]
+                await db.commit()
+                return {"status": "cancelled"}
             pdf_data, _, filename = export_service.export_custom_content(
                 title=job.title,
                 content_markdown=result["markdown"],

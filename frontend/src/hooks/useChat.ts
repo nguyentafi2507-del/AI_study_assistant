@@ -153,16 +153,10 @@ async function streamAnswer(p: {
         buf = buf.slice(idx + 2);
         if (!evt) continue;
 
-        if (evt.type === "tool_start") {
-          useStreamStore.getState().startTool(evt.tool ?? "", evt.label ?? evt.tool ?? "Đang xử lý...");
-        } else if (evt.type === "tool_end") {
-          useStreamStore.getState().finishTool(evt.tool ?? "");
-        } else if (evt.type === "plan") {
-          useStreamStore.getState().setPlan(evt.steps ?? []);
+        if (evt.type === "thinking") {
+          if (evt.text) useStreamStore.getState().appendThinking(String(evt.text));
         } else if (evt.type === "approval_required") {
           useStreamStore.getState().setPendingActions(evt.actions ?? []);
-        } else if (evt.type === "evaluation") {
-          if (evt.evaluation) useStreamStore.getState().setEvaluation(evt.evaluation);
         } else if (evt.type === "grounding_note") {
           if (evt.message) useStreamStore.getState().setGroundingNote(String(evt.message));
         } else if (evt.type === "sources") {
@@ -172,10 +166,12 @@ async function streamAnswer(p: {
           useStreamStore.getState().setArtifacts(arts);
           p.onArtifacts?.(arts);
         } else if (evt.type === "token") {
+          useStreamStore.getState().finishThinking();
           pending += evt.text ?? "";
         } else if (evt.type === "error") {
           throw new StreamHttpError(evt.detail || "Lỗi khi gọi AI.");
         } else if (evt.type === "done") {
+          useStreamStore.getState().finishThinking();
           finished = true;
           break;
         }
@@ -208,19 +204,19 @@ async function streamAnswer(p: {
   } finally {
     clearInterval(tick);
     // Lưu phần đã hiện (cả khi người dùng dừng giữa chừng hoặc lỗi giữa chừng)
+    useStreamStore.getState().finishThinking();
     const final = useStreamStore.getState().active;
     if (final && (final.content.trim() || final.artifacts.length > 0 || final.pendingActions.length > 0)) {
       chat.addMessage(p.conversationId, p.sessionId, {
         role: "assistant",
         content: final.content,
         sources: final.sources,
-        toolSteps: final.toolSteps.map((t) => ({ ...t, status: "done" })),
         artifacts: final.artifacts,
-        planSteps: final.planSteps,
         pendingActions: final.pendingActions,
         pendingPrompt: final.pendingActions.length > 0 ? p.message : undefined,
-        evaluation: final.evaluation ?? undefined,
         groundingNote: final.groundingNote ?? undefined,
+        thinking: final.thinking.trim() || undefined,
+        thinkingDurationMs: final.thinkingDurationMs ?? undefined,
       });
     } else if (final && !controller.signal.aborted) {
       chat.addMessage(p.conversationId, p.sessionId, {
