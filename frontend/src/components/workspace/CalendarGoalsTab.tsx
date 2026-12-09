@@ -131,6 +131,10 @@ export function CalendarGoalsTab() {
                 <span className="w-2 h-2 rounded-full" style={{ background: "#c4b5fd" }} />
                 Hạn lộ trình
               </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2 h-2 rounded-full" style={{ background: "#38bdf8" }} />
+                Lịch AI
+              </span>
             </div>
             <button
               type="button"
@@ -271,6 +275,11 @@ export function CalendarGoalsTab() {
                                 {info.deadlines.length > 1 ? ` (+${info.deadlines.length - 1})` : ""}
                               </p>
                             )}
+                            {(info.ai_plans?.length ?? 0) > 0 && (
+                              <p className="truncate" style={{ color: "#38bdf8" }}>
+                                • Lịch AI: {info.ai_plans!.length} buổi
+                              </p>
+                            )}
                           </div>
                         )}
                       </button>
@@ -308,6 +317,29 @@ export function CalendarGoalsTab() {
                       ))
                     ) : (
                       <li>• Hạn chót lộ trình: Không có</li>
+                    )}
+                    {(selectedInfo.ai_plans?.length ?? 0) > 0 && (
+                      <li className="pt-1 space-y-1">
+                        <span className="font-semibold" style={{ color: "#38bdf8" }}>
+                          • Lịch học AI ({selectedInfo.ai_plans!.length} buổi):
+                        </span>
+                        <div className="pl-3 space-y-1">
+                          {selectedInfo.ai_plans!.map((p) => (
+                            <div key={p.id} className="flex items-center justify-between gap-2">
+                              <Link
+                                href={p.url}
+                                className={`truncate underline hover:brightness-125 ${p.is_completed ? "line-through opacity-60" : ""}`}
+                                style={{ color: "#bae6fd" }}
+                              >
+                                [{p.goal}] {p.topic}
+                              </Link>
+                              <span className="text-[10px] flex-shrink-0" style={{ color: "var(--text-muted)" }}>
+                                {p.time_slot} · {p.duration_minutes}p
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </li>
                     )}
                   </ul>
                 )}

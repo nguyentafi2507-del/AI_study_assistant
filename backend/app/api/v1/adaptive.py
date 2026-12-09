@@ -393,7 +393,28 @@ class PlannerGenerateRequest(BaseModel):
     start_date: Optional[str] = None  # YYYY-MM-DD
 
 
-@router.get("/planner", summary="Danh sách lịch học theo ngày của AI Study Planner")
+def encode_plan_topic(goal: str, topic: str) -> str:
+    """Lưu kèm tên mục tiêu dưới dạng `[Mục tiêu] Chủ đề` để gom nhóm gọn gàng mà không cần đổi schema DB."""
+    clean_goal = " ".join((goal or "").replace("[", "(").replace("]", ")").split())[:70]
+    clean_topic = " ".join((topic or "").split())
+    if not clean_goal:
+        return clean_topic[:255]
+    return f"[{clean_goal}] {clean_topic}"[:255]
+
+
+def split_plan_topic(raw_topic: str) -> tuple[str, str]:
+    """Tách `[Mục tiêu] Chủ đề` thành `(goal, topic)` cho UI gom nhóm."""
+    text = (raw_topic or "").strip()
+    if text.startswith("["):
+        end = text.find("]")
+        if end > 1:
+            goal = text[1:end].strip()
+            rest = text[end + 1 :].strip()
+            return (goal or "Lịch học chung", rest or text)
+    return ("Lịch học chung", text)
+
+
+@router.get("/planner", summary="Danh sách lịch học theo ngày của AI Study Planner (kèm tên mục tiêu)")
 async def list_plan_items(
     conversation_id: str = ConvQuery,
     db: AsyncSession = Depends(get_db),
@@ -409,18 +430,22 @@ async def list_plan_items(
             .order_by(StudyPlanItem.scheduled_date.asc(), StudyPlanItem.created_at.asc())
         )
     ).scalars().all()
-    return [
-        {
-            "id": str(r.id),
-            "scheduled_date": r.scheduled_date,
-            "time_slot": r.time_slot,
-            "topic": r.topic,
-            "activity_type": r.activity_type,
-            "duration_minutes": r.duration_minutes,
-            "is_completed": r.is_completed,
-        }
-        for r in rows
-    ]
+    out = []
+    for r in rows:
+        goal_name, clean_topic = split_plan_topic(r.topic)
+        out.append(
+            {
+                "id": str(r.id),
+                "goal": goal_name,
+                "scheduled_date": r.scheduled_date,
+                "time_slot": r.time_slot,
+                "topic": clean_topic,
+                "activity_type": r.activity_type,
+                "duration_minutes": r.duration_minutes,
+                "is_completed": r.is_completed,
+            }
+        )
+    return out
 
 
 @router.post("/planner/generate", summary="AI tự lập lịch học chi tiết từng ngày")
@@ -464,7 +489,7 @@ async def generate_study_plan(
             conversation_id=data.conversation_id,
             scheduled_date=sched,
             time_slot=str(it.get("time_slot") or "Buổi tối")[:50],
-            topic=str(it["topic"])[:255],
+            topic=encode_plan_topic(data.goal, str(it["topic"])),
             activity_type=str(it.get("activity_type") or "study")[:50],
             duration_minutes=max(10, min(300, int(it.get("duration_minutes", data.minutes_per_day) or 30))),
         )
@@ -472,7 +497,33 @@ async def generate_study_plan(
         created.append(row)
 
     await db.commit()
-    return {"created": len(created)}
+    return {"created": len(created), "goal": data.goal.strip()[:70]}
+
+
+@router.delete("/planner/by-goal", summary="Xóa toàn bộ buổi học thuộc một mục tiêu cụ thể")
+async def delete_plan_by_goal(
+    conversation_id: str = ConvQuery,
+    goal: str = Query(..., min_length=1, max_length=100),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    rows = (
+        await db.execute(
+            select(StudyPlanItem).where(
+                StudyPlanItem.user_id == current_user.id,
+                StudyPlanItem.conversation_id == conversation_id,
+            )
+        )
+    ).scalars().all()
+    deleted = 0
+    target = goal.strip().lower()
+    for r in rows:
+        g_name, _ = split_plan_topic(r.topic)
+        if g_name.strip().lower() == target:
+            await db.delete(r)
+            deleted += 1
+    await db.commit()
+    return {"deleted": deleted}
 
 
 @router.post("/planner/{item_id}/toggle", summary="Đánh dấu hoàn thành / chưa hoàn thành 1 buổi học")

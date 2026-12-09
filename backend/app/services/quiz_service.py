@@ -120,42 +120,57 @@ async def generate_quiz(
     kg_labels = await bkt_service.get_workspace_kg_labels(db, user_id, ws_id)
     concept_instruction = bkt_service.build_kg_concept_instruction(kg_labels)
 
-    raw = await ai.generate_with_context(
-        QUIZ_PROMPT,
-        chunks,
-        num_questions=num_questions,
-        difficulty=difficulty,
-        concept_instruction=concept_instruction,
-    )
-    try:
-        items = parse_llm_json(raw)
-        if isinstance(items, dict):
-            # Chấp nhận {"questions": [...]}, khóa khác chứa list, hoặc 1 câu đơn lẻ
-            items = items.get("questions") or next(
-                (v for v in items.values() if isinstance(v, list)), [items]
-            )
-        questions: List[QuizQuestion] = []
-        for it in items[:num_questions]:
-            q = _normalize_question(it, allowed_kg_labels=kg_labels)
-            if q:
-                questions.append(q)
-        if kg_labels and any(q.concept for q in questions):
-            from app.config import settings as app_settings
+    questions: List[QuizQuestion] = []
+    last_error: Optional[Exception] = None
+    raw = ""
+    for attempt_idx in range(2):
+        raw = await ai.generate_with_context(
+            QUIZ_PROMPT,
+            chunks,
+            num_questions=num_questions,
+            difficulty=difficulty,
+            concept_instruction=concept_instruction,
+        )
+        try:
+            items = parse_llm_json(raw)
+            if isinstance(items, dict):
+                # Chấp nhận {"questions": [...]}, khóa khác chứa list, hoặc 1 câu đơn lẻ
+                items = items.get("questions") or next(
+                    (v for v in items.values() if isinstance(v, list)), [items]
+                )
+            parsed_qs: List[QuizQuestion] = []
+            for it in (items or [])[:num_questions]:
+                q = _normalize_question(it, allowed_kg_labels=kg_labels)
+                if q:
+                    parsed_qs.append(q)
+            if parsed_qs:
+                questions = parsed_qs
+                last_error = None
+                break
+        except (ValueError, KeyError, TypeError, AttributeError) as e:
+            last_error = e
+            logger.warning("Raw LLM output (lần %d, parse lỗi): %s", attempt_idx + 1, raw[:1500])
 
-            if app_settings.BKT_ENABLED:
-                node_emb_cache: Dict[str, List[float]] = {}
-                for q in questions:
-                    if q.concept:
-                        q.concept = await bkt_service.verify_bkt_concept_label_with_embedding(
-                            question_text=q.question_text,
-                            answer_text=q.correct_answer,
-                            selected_concept=q.concept,
-                            kg_nodes=kg_labels,
-                            node_embeddings=node_emb_cache,
-                        )
-    except (ValueError, KeyError, TypeError, AttributeError) as e:
-        logger.warning("Raw LLM output (parse lỗi): %s", raw[:1500])
-        raise HTTPException(status_code=502, detail=f"AI trả về định dạng không hợp lệ, hãy thử lại. ({str(e)[:100]})")
+    if last_error is not None and not questions:
+        raise HTTPException(
+            status_code=502,
+            detail=f"AI trả về định dạng không hợp lệ, hãy thử lại. ({str(last_error)[:100]})",
+        )
+
+    if questions and kg_labels and any(q.concept for q in questions):
+        from app.config import settings as app_settings
+
+        if app_settings.BKT_ENABLED:
+            node_emb_cache: Dict[str, List[float]] = {}
+            for q in questions:
+                if q.concept:
+                    q.concept = await bkt_service.verify_bkt_concept_label_with_embedding(
+                        question_text=q.question_text,
+                        answer_text=q.correct_answer,
+                        selected_concept=q.concept,
+                        kg_nodes=kg_labels,
+                        node_embeddings=node_emb_cache,
+                    )
 
     if not questions:
         logger.warning("Raw LLM output (không có câu hợp lệ): %s", raw[:1500])

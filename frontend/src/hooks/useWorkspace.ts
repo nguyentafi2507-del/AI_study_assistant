@@ -61,6 +61,16 @@ export interface CalendarDay {
   study_minutes: number;
   due_cards: number;
   deadlines: { id: string; title: string; url: string }[];
+  ai_plans?: {
+    id: string;
+    goal: string;
+    topic: string;
+    time_slot: string;
+    duration_minutes: number;
+    is_completed: boolean;
+    conversation_id: string;
+    url: string;
+  }[];
 }
 
 function getClientTzOffset(): number {

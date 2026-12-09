@@ -35,6 +35,7 @@ export interface KnowledgeGraphData {
 
 export interface StudyPlanTask {
   id: string;
+  goal?: string;
   scheduled_date: string;
   time_slot: string;
   topic: string;
@@ -176,6 +177,18 @@ export function useDeletePlanItem(chatId: string) {
   return useMutation({
     mutationFn: async (id: string) => (await api.delete(`/adaptive/planner/${id}`)).data,
     onSuccess: () => qc.invalidateQueries({ queryKey: ["adaptive", "planner", chatId] }),
+  });
+}
+
+export function useDeletePlanByGoal(chatId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (goal: string) =>
+      (await api.delete("/adaptive/planner/by-goal", { params: { conversation_id: chatId, goal } })).data,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["adaptive", "planner", chatId] });
+      toast.success("Đã xóa toàn bộ lịch của mục tiêu này");
+    },
   });
 }
 

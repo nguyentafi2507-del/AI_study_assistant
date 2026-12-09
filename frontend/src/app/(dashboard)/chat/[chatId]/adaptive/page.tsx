@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -28,6 +28,7 @@ import {
   useConceptMastery,
   useCreateNote,
   useDeleteNote,
+  useDeletePlanByGoal,
   useDeletePlanItem,
   useGenerateKnowledgeGraph,
   useGeneratePlan,
@@ -86,9 +87,29 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
   const genPlan = useGeneratePlan(chatId);
   const togglePlan = useTogglePlanItem(chatId);
   const delPlan = useDeletePlanItem(chatId);
+  const delPlanByGoal = useDeletePlanByGoal(chatId);
   const [planGoal, setPlanGoal] = useState("");
   const [planDays, setPlanDays] = useState(7);
   const [planMins, setPlanMins] = useState(45);
+  const [selectedPlanGoal, setSelectedPlanGoal] = useState<string | null>(null);
+
+  const planGroups = useMemo(() => {
+    const map = new Map<string, NonNullable<typeof plan.data>>();
+    for (const item of plan.data ?? []) {
+      const g = (item.goal || "Lịch học chung").trim();
+      const arr = map.get(g) ?? [];
+      arr.push(item);
+      map.set(g, arr);
+    }
+    return Array.from(map.entries()).map(([goal, items]) => ({
+      goal,
+      items,
+      done: items.filter((x) => x.is_completed).length,
+    }));
+  }, [plan.data]);
+
+  const activePlanGroup =
+    planGroups.find((g) => g.goal === selectedPlanGoal) ?? planGroups[0] ?? null;
 
   // 6. Smart Notes
   const notes = useSmartNotes(chatId);
@@ -259,17 +280,21 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
                     </h2>
                     <div className="flex flex-wrap gap-2">
                       {rec.data.weak_concepts.map((c) => (
-                        <span
+                        <Link
                           key={c.id}
-                          className="px-3 py-1.5 rounded-full text-xs"
+                          href={`/chat/${chatId}?prompt=${encodeURIComponent(
+                            `Hãy giảng lại thật dễ hiểu và cho ví dụ minh họa về khái niệm "${c.front}" mà tôi đang chưa vững.`
+                          )}`}
+                          title="Bấm để mở khung chat với câu hỏi sẵn về khái niệm này"
+                          className="px-3 py-1.5 rounded-full text-xs hover:brightness-125 transition"
                           style={{
                             background: "rgba(245,158,11,0.14)",
                             border: "1px solid rgba(245,158,11,0.35)",
                             color: "var(--text-primary)",
                           }}
                         >
-                          {c.front} (Hộp {c.box})
-                        </span>
+                          {c.front} (Hộp {c.box}) → Hỏi AI
+                        </Link>
                       ))}
                     </div>
                   </div>
@@ -381,62 +406,136 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
                   </span>
                 </label>
               </div>
-              <button
-                type="button"
-                disabled={planGoal.trim().length < 3 || genPlan.isPending}
-                onClick={() =>
-                  genPlan.mutate(
-                    { goal: planGoal.trim(), days: planDays, minutes_per_day: planMins },
-                    { onSuccess: () => setPlanGoal("") }
-                  )
-                }
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-50"
-                style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
-              >
-                {genPlan.isPending ? <Loader2 size={15} className="animate-spin" /> : <CalendarClock size={15} />}
-                {genPlan.isPending ? "AI đang xếp lịch..." : "Lập lịch học AI"}
-              </button>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <button
+                  type="button"
+                  disabled={planGoal.trim().length < 3 || genPlan.isPending}
+                  onClick={() => {
+                    const goalText = planGoal.trim();
+                    genPlan.mutate(
+                      { goal: goalText, days: planDays, minutes_per_day: planMins },
+                      {
+                        onSuccess: () => {
+                          setSelectedPlanGoal(goalText.slice(0, 70));
+                          setPlanGoal("");
+                        },
+                      }
+                    );
+                  }}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-50 cursor-pointer"
+                  style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
+                >
+                  {genPlan.isPending ? <Loader2 size={15} className="animate-spin" /> : <CalendarClock size={15} />}
+                  {genPlan.isPending ? "AI đang xếp lịch..." : "Lập lịch học AI"}
+                </button>
+                <Link
+                  href="/workspace?tab=calendar"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-xl hover:bg-white/5 transition"
+                  style={{ color: "#38bdf8", border: "1px solid rgba(56, 189, 248, 0.35)" }}
+                >
+                  Xem đồng bộ trên Lịch Trung tâm học tập
+                  <ArrowRight size={13} />
+                </Link>
+              </div>
             </div>
 
-            <div className="space-y-2.5">
-              {(plan.data ?? []).map((item) => (
-                <div
-                  key={item.id}
-                  className="card-night px-4 py-3.5 flex items-center justify-between gap-3"
-                >
-                  <button
-                    type="button"
-                    onClick={() => togglePlan.mutate(item.id)}
-                    className="flex items-center gap-3 text-left flex-1 min-w-0"
-                  >
-                    {item.is_completed ? (
-                      <CheckCircle2 size={18} color="#4ade80" className="flex-shrink-0" />
-                    ) : (
-                      <Circle size={18} color="#8f86e0" className="flex-shrink-0" />
-                    )}
-                    <div className="min-w-0">
-                      <p
-                        className={`text-sm font-semibold truncate ${item.is_completed ? "line-through opacity-60" : ""}`}
-                        style={{ color: "var(--text-primary)" }}
+            {/* Gom nhóm lịch theo từng Mục tiêu riêng biệt để không bị chồng chéo */}
+            {planGroups.length > 0 && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  {planGroups.map((g) => {
+                    const isSelected = activePlanGroup?.goal === g.goal;
+                    return (
+                      <button
+                        key={g.goal}
+                        type="button"
+                        onClick={() => setSelectedPlanGoal(g.goal)}
+                        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer"
+                        style={
+                          isSelected
+                            ? {
+                                background: "rgba(56, 189, 248, 0.18)",
+                                border: "1px solid rgba(56, 189, 248, 0.55)",
+                                color: "#e0f2fe",
+                              }
+                            : {
+                                background: "rgba(13,13,38,0.65)",
+                                border: "1px solid var(--border-subtle)",
+                                color: "var(--text-secondary)",
+                              }
+                        }
                       >
-                        {item.topic}
-                      </p>
-                      <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
-                        {item.scheduled_date} · {item.time_slot} · {item.duration_minutes} phút
-                      </p>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => delPlan.mutate(item.id)}
-                    className="p-1.5 rounded-lg hover:bg-red-500/20"
-                    style={{ color: "var(--error)" }}
-                  >
-                    <Trash2 size={14} />
-                  </button>
+                        <span className="truncate max-w-[220px]">{g.goal}</span>
+                        <span
+                          className="px-1.5 py-0.5 rounded-md text-[10px]"
+                          style={{ background: "rgba(255,255,255,0.08)" }}
+                        >
+                          {g.done}/{g.items.length}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
-              ))}
-            </div>
+
+                {activePlanGroup && (
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                      <p className="text-xs font-semibold" style={{ color: "#bae6fd" }}>
+                        Mục tiêu: {activePlanGroup.goal} ({activePlanGroup.done}/{activePlanGroup.items.length} buổi hoàn thành)
+                      </p>
+                      <button
+                        type="button"
+                        disabled={delPlanByGoal.isPending}
+                        onClick={() => delPlanByGoal.mutate(activePlanGroup.goal)}
+                        className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg hover:bg-red-500/20 transition cursor-pointer"
+                        style={{ color: "#fca5a5" }}
+                      >
+                        <Trash2 size={12} />
+                        Xóa toàn bộ lịch mục tiêu này
+                      </button>
+                    </div>
+                    {activePlanGroup.items.map((item) => (
+                      <div
+                        key={item.id}
+                        className="card-night px-4 py-3.5 flex items-center justify-between gap-3"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => togglePlan.mutate(item.id)}
+                          className="flex items-center gap-3 text-left flex-1 min-w-0 cursor-pointer"
+                        >
+                          {item.is_completed ? (
+                            <CheckCircle2 size={18} color="#4ade80" className="flex-shrink-0" />
+                          ) : (
+                            <Circle size={18} color="#8f86e0" className="flex-shrink-0" />
+                          )}
+                          <div className="min-w-0">
+                            <p
+                              className={`text-sm font-semibold truncate ${item.is_completed ? "line-through opacity-60" : ""}`}
+                              style={{ color: "var(--text-primary)" }}
+                            >
+                              {item.topic}
+                            </p>
+                            <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
+                              {item.scheduled_date} · {item.time_slot} · {item.duration_minutes} phút
+                            </p>
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => delPlan.mutate(item.id)}
+                          title="Xóa buổi học này"
+                          className="p-1.5 rounded-lg hover:bg-red-500/20 cursor-pointer"
+                          style={{ color: "var(--error)" }}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 

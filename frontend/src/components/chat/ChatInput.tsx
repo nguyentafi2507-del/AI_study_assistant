@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, KeyboardEvent } from "react";
+import { useEffect, useRef, useState, KeyboardEvent } from "react";
 import { Send, Paperclip, Mic, MicOff, ShieldCheck } from "lucide-react";
 import toast from "react-hot-toast";
 import type { DocumentItem } from "@/hooks/useDocuments";
@@ -9,14 +9,36 @@ interface ChatInputProps {
   onSend: (message: string, mentions: DocumentItem[], options?: { requireApproval?: boolean }) => void;
   disabled?: boolean;
   documents?: DocumentItem[]; // tài liệu của không gian / đoạn chat đang mở
+  initialPrompt?: string;
+  onInitialPromptConsumed?: () => void;
 }
 
-export function ChatInput({ onSend, disabled, documents = [] }: ChatInputProps) {
+export function ChatInput({
+  onSend,
+  disabled,
+  documents = [],
+  initialPrompt,
+  onInitialPromptConsumed,
+}: ChatInputProps) {
   const [value, setValue] = useState("");
   const [requireApproval, setRequireApproval] = useState(false);
   const [listening, setListening] = useState(false);
   const recognitionRef = useRef<any>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (!initialPrompt || !initialPrompt.trim()) return;
+    setValue(initialPrompt.trim());
+    onInitialPromptConsumed?.();
+    requestAnimationFrame(() => {
+      const el = textareaRef.current;
+      if (el) {
+        el.focus();
+        el.style.height = "auto";
+        el.style.height = Math.min(el.scrollHeight, 160) + "px";
+      }
+    });
+  }, [initialPrompt, onInitialPromptConsumed]);
 
   const toggleVoice = () => {
     if (listening && recognitionRef.current) {

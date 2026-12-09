@@ -1334,7 +1334,9 @@ export function KnowledgeGraphViewer({
                 style={{ borderTop: "1px solid var(--border-subtle)" }}
               >
                 <Link
-                  href={`/chat/${chatId}`}
+                  href={`/chat/${chatId}?prompt=${encodeURIComponent(
+                    `Hãy giảng chi tiết từng bước về khái niệm "${selectedNode.label}" trong tài liệu, kèm công thức LaTeX và ví dụ minh họa.`
+                  )}`}
                   className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-white transition hover:opacity-90"
                   style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
                 >

@@ -148,8 +148,57 @@ _CTRL_CHAR_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 _TRAILING_COMMA_RE = re.compile(r",\s*([}\]])")
 
 
+def _salvage_json_objects(snippet: str) -> List[Any]:
+    """Cứu các object JSON `{...}` hợp lệ khi LLM làm hỏng 1 phần tử trong mảng JSON (vd: thiếu dấu `:` ở 1 câu hỏi)."""
+    rescued: List[Any] = []
+    n = len(snippet)
+    i = 0
+    while i < n:
+        if snippet[i] != "{":
+            i += 1
+            continue
+        depth = 0
+        in_str = False
+        escaped = False
+        j = i
+        while j < n:
+            ch = snippet[j]
+            if in_str:
+                if escaped:
+                    escaped = False
+                elif ch == "\\":
+                    escaped = True
+                elif ch == '"':
+                    in_str = False
+            else:
+                if ch == '"':
+                    in_str = True
+                elif ch == "{":
+                    depth += 1
+                elif ch == "}":
+                    depth -= 1
+                    if depth == 0:
+                        raw_obj = snippet[i : j + 1]
+                        for cand in (
+                            _TRAILING_COMMA_RE.sub(r"\1", _repair_latex_backslashes_in_json(raw_obj)),
+                            _TRAILING_COMMA_RE.sub(r"\1", raw_obj),
+                        ):
+                            try:
+                                parsed = json.loads(cand, strict=False)
+                                if isinstance(parsed, dict):
+                                    rescued.append(parsed)
+                                break
+                            except json.JSONDecodeError:
+                                continue
+                        i = j
+                        break
+            j += 1
+        i += 1
+    return rescued
+
+
 def parse_llm_json(raw: str) -> Any:
-    """Lấy JSON từ câu trả lời LLM (bỏ <think>, bỏ ```json fence, an toàn với LaTeX & ký tự điều khiển)."""
+    """Lấy JSON từ câu trả lời LLM (bỏ <think>, bỏ ```json fence, an toàn với LaTeX, ký tự điều khiển & tự cứu object hợp lệ)."""
     from app.ai.stream_utils import strip_orphan_think_tags
 
     cleaned = strip_orphan_think_tags(raw or "")
@@ -160,6 +209,12 @@ def parse_llm_json(raw: str) -> Any:
     start = min(starts)
     end = max(text.rfind("]"), text.rfind("}"))
     if end <= start:
+        # Nếu mảng JSON bị cắt ngang chưa có `]`, vẫn thử cứu các object đã hoàn chỉnh
+        snippet = _CTRL_CHAR_RE.sub(" ", text[start:])
+        if snippet.startswith("["):
+            salvaged = _salvage_json_objects(snippet)
+            if salvaged:
+                return salvaged
         raise ValueError("JSON của AI bị cắt giữa chừng")
     snippet = _CTRL_CHAR_RE.sub(" ", text[start : end + 1])
     repaired = _repair_latex_backslashes_in_json(snippet)
@@ -176,4 +231,9 @@ def parse_llm_json(raw: str) -> Any:
             return json.loads(cand, strict=False)
         except json.JSONDecodeError as exc:
             last_err = exc
+    # Nếu toàn bộ mảng JSON lỗi do 1 object bị hỏng cú pháp (vd: Expecting ':' delimiter), cứu toàn bộ các object hợp lệ còn lại
+    if snippet.lstrip().startswith("["):
+        salvaged = _salvage_json_objects(snippet)
+        if salvaged:
+            return salvaged
     raise last_err or ValueError("Không thể phân tích JSON từ câu trả lời của AI")

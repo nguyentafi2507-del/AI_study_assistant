@@ -270,6 +270,49 @@ async def get_notifications(
     now = datetime.now(timezone.utc)
     notifications: List[Dict[str, Any]] = []
 
+    # 0. Buổi học từ Lập lịch AI hôm nay hoặc quá hạn chưa hoàn thành (liên kết Lịch trung tâm học tập)
+    from app.api.v1.adaptive import split_plan_topic
+    from app.models.adaptive import StudyPlanItem
+
+    today_iso = (now + timedelta(minutes=tz_offset)).date().isoformat()
+    pending_plans = (
+        await db.execute(
+            select(StudyPlanItem)
+            .where(
+                StudyPlanItem.user_id == current_user.id,
+                StudyPlanItem.is_completed.is_(False),
+                StudyPlanItem.scheduled_date <= today_iso,
+            )
+            .order_by(StudyPlanItem.scheduled_date.asc())
+            .limit(20)
+        )
+    ).scalars().all()
+    if pending_plans:
+        by_goal: Dict[str, List[StudyPlanItem]] = {}
+        for item in pending_plans:
+            g_name, _ = split_plan_topic(item.topic)
+            by_goal.setdefault(g_name, []).append(item)
+        for g_name, items in list(by_goal.items())[:3]:
+            overdue = sum(1 for x in items if x.scheduled_date < today_iso)
+            today_cnt = len(items) - overdue
+            detail_parts = []
+            if today_cnt:
+                detail_parts.append(f"{today_cnt} buổi hôm nay")
+            if overdue:
+                detail_parts.append(f"{overdue} buổi quá hạn")
+            _, first_topic = split_plan_topic(items[0].topic)
+            notifications.append(
+                {
+                    "id": f"ai-plan-{g_name[:32]}-{today_iso}",
+                    "type": "ai_plan",
+                    "title": f"Lịch học AI ({g_name}): {', '.join(detail_parts)}",
+                    "body": f"Buổi tiếp theo: {first_topic} ({items[0].time_slot}, {items[0].duration_minutes} phút).",
+                    "url": "/workspace?tab=calendar",
+                    "level": "warning" if overdue else "info",
+                    "_priority": 0 if overdue else 1,
+                }
+            )
+
     # 1. Gom nhóm thẻ flashcard đến hạn ôn (1 mục tổng hợp, loại bỏ bộ đã xóa mềm)
     due_count = (
         await db.execute(
@@ -335,7 +378,7 @@ async def get_notifications(
                 "type": "goal",
                 "title": f"Mục tiêu: {g['title']}",
                 "body": f"Tiến độ kỳ hiện tại: {g['progress_percent']}% ({g['current_minutes']}/{g['target_minutes']} phút).",
-                "url": "/workspace?tab=goals",
+                "url": "/workspace?tab=calendar",
                 "level": "info",
                 "_priority": 3,
             }
@@ -370,7 +413,7 @@ async def get_calendar(
 
     def _slot(day: str) -> Dict[str, Any]:
         return events_by_day.setdefault(
-            day, {"date": day, "study_minutes": 0.0, "due_cards": 0, "deadlines": []}
+            day, {"date": day, "study_minutes": 0.0, "due_cards": 0, "deadlines": [], "ai_plans": []}
         )
 
     sessions = (
@@ -421,6 +464,36 @@ async def get_calendar(
                     "url": f"/chat/{p.conversation_id}/learning-path" if p.conversation_id else "/workspaces",
                 }
             )
+
+    # Lịch học chi tiết từ AI Study Planner (liên kết đồng bộ theo ngày & mục tiêu)
+    from app.api.v1.adaptive import split_plan_topic
+    from app.models.adaptive import StudyPlanItem
+
+    month_prefix = f"{year:04d}-{month:02d}-"
+    plan_rows = (
+        await db.execute(
+            select(StudyPlanItem)
+            .where(
+                StudyPlanItem.user_id == current_user.id,
+                StudyPlanItem.scheduled_date.like(f"{month_prefix}%"),
+            )
+            .order_by(StudyPlanItem.scheduled_date.asc(), StudyPlanItem.created_at.asc())
+        )
+    ).scalars().all()
+    for pr in plan_rows:
+        g_name, clean_topic = split_plan_topic(pr.topic)
+        _slot(pr.scheduled_date)["ai_plans"].append(
+            {
+                "id": str(pr.id),
+                "goal": g_name,
+                "topic": clean_topic,
+                "time_slot": pr.time_slot,
+                "duration_minutes": pr.duration_minutes,
+                "is_completed": pr.is_completed,
+                "conversation_id": pr.conversation_id,
+                "url": f"/chat/{pr.conversation_id}/adaptive?tab=planner",
+            }
+        )
 
     return {"year": year, "month": month, "tz_offset": tz_offset, "days": events_by_day}
 

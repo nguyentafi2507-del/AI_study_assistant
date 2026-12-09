@@ -238,3 +238,72 @@ async def test_smart_notes_ai_assist_uses_workspace_subject_rag_and_isolation():
         assert exc_info.value.status_code == 404
 
     await engine.dispose()
+
+
+def test_parse_llm_json_salvages_valid_questions_when_one_object_missing_colon():
+    """Tái hiện đúng lỗi Qwen3 thi thử (Expecting ':' delimiter ở 1 câu) — cứu toàn bộ các câu hỏi hợp lệ còn lại."""
+    broken_mock_exam = """[
+  {"question_text": "Câu 1: Phần thưởng trong RL là gì?", "options": ["A", "B", "C", "D"], "correct_answer": "A", "explanation": "Giải thích 1"},
+  {"question_text": "Câu 2: Q-Learning là off-policy hay on-policy?", "options": ["Off-policy", "On-policy", "Cả hai", "Không rõ"], "correct_answer": "Off-policy", "explanation": "Giải thích 2"},
+  {"question, "options": ["Lỗi thiếu dấu hai chấm", "B", "C", "D"], "correct_answer": "B", "explanation": "Bị lỗi cú pháp"},
+  {"question_text": "Câu 4: Epsilon-greedy cân bằng điều gì?", "options": ["Khám phá & Khai thác", "A", "B", "C"], "correct_answer": "Khám phá & Khai thác", "explanation": "Giải thích 4"}
+]"""
+    salvaged = parse_llm_json(broken_mock_exam)
+    assert isinstance(salvaged, list)
+    assert len(salvaged) == 3
+    assert [q["question_text"] for q in salvaged] == [
+        "Câu 1: Phần thưởng trong RL là gì?",
+        "Câu 2: Q-Learning là off-policy hay on-policy?",
+        "Câu 4: Epsilon-greedy cân bằng điều gì?",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_ai_planner_groups_by_goal_and_syncs_to_calendar_and_notifications():
+    """Lập lịch AI gom nhóm theo Mục tiêu, đồng bộ sang Lịch Trung tâm học tập và hiện trên Chuông thông báo."""
+    from datetime import date
+    from app.api.v1.adaptive import encode_plan_topic, split_plan_topic
+    from app.api.v1.workspace import get_calendar, get_notifications
+    from app.models.adaptive import StudyPlanItem
+
+    encoded = encode_plan_topic("Ôn thi giữa kỳ RL", "Học MDP và Bellman")
+    g, t = split_plan_topic(encoded)
+    assert g == "Ôn thi giữa kỳ RL"
+    assert t == "Học MDP và Bellman"
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    Session = async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSession)
+
+    async with Session() as db:
+        user = User(email="planner_sync@moon.edu.vn", full_name="Planner Sync", hashed_password="x")
+        db.add(user)
+        await db.flush()
+
+        today = date.today()
+        db.add(
+            StudyPlanItem(
+                user_id=user.id,
+                conversation_id="conv-plan-1",
+                scheduled_date=today.isoformat(),
+                time_slot="Buổi tối",
+                topic=encoded,
+                activity_type="study",
+                duration_minutes=45,
+                is_completed=False,
+            )
+        )
+        await db.commit()
+
+        cal = await get_calendar(year=today.year, month=today.month, tz_offset=420, db=db, current_user=user)
+        day_slot = cal["days"].get(today.isoformat())
+        assert day_slot is not None
+        assert len(day_slot["ai_plans"]) == 1
+        assert day_slot["ai_plans"][0]["goal"] == "Ôn thi giữa kỳ RL"
+        assert day_slot["ai_plans"][0]["topic"] == "Học MDP và Bellman"
+
+        notifs = await get_notifications(tz_offset=420, db=db, current_user=user)
+        assert any(n["type"] == "ai_plan" and "Ôn thi giữa kỳ RL" in n["title"] and n["url"] == "/workspace?tab=calendar" for n in notifs["items"])
+
+    await engine.dispose()

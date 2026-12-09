@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useChat } from "@/hooks/useChat";
 import { useConversationDocuments } from "@/hooks/useDocuments";
 import { useStudyTimer } from "@/hooks/useProgress";
@@ -39,6 +40,21 @@ const DOC_SCOPES = [
 
 export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps) {
   void _conversationId;
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [prefillPrompt, setPrefillPrompt] = useState<string>("");
+
+  useEffect(() => {
+    const q = searchParams.get("prompt");
+    if (q && q.trim()) {
+      setPrefillPrompt(q.trim());
+      // Xóa ?prompt= khỏi URL để F5 không tự điền lại
+      if (typeof window !== "undefined") {
+        router.replace(window.location.pathname, { scroll: false });
+      }
+    }
+  }, [searchParams, router]);
+
   const [tutorMode, setTutorMode] = useState("default");
   const [documentScope, setDocumentScope] = useState<"workspace" | "all_allowed">("workspace");
   const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
@@ -298,7 +314,13 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
           </div>
         )}
 
-        <ChatInput onSend={handleSend} disabled={isSending} documents={documents} />
+        <ChatInput
+          onSend={handleSend}
+          disabled={isSending}
+          documents={documents}
+          initialPrompt={prefillPrompt}
+          onInitialPromptConsumed={() => setPrefillPrompt("")}
+        />
       </div>
 
       {/* ─── Tài liệu chung của cuộc trò chuyện ─── */}

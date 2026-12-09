@@ -418,6 +418,16 @@ export function NotificationBell() {
               ))}
             </div>
           )}
+          <div className="mt-2.5 pt-2" style={{ borderTop: "1px solid var(--border-subtle)" }}>
+            <Link
+              href="/workspace?tab=calendar"
+              onClick={() => setOpen(false)}
+              className="block text-center text-xs font-semibold py-1.5 rounded-lg hover:bg-white/5 transition"
+              style={{ color: "#c4b5fd" }}
+            >
+              Xem toàn bộ trên Lịch học tập →
+            </Link>
+          </div>
         </div>
       )}
     </div>
