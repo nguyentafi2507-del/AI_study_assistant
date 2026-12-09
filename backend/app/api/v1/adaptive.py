@@ -562,38 +562,440 @@ async def delete_plan_item(
     return {"success": True}
 
 
-# ═════════════════════════ 4. MOCK EXAM (THI THỬ BẤM GIỜ) ═════════════════════════
+# ═════════════════════════ 4. MOCK EXAM (THI THỬ ĐA DẠNG & AI CHẤM BÀI) ═════════════════════════
+import re as _re
+import unicodedata as _unicodedata
+
+_EXAM_TYPE_LABELS = {
+    "mcq": "Trắc nghiệm",
+    "fill_blank": "Điền khuyết",
+    "essay": "Tự luận",
+    "mixed": "Kết hợp (Trắc nghiệm + Điền khuyết + Tự luận)",
+}
+
+MOCK_EXAM_MULTI_PROMPT = r"""Bạn là giáo viên ra đề thi thử chuyên nghiệp bằng tiếng Việt (công thức toán dùng LaTeX chuẩn `$...$`).
+Dựa CHỈ trên nội dung tài liệu bên dưới, hãy tạo đúng {num_questions} câu hỏi thi thử, độ khó: {difficulty}.
+Loại đề thi yêu cầu: {exam_type_instruction}
+
+Yêu cầu nghiêm ngặt về định dạng JSON:
+- CHỈ trả về một mảng JSON hợp lệ, không thêm chữ nào khác, không markdown.
+- Mỗi phần tử là 1 object gồm:
+  - "question_type": chỉ nhận một trong `"mcq"`, `"fill_blank"`, `"essay"`.
+  - "question_text": nội dung câu hỏi rõ ràng (nếu `"fill_blank"` phải có chỗ trống `____`).
+  - "options": mảng đúng 4 lựa chọn nếu `"question_type"` là `"mcq"`, ngược lại là mảng rỗng `[]`.
+  - "correct_answer":
+    - Với `"mcq"`: NGUYÊN VĂN 1 trong 4 lựa chọn trong `"options"`.
+    - Với `"fill_blank"`: CHỈ ghi đúng từ/cụm từ/công thức ngắn cần điền vào chỗ trống (không viết câu dài dòng).
+    - Với `"essay"`: đáp án chuẩn đầy đủ các ý chính cần có để đạt điểm tối đa.
+  - "explanation": giải thích ngắn gọn vì sao đáp án đúng hoặc tiêu chí chấm điểm.
+  - "concept": null
+
+=== NỘI DUNG TÀI LIỆU ===
+{context}
+=== HẾT TÀI LIỆU ===
+
+JSON:"""
+
+EXAM_OVERALL_REVIEW_PROMPT = r"""Bạn là giáo viên chấm thi giàu kinh nghiệm. Hãy viết nhận xét tổng quan ngắn gọn, khích lệ và thực tế bằng tiếng Việt (Markdown) cho bài thi thử vừa làm:
+- Tên đề thi: {title}
+- Tổng điểm: {score_10}/10 ({percent}%)
+- Chi tiết từng câu:
+{summary_lines}
+
+Trình bày ngắn gọn gồm 3 mục:
+1. **Đánh giá chung** (1–2 câu)
+2. **Điểm mạnh** (những kiến thức đã nắm tốt)
+3. **Cần cải thiện & Gợi ý ôn tập** (những câu sai/thiếu ý và cách khắc phục)
+
+Chỉ trả về nội dung Markdown tiếng Việt (không thẻ <think>):"""
+
+
+def _normalize_answer_text(text: str, *, strip_accents: bool = False) -> str:
+    s = (text or "").strip().lower()
+    s = _re.sub(r"[`*$*_\"'“”‘’.,;:!?()\[\]{}]", " ", s)
+    s = _re.sub(r"\s+", " ", s).strip()
+    if strip_accents:
+        s = "".join(
+            ch for ch in _unicodedata.normalize("NFD", s) if _unicodedata.category(ch) != "Mn"
+        )
+        s = s.replace("đ", "d")
+    return s
+
+
+def is_fair_exact_match(user_answer: str, model_answer: str, question_type: str = "fill_blank") -> bool:
+    """Kiểm tra khớp chính xác công bằng (không phân biệt hoa/thường, dấu câu, khoảng trắng hoặc nhiều phương án tách bởi / | ;)."""
+    ua = _normalize_answer_text(user_answer)
+    if not ua:
+        return False
+    ua_no_acc = _normalize_answer_text(user_answer, strip_accents=True)
+
+    # Tách nhiều đáp án chấp nhận được nếu model_answer có dạng "Q-Learning / Học Q" hoặc "TCP | Transmission Control Protocol"
+    raw_candidates = [model_answer]
+    for sep in ("|", "/", ";", " hoặc "):
+        if sep in model_answer:
+            raw_candidates.extend(part.strip() for part in model_answer.split(sep) if part.strip())
+
+    # Với fill_blank: nếu đáp án chuẩn có phần giải thích mở ngoặc phía sau "Q-Learning (thuật toán...)" thì lấy phần cốt lõi trước dấu ( hoặc : hoặc -
+    if question_type == "fill_blank":
+        core = _re.split(r"[\(\:\-–—]", model_answer, maxsplit=1)[0].strip()
+        if core:
+            raw_candidates.append(core)
+
+    for cand in raw_candidates:
+        c_norm = _normalize_answer_text(cand)
+        if not c_norm:
+            continue
+        if ua == c_norm:
+            return True
+        c_no_acc = _normalize_answer_text(cand, strip_accents=True)
+        if ua_no_acc and ua_no_acc == c_no_acc:
+            return True
+        # Nếu là fill_blank và câu trả lời người dùng nằm gọn đúng cụm từ chuẩn (không dư thừa sai lệch)
+        if question_type == "fill_blank" and len(c_norm) >= 2 and (ua == c_norm or f" {c_norm} " in f" {ua} "):
+            if len(ua) <= len(c_norm) + 25:
+                return True
+    return False
+
+
+async def _grade_single_open_answer(
+    *,
+    prompt: str,
+    model_answer: str,
+    user_answer: str,
+    question_type: str = "short_answer",
+    ai: Optional[AIService] = None,
+) -> Dict[str, Any]:
+    """Chấm điểm công bằng 0–10 cho câu điền khuyết / tự luận: đúng từ/ý chuẩn chắc chắn 10/10."""
+    from app.ai.stream_utils import strip_orphan_think_tags
+
+    if not (user_answer or "").strip():
+        return {
+            "score": 0.0,
+            "is_correct": False,
+            "feedback": f"Bạn chưa điền câu trả lời. **Đáp án chuẩn:** {model_answer}",
+        }
+
+    # 1. Đường nhanh công bằng: khớp chính xác đáp án chuẩn → CHẮC CHẮN 10/10, không để LLM trừ điểm vô lý!
+    if is_fair_exact_match(user_answer, model_answer, question_type=question_type):
+        return {
+            "score": 10.0,
+            "is_correct": True,
+            "feedback": f"**Chính xác tuyệt đối (10/10)!** Câu trả lời của bạn trùng khớp với đáp án chuẩn (`{model_answer}`).",
+        }
+
+    # 2. Chấm bằng AI theo thang công bằng
+    svc = ai or AIService()
+    provider = svc.get_llm_provider()
+    raw = await provider.generate(
+        EXERCISE_GRADE_PROMPT.format(
+            prompt=prompt,
+            model_answer=model_answer,
+            user_answer=user_answer,
+            question_type="Điền khuyết" if question_type == "fill_blank" else "Tự luận",
+        )
+    )
+    try:
+        parsed = parse_llm_json(raw)
+        score = round(max(0.0, min(10.0, float(parsed.get("score", 0)))), 1)
+        is_ok = bool(parsed.get("is_correct", score >= 7.0))
+        fb = strip_orphan_think_tags(str(parsed.get("feedback") or "")).strip()
+        return {"score": score, "is_correct": is_ok, "feedback": fb or f"Đáp án chuẩn: {model_answer}"}
+    except Exception:
+        clean_raw = strip_orphan_think_tags(raw).strip()
+        return {"score": 7.0, "is_correct": True, "feedback": clean_raw or f"Đáp án chuẩn: {model_answer}"}
+
+
 class MockExamRequest(BaseModel):
     conversation_id: str = Field(..., min_length=1, max_length=64)
-    num_questions: int = Field(10, ge=5, le=20)
+    num_questions: int = Field(10, ge=3, le=20)
     difficulty: Literal["easy", "medium", "hard"] = "medium"
     duration_minutes: int = Field(15, ge=3, le=120)
+    exam_type: Literal["mcq", "fill_blank", "essay", "mixed"] = "mcq"
 
 
-@router.post("/mock-exam/generate", summary="Tạo đề thi thử (Mock Exam) có giới hạn thời gian")
+class MockExamGradeItem(BaseModel):
+    question_id: str
+    question_type: Literal["mcq", "fill_blank", "essay"] = "mcq"
+    question_text: str
+    correct_answer: str = ""
+    explanation: Optional[str] = None
+    user_answer: str = ""
+
+
+class MockExamGradeRequest(BaseModel):
+    quiz_id: Optional[str] = None
+    conversation_id: str = Field(..., min_length=1, max_length=64)
+    title: str = "Bài thi thử"
+    duration_seconds: int = Field(60, ge=0, le=86400)
+    items: List[MockExamGradeItem] = Field(..., min_length=1, max_length=30)
+
+
+@router.post("/mock-exam/generate", summary="Tạo đề thi thử đa dạng (Trắc nghiệm / Điền khuyết / Tự luận / Kết hợp)")
 async def generate_mock_exam(
     data: MockExamRequest,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    quiz = await quiz_service.generate_quiz(
-        db, current_user.id, data.conversation_id, None, data.num_questions, data.difficulty
+    if data.exam_type == "mcq":
+        quiz = await quiz_service.generate_quiz(
+            db, current_user.id, data.conversation_id, None, data.num_questions, data.difficulty
+        )
+        return {
+            "quiz_id": str(quiz.id),
+            "title": f"Thi thử ({_EXAM_TYPE_LABELS['mcq']}) — {quiz.title}",
+            "difficulty": quiz.difficulty,
+            "exam_type": "mcq",
+            "duration_minutes": data.duration_minutes,
+            "questions": [
+                {
+                    "id": str(q.id),
+                    "question_type": "mcq",
+                    "question_text": q.question_text,
+                    "options": q.options or [],
+                    "correct_answer": q.correct_answer,
+                    "explanation": q.explanation,
+                }
+                for q in quiz.questions
+            ],
+        }
+
+    # Tạo đề điền khuyết, tự luận hoặc kết hợp nhiều dạng
+    docs = await _ready_docs(db, current_user.id, data.conversation_id)
+    if not docs:
+        raise HTTPException(
+            status_code=400,
+            detail="Không gian / đoạn chat này chưa có tài liệu đã duyệt và sẵn sàng để tạo đề thi thử.",
+        )
+
+    type_instructions = {
+        "fill_blank": "Tất cả câu hỏi đều là dạng ĐIỀN KHUYẾT (`question_type`: `\"fill_blank\"`, có chỗ trống `____`, `options`: `[]`, `correct_answer` chỉ ghi từ/cụm từ ngắn cần điền).",
+        "essay": "Tất cả câu hỏi đều là dạng TỰ LUẬN (`question_type`: `\"essay\"`, `options`: `[]`, `correct_answer` ghi rõ các ý chính chuẩn để chấm điểm).",
+        "mixed": (
+            "KẾT HỢP ĐA DẠNG cả 3 kiểu trong cùng đề thi: khoảng 40% trắc nghiệm (`\"mcq\"`, đủ 4 `options`), "
+            "30% điền khuyết (`\"fill_blank\"`, có `____`, `options`: `[]`), và 30% tự luận (`\"essay\"`, `options`: `[]`)."
+        ),
+    }
+
+    ai = AIService()
+    chunks = await ai.retrieve_across_documents(
+        docs, "các khái niệm, định nghĩa, công thức và nội dung trọng tâm để ra đề thi", total_k=14
     )
+    if not chunks:
+        raise HTTPException(status_code=404, detail="Không tìm thấy nội dung trong tài liệu.")
+
+    parsed_questions: List[Dict[str, Any]] = []
+    last_err: Optional[Exception] = None
+    for _ in range(2):
+        raw = await ai.generate_with_context(
+            MOCK_EXAM_MULTI_PROMPT,
+            chunks,
+            num_questions=data.num_questions,
+            difficulty=data.difficulty,
+            exam_type_instruction=type_instructions[data.exam_type],
+        )
+        try:
+            items = parse_llm_json(raw)
+            if isinstance(items, dict):
+                items = items.get("questions") or next((v for v in items.values() if isinstance(v, list)), [])
+            valid_list: List[Dict[str, Any]] = []
+            for idx, it in enumerate(items or [], 1):
+                if not isinstance(it, dict) or not it.get("question_text"):
+                    continue
+                qtype = str(it.get("question_type") or data.exam_type).lower().strip()
+                if qtype not in ("mcq", "fill_blank", "essay"):
+                    qtype = "mcq" if (it.get("options") and len(it.get("options")) >= 2) else (
+                        "essay" if data.exam_type == "essay" else "fill_blank"
+                    )
+                opts = [str(o).strip() for o in (it.get("options") or []) if str(o).strip()] if qtype == "mcq" else []
+                if qtype == "mcq" and len(opts) < 2:
+                    qtype = "fill_blank"
+                    opts = []
+                corr = str(it.get("correct_answer") or it.get("model_answer") or "").strip()
+                if qtype == "mcq" and corr not in opts and opts:
+                    # Khớp lại đáp án A/B/C/D nếu model trả chữ cái
+                    letter_map = {"a": 0, "b": 1, "c": 2, "d": 3}
+                    li = letter_map.get(corr.lower().rstrip(".)"))
+                    corr = opts[li] if (li is not None and li < len(opts)) else opts[0]
+                valid_list.append(
+                    {
+                        "id": str(uuid.uuid4()),
+                        "question_type": qtype,
+                        "question_text": str(it["question_text"]).strip(),
+                        "options": opts,
+                        "correct_answer": corr,
+                        "explanation": str(it.get("explanation") or "").strip() or None,
+                    }
+                )
+            if valid_list:
+                parsed_questions = valid_list[: data.num_questions]
+                last_err = None
+                break
+        except Exception as exc:
+            last_err = exc
+
+    if not parsed_questions:
+        raise HTTPException(
+            status_code=502,
+            detail=f"AI không tạo được đề thi thử hợp lệ, hãy thử lại. ({str(last_err or '')[:100]})",
+        )
+
+    # Lưu Quiz vào DB để có thể ghi nhận QuizAttempt vào Tiến độ học tập
+    from app.models.study_content import QuizQuestion
+
+    ws_id = await workspace_service.validate_conversation_workspace(
+        db, current_user.id, workspace_id=None, conversation_id=data.conversation_id
+    )
+    quiz_title = f"Thi thử ({_EXAM_TYPE_LABELS[data.exam_type]}) — {docs[0].title if len(docs) == 1 else f'{len(docs)} tài liệu'}"[:255]
+    quiz = Quiz(
+        user_id=current_user.id,
+        conversation_id=data.conversation_id,
+        workspace_id=ws_id,
+        document_id=docs[0].id if len(docs) == 1 else None,
+        title=quiz_title,
+        difficulty=data.difficulty,
+        questions=[
+            QuizQuestion(
+                question_text=q["question_text"],
+                question_type=q["question_type"].upper(),
+                options=q["options"] or None,
+                correct_answer=q["correct_answer"],
+                explanation=q["explanation"],
+            )
+            for q in parsed_questions
+        ],
+    )
+    db.add(quiz)
+    await db.commit()
+    await db.refresh(quiz, attribute_names=["questions"])
+
     return {
         "quiz_id": str(quiz.id),
-        "title": f"Thi thử — {quiz.title}",
+        "title": quiz.title,
         "difficulty": quiz.difficulty,
+        "exam_type": data.exam_type,
         "duration_minutes": data.duration_minutes,
         "questions": [
             {
-                "id": str(q.id),
-                "question_text": q.question_text,
-                "options": q.options or [],
-                "correct_answer": q.correct_answer,
-                "explanation": q.explanation,
+                "id": str(q_row.id),
+                "question_type": (q_row.question_type or "MCQ").lower(),
+                "question_text": q_row.question_text,
+                "options": q_row.options or [],
+                "correct_answer": q_row.correct_answer,
+                "explanation": q_row.explanation,
             }
-            for q in quiz.questions
+            for q_row in quiz.questions
         ],
+    }
+
+
+@router.post("/mock-exam/grade", summary="AI chấm điểm toàn bộ bài thi thử (MCQ/Điền khuyết/Tự luận) & viết nhận xét tổng quan")
+async def grade_mock_exam(
+    data: MockExamGradeRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    from app.ai.stream_utils import strip_orphan_think_tags
+    from app.schemas.progress import QuizAttemptCreate
+    from app.services import progress_service
+
+    ai = AIService()
+    item_results: List[Dict[str, Any]] = []
+    total_points = 0.0
+    correct_count = 0
+
+    for idx, it in enumerate(data.items, 1):
+        qtype = it.question_type
+        if qtype == "mcq":
+            is_ok = bool(it.user_answer.strip()) and (
+                it.user_answer.strip() == it.correct_answer.strip()
+                or is_fair_exact_match(it.user_answer, it.correct_answer, question_type="mcq")
+            )
+            score = 10.0 if is_ok else 0.0
+            fb = (
+                "Chính xác!"
+                if is_ok
+                else f"Chưa đúng. **Đáp án đúng:** {it.correct_answer}"
+                + (f"\n\n{it.explanation}" if it.explanation else "")
+            )
+        else:
+            graded = await _grade_single_open_answer(
+                prompt=it.question_text,
+                model_answer=it.correct_answer,
+                user_answer=it.user_answer,
+                question_type=qtype,
+                ai=ai,
+            )
+            score = graded["score"]
+            is_ok = graded["is_correct"]
+            fb = graded["feedback"]
+
+        total_points += score
+        if is_ok:
+            correct_count += 1
+        item_results.append(
+            {
+                "question_id": it.question_id,
+                "question_type": qtype,
+                "score": score,
+                "is_correct": is_ok,
+                "feedback": fb,
+                "correct_answer": it.correct_answer,
+            }
+        )
+
+    n = max(1, len(data.items))
+    avg_score_10 = round(total_points / n, 1)
+    percent = round((total_points / (n * 10.0)) * 100)
+
+    # Tạo nhận xét tổng quan bằng AI
+    summary_lines = "\n".join(
+        f"- Câu {i + 1} ({r['question_type']}): {r['score']}/10 — {data.items[i].question_text[:90]}"
+        for i, r in enumerate(item_results)
+    )
+    overall_review = ""
+    try:
+        provider = ai.get_llm_provider()
+        raw_rev = await provider.generate(
+            EXAM_OVERALL_REVIEW_PROMPT.format(
+                title=data.title,
+                score_10=avg_score_10,
+                percent=percent,
+                summary_lines=summary_lines,
+            )
+        )
+        overall_review = strip_orphan_think_tags(raw_rev).strip()
+    except Exception:
+        overall_review = (
+            f"Bạn đạt **{avg_score_10}/10 ({percent}%)** với **{correct_count}/{n}** câu đạt yêu cầu. "
+            "Hãy xem lại giải thích chi tiết ở các câu chưa đạt điểm tối đa để củng cố kiến thức."
+        )
+
+    # Ghi nhận lượt thi vào Progress (QuizAttempt)
+    if data.quiz_id:
+        try:
+            q_uuid = uuid.UUID(data.quiz_id)
+            answers_map = {it.question_id: it.user_answer for it in data.items}
+            await progress_service.record_quiz_attempt(
+                db,
+                current_user.id,
+                QuizAttemptCreate(
+                    quiz_id=q_uuid,
+                    score=correct_count,
+                    total_questions=n,
+                    answers=answers_map,
+                    duration_seconds=data.duration_seconds,
+                ),
+            )
+        except Exception:
+            logger.warning("Không lưu được QuizAttempt cho Mock Exam %s", data.quiz_id)
+
+    return {
+        "score_10": avg_score_10,
+        "percent": percent,
+        "correct_count": correct_count,
+        "total_questions": n,
+        "overall_review": overall_review,
+        "results": item_results,
     }
 
 
@@ -609,7 +1011,7 @@ CHỈ trả về một mảng JSON hợp lệ:
     "prompt": "Đề bài rõ ràng (nếu fill_blank hãy dùng chỗ trống ____)",
     "concept": null,
     "hints": ["Gợi ý 1 (nhẹ, định hướng)", "Gợi ý 2 (sát lời giải hơn)"],
-    "model_answer": "Đáp án chuẩn chi tiết từng bước (LaTeX nếu có toán)"
+    "model_answer": "Nếu fill_blank: CHỈ ghi đúng từ/cụm từ ngắn cần điền. Nếu short_answer: đáp án chuẩn rõ ràng (LaTeX nếu có toán)"
   }}
 ]
 
@@ -622,14 +1024,20 @@ Quy tắc gắn nhãn `concept`:
 
 JSON:"""
 
-EXERCISE_GRADE_PROMPT = r"""Bạn là giáo sư chấm bài tập tương tác bằng tiếng Việt (công thức toán dùng LaTeX `$...$`).
+EXERCISE_GRADE_PROMPT = r"""Bạn là giáo viên chấm bài tập tương tác CÔNG BẰNG, khách quan bằng tiếng Việt (công thức toán dùng LaTeX `$...$`).
+Loại câu hỏi: {question_type}
 Đề bài: {prompt}
 Đáp án chuẩn: {model_answer}
 Câu trả lời của người học: {user_answer}
 
-Hãy chấm điểm công bằng (0–10), chỉ rõ phần đúng, phần sai/thiếu và hướng dẫn sửa chi tiết từng bước.
+Nguyên tắc chấm điểm CÔNG BẰNG (BẮT BUỘC):
+- Nếu người học điền ĐÚNG từ/thuật ngữ/công thức hoặc nêu đúng toàn bộ ý cốt lõi của đáp án chuẩn (dù viết ngắn gọn hay diễn đạt khác từ đồng nghĩa) → **BẮT BUỘC chấm 10.0 điểm** (`"is_correct": true`), TUYỆT ĐỐI KHÔNG tự ý trừ điểm vì viết ngắn!
+- Nếu đúng phần lớn ý chính nhưng thiếu 1 chi tiết phụ → chấm 7.5–9.0 điểm (`"is_correct": true`).
+- Nếu chỉ đúng một phần nhỏ → chấm 4.0–6.5 điểm (`"is_correct": false`).
+- Nếu sai hoàn toàn hoặc lạc đề → chấm 0.0–3.0 điểm (`"is_correct": false`).
+
 CHỈ trả về JSON hợp lệ:
-{{"score": 8.5, "is_correct": true, "feedback": "Nhận xét chi tiết bằng Markdown & LaTeX..."}}"""
+{{"score": 10.0, "is_correct": true, "feedback": "Nhận xét ngắn gọn, công bằng bằng Markdown & LaTeX..."}}"""
 
 
 class ExerciseGenerateRequest(BaseModel):
@@ -642,9 +1050,24 @@ class ExerciseGradeRequest(BaseModel):
     prompt: str
     model_answer: str
     user_answer: str = Field(..., min_length=1)
+    type: Literal["fill_blank", "short_answer"] = "short_answer"
     conversation_id: Optional[str] = Field(None, max_length=64)
     exercise_id: Optional[str] = Field(None, max_length=64)
     concept: Optional[str] = Field(None, max_length=255)
+
+
+class ExerciseBatchItem(BaseModel):
+    exercise_id: str
+    type: Literal["fill_blank", "short_answer"] = "short_answer"
+    prompt: str
+    model_answer: str
+    user_answer: str = ""
+    concept: Optional[str] = None
+
+
+class ExerciseBatchGradeRequest(BaseModel):
+    conversation_id: Optional[str] = Field(None, max_length=64)
+    items: List[ExerciseBatchItem] = Field(..., min_length=1, max_length=20)
 
 
 @router.post("/exercises/generate", summary="Tạo bài tập tương tác (điền khuyết & tự luận có gợi ý)")
@@ -698,30 +1121,18 @@ async def generate_exercises(
     return {"exercises": exercises}
 
 
-@router.post("/exercises/grade", summary="AI chấm điểm & nhận xét bài làm tương tác")
+@router.post("/exercises/grade", summary="AI chấm điểm công bằng & nhận xét 1 bài tập tương tác")
 async def grade_exercise(
     data: ExerciseGradeRequest,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    ai = AIService()
-    provider = ai.get_llm_provider()
-    raw = await provider.generate(
-        EXERCISE_GRADE_PROMPT.format(
-            prompt=data.prompt,
-            model_answer=data.model_answer,
-            user_answer=data.user_answer,
-        )
+    result = await _grade_single_open_answer(
+        prompt=data.prompt,
+        model_answer=data.model_answer,
+        user_answer=data.user_answer,
+        question_type=data.type,
     )
-    try:
-        parsed = parse_llm_json(raw)
-        result = {
-            "score": float(parsed.get("score", 0)),
-            "is_correct": bool(parsed.get("is_correct", False)),
-            "feedback": str(parsed.get("feedback") or ""),
-        }
-    except Exception:
-        result = {"score": 7.0, "is_correct": True, "feedback": raw}
 
     # Cập nhật BKT nếu có concept + conversation_id và BKT_ENABLED=True (lỗi BKT không làm hỏng chấm bài)
     try:
@@ -746,6 +1157,76 @@ async def grade_exercise(
         logger.exception("BKT exercise observation failed")
 
     return result
+
+
+@router.post("/exercises/grade-batch", summary="Chấm toàn bộ bài tập tương tác khi người học hoàn thành xong")
+async def grade_exercises_batch(
+    data: ExerciseBatchGradeRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    from app.config import settings
+    from app.services import bkt_service
+
+    ai = AIService()
+    ws_id = None
+    if settings.BKT_ENABLED and data.conversation_id:
+        try:
+            ws_id = await workspace_service.validate_conversation_workspace(
+                db, current_user.id, workspace_id=None, conversation_id=data.conversation_id
+            )
+        except Exception:
+            ws_id = None
+
+    results: List[Dict[str, Any]] = []
+    total_score = 0.0
+    correct_count = 0
+
+    for item in data.items:
+        graded = await _grade_single_open_answer(
+            prompt=item.prompt,
+            model_answer=item.model_answer,
+            user_answer=item.user_answer,
+            question_type=item.type,
+            ai=ai,
+        )
+        total_score += graded["score"]
+        if graded["is_correct"]:
+            correct_count += 1
+        results.append(
+            {
+                "exercise_id": item.exercise_id,
+                "score": graded["score"],
+                "is_correct": graded["is_correct"],
+                "feedback": graded["feedback"],
+                "model_answer": item.model_answer,
+            }
+        )
+        if settings.BKT_ENABLED and item.concept and ws_id:
+            try:
+                await bkt_service.record_bkt_observation(
+                    db=db,
+                    user_id=current_user.id,
+                    workspace_id=ws_id,
+                    raw_concept=item.concept,
+                    correct=(graded["score"] >= settings.BKT_EXERCISE_PASS_SCORE),
+                    item_type="exercise",
+                    item_key=item.exercise_id,
+                    question_type="OPEN",
+                )
+            except Exception:
+                pass
+
+    n = max(1, len(data.items))
+    avg_10 = round(total_score / n, 1)
+    percent = round((total_score / (n * 10.0)) * 100)
+    return {
+        "avg_score_10": avg_10,
+        "percent": percent,
+        "correct_count": correct_count,
+        "total_exercises": n,
+        "results": results,
+    }
 
 
 # ═════════════════════════ 6. SMART NOTES ═════════════════════════

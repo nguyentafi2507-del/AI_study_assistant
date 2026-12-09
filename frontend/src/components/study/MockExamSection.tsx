@@ -1,15 +1,32 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Clock, Loader2, Timer } from "lucide-react";
-import { useGenerateMockExam, type MockExamData } from "@/hooks/useAdaptive";
-import { useSubmitQuizAttempt } from "@/hooks/useProgress";
+import { Award, Clock, Loader2, Sparkles, Timer } from "lucide-react";
+import {
+  useGenerateMockExam,
+  useGradeMockExam,
+  type MockExamData,
+  type MockExamGradeResponse,
+} from "@/hooks/useAdaptive";
 import { Markdown } from "@/components/study/Markdown";
 
 const inputStyle = {
   background: "var(--bg-elevated)",
   border: "1px solid var(--border-default)",
   color: "var(--text-primary)",
+};
+
+const EXAM_TYPES = [
+  { id: "mcq", label: "Trắc nghiệm (4 chọn 1)" },
+  { id: "fill_blank", label: "Điền khuyết" },
+  { id: "essay", label: "Tự luận" },
+  { id: "mixed", label: "Kết hợp tất cả (Trắc nghiệm + Điền khuyết + Tự luận)" },
+] as const;
+
+const QTYPE_BADGE: Record<string, { label: string; color: string; bg: string }> = {
+  mcq: { label: "Trắc nghiệm", color: "#c4b5fd", bg: "rgba(139,92,246,0.18)" },
+  fill_blank: { label: "Điền khuyết", color: "#38bdf8", bg: "rgba(56,189,248,0.18)" },
+  essay: { label: "Tự luận", color: "#fbbf24", bg: "rgba(251,191,36,0.18)" },
 };
 
 function formatClock(seconds: number): string {
@@ -20,28 +37,39 @@ function formatClock(seconds: number): string {
 
 export function MockExamSection({ chatId }: { chatId: string }) {
   const genExam = useGenerateMockExam(chatId);
-  const submitAttempt = useSubmitQuizAttempt();
-  const [examCount, setExamCount] = useState(10);
+  const gradeExam = useGradeMockExam(chatId);
+  const [examCount, setExamCount] = useState(6);
   const [examDiff, setExamDiff] = useState<"easy" | "medium" | "hard">("medium");
+  const [examType, setExamType] = useState<"mcq" | "fill_blank" | "essay" | "mixed">("mixed");
   const [examMinutes, setExamMinutes] = useState(15);
   const [exam, setExam] = useState<MockExamData | null>(null);
   const [examAnswers, setExamAnswers] = useState<Record<string, string>>({});
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [examSubmitted, setExamSubmitted] = useState(false);
+  const [gradeResult, setGradeResult] = useState<MockExamGradeResponse | null>(null);
 
   const finishExam = () => {
-    if (!exam || examSubmitted) return;
+    if (!exam || examSubmitted || gradeExam.isPending) return;
     setExamSubmitted(true);
-    const total = exam.questions.length;
-    const score = exam.questions.filter((q) => examAnswers[q.id] === q.correct_answer).length;
-    const elapsed = exam.duration_minutes * 60 - secondsLeft;
-    submitAttempt.mutate({
-      quiz_id: exam.quiz_id,
-      score,
-      total_questions: total,
-      answers: examAnswers,
-      duration_seconds: Math.max(1, elapsed),
-    });
+    const elapsed = Math.max(1, exam.duration_minutes * 60 - secondsLeft);
+    gradeExam.mutate(
+      {
+        quiz_id: exam.quiz_id,
+        title: exam.title,
+        duration_seconds: elapsed,
+        items: exam.questions.map((q) => ({
+          question_id: q.id,
+          question_type: q.question_type || (q.options?.length ? "mcq" : "essay"),
+          question_text: q.question_text,
+          correct_answer: q.correct_answer,
+          explanation: q.explanation,
+          user_answer: examAnswers[q.id] || "",
+        })),
+      },
+      {
+        onSuccess: (res) => setGradeResult(res),
+      }
+    );
   };
 
   useEffect(() => {
@@ -57,17 +85,29 @@ export function MockExamSection({ chatId }: { chatId: string }) {
 
   const startMockExam = () => {
     genExam.mutate(
-      { num_questions: examCount, difficulty: examDiff, duration_minutes: examMinutes },
+      {
+        num_questions: examCount,
+        difficulty: examDiff,
+        duration_minutes: examMinutes,
+        exam_type: examType,
+      },
       {
         onSuccess: (created) => {
           setExam(created);
           setExamAnswers({});
           setExamSubmitted(false);
+          setGradeResult(null);
           setSecondsLeft(created.duration_minutes * 60);
         },
       }
     );
   };
+
+  const answeredCount = exam
+    ? exam.questions.filter((q) => (examAnswers[q.id] || "").trim().length > 0).length
+    : 0;
+
+  const resultById = new Map((gradeResult?.results ?? []).map((r) => [r.question_id, r]));
 
   return (
     <div className="space-y-5">
@@ -78,18 +118,33 @@ export function MockExamSection({ chatId }: { chatId: string }) {
               Thiết lập phòng thi thử bấm giờ (Mock Exam)
             </h2>
             <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>
-              Đề thi có đồng hồ đếm ngược, khóa đáp án trong lúc làm bài và tự động nộp khi hết giờ.
+              Hỗ trợ đa dạng kiểu đề (Trắc nghiệm, Điền khuyết, Tự luận hoặc Kết hợp). Sau khi nộp bài, AI sẽ chấm điểm chi tiết từng câu và viết nhận xét tổng quan.
             </p>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <label className="text-xs lg:col-span-2" style={{ color: "var(--text-secondary)" }}>
+              Kiểu đề thi
+              <select
+                value={examType}
+                onChange={(e) => setExamType(e.target.value as "mcq" | "fill_blank" | "essay" | "mixed")}
+                className="mt-1 w-full px-3 py-2.5 rounded-xl text-sm"
+                style={inputStyle}
+              >
+                {EXAM_TYPES.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </label>
             <label className="text-xs" style={{ color: "var(--text-secondary)" }}>
-              Số câu hỏi (5–20)
+              Số câu hỏi (3–20)
               <input
                 type="number"
-                min={5}
+                min={3}
                 max={20}
                 value={examCount}
-                onChange={(e) => setExamCount(Math.min(20, Math.max(5, Number(e.target.value) || 10)))}
+                onChange={(e) => setExamCount(Math.min(20, Math.max(3, Number(e.target.value) || 6)))}
                 className="mt-1 w-full px-3 py-2.5 rounded-xl text-sm"
                 style={inputStyle}
               />
@@ -133,13 +188,13 @@ export function MockExamSection({ chatId }: { chatId: string }) {
         </div>
       ) : (
         <div className="space-y-4">
-          <div className="card-night p-4 flex items-center justify-between sticky top-0 z-10">
+          <div className="card-night p-4 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-10">
             <div>
               <p className="font-bold text-sm" style={{ color: "var(--text-primary)" }}>
                 {exam.title}
               </p>
               <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                Đã trả lời {Object.keys(examAnswers).length}/{exam.questions.length} câu
+                Đã trả lời {answeredCount}/{exam.questions.length} câu
               </p>
             </div>
             <div className="flex items-center gap-3">
@@ -156,16 +211,22 @@ export function MockExamSection({ chatId }: { chatId: string }) {
               {!examSubmitted ? (
                 <button
                   type="button"
+                  disabled={gradeExam.isPending}
                   onClick={finishExam}
-                  className="px-4 py-1.5 rounded-xl text-xs font-semibold text-white cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-semibold text-white cursor-pointer disabled:opacity-60"
                   style={{ background: "linear-gradient(135deg, #22c55e, #16a34a)" }}
                 >
-                  Nộp bài thi
+                  <Sparkles size={13} />
+                  Nộp bài &amp; Chấm điểm AI
                 </button>
               ) : (
                 <button
                   type="button"
-                  onClick={() => setExam(null)}
+                  onClick={() => {
+                    setExam(null);
+                    setGradeResult(null);
+                    setExamSubmitted(false);
+                  }}
                   className="px-4 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
                   style={{ background: "var(--bg-elevated)", color: "var(--text-primary)" }}
                 >
@@ -175,66 +236,155 @@ export function MockExamSection({ chatId }: { chatId: string }) {
             </div>
           </div>
 
-          {examSubmitted && (
-            <div className="card-night p-5 text-center">
-              <p className="text-2xl font-bold" style={{ color: "#4ade80" }}>
-                Kết quả:{" "}
-                {exam.questions.filter((q) => examAnswers[q.id] === q.correct_answer).length}/
-                {exam.questions.length} câu đúng (
-                {Math.round(
-                  (exam.questions.filter((q) => examAnswers[q.id] === q.correct_answer).length /
-                    Math.max(1, exam.questions.length)) *
-                    100
-                )}
-                %)
-              </p>
+          {examSubmitted && gradeExam.isPending && (
+            <div className="card-night p-6 flex items-center justify-center gap-3 text-sm" style={{ color: "#c4b5fd" }}>
+              <Loader2 size={18} className="animate-spin" />
+              <span>AI đang chấm điểm từng câu và tổng hợp nhận xét bài thi của bạn...</span>
             </div>
           )}
 
-          {exam.questions.map((q, idx) => (
-            <div key={q.id} className="card-night p-5 space-y-3">
-              <div className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-                <span>Câu {idx + 1}: </span>
-                <Markdown inline content={q.question_text} />
+          {gradeResult && (
+            <div className="card-night p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div
+                    className="w-12 h-12 rounded-2xl flex items-center justify-center"
+                    style={{ background: "rgba(34,197,94,0.16)", border: "1px solid rgba(74,222,128,0.4)" }}
+                  >
+                    <Award size={22} color="#4ade80" />
+                  </div>
+                  <div>
+                    <p className="text-xs uppercase tracking-wider font-semibold" style={{ color: "var(--text-muted)" }}>
+                      Kết quả bài thi thử
+                    </p>
+                    <p className="text-2xl font-bold" style={{ color: gradeResult.percent >= 70 ? "#4ade80" : "#fbbf24" }}>
+                      {gradeResult.score_10}/10 ({gradeResult.percent}%) · {gradeResult.correct_count}/{gradeResult.total_questions} câu đạt
+                    </p>
+                  </div>
+                </div>
               </div>
-              <div className="space-y-2">
-                {q.options.map((opt) => {
-                  const chosen = examAnswers[q.id] === opt;
-                  const isCorrect = opt === q.correct_answer;
-                  let bg = "rgba(13,13,38,0.6)";
-                  let border = "var(--border-subtle)";
-                  if (examSubmitted && isCorrect) {
-                    bg = "rgba(34,197,94,0.18)";
-                    border = "rgba(34,197,94,0.6)";
-                  } else if (examSubmitted && chosen && !isCorrect) {
-                    bg = "rgba(239,68,68,0.18)";
-                    border = "rgba(239,68,68,0.6)";
-                  } else if (chosen) {
-                    bg = "rgba(109,94,252,0.24)";
-                    border = "rgba(160,140,255,0.6)";
-                  }
-                  return (
-                    <button
-                      key={opt}
-                      type="button"
-                      disabled={examSubmitted}
-                      onClick={() => setExamAnswers((a) => ({ ...a, [q.id]: opt }))}
-                      className="w-full text-left px-3.5 py-2.5 rounded-xl text-sm transition cursor-pointer"
-                      style={{ background: bg, border: `1px solid ${border}`, color: "var(--text-primary)" }}
-                    >
-                      <Markdown inline content={opt} />
-                    </button>
-                  );
-                })}
-              </div>
-              {examSubmitted && q.explanation && (
-                <div className="text-xs pt-1" style={{ color: "var(--text-secondary)" }}>
-                  <span>Giải thích: </span>
-                  <Markdown inline content={q.explanation} />
+
+              {gradeResult.overall_review && (
+                <div
+                  className="p-4 rounded-xl text-sm space-y-1.5"
+                  style={{
+                    background: "rgba(109,94,252,0.10)",
+                    border: "1px solid rgba(160,140,255,0.32)",
+                  }}
+                >
+                  <p className="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5" style={{ color: "#c4b5fd" }}>
+                    <Sparkles size={13} />
+                    Nhận xét tổng quan từ AI
+                  </p>
+                  <Markdown content={gradeResult.overall_review} />
                 </div>
               )}
             </div>
-          ))}
+          )}
+
+          {exam.questions.map((q, idx) => {
+            const qtype = q.question_type || (q.options?.length ? "mcq" : "essay");
+            const badge = QTYPE_BADGE[qtype] || QTYPE_BADGE.mcq;
+            const graded = resultById.get(q.id);
+            return (
+              <div key={q.id} className="card-night p-5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full"
+                    style={{ background: badge.bg, color: badge.color }}
+                  >
+                    Câu {idx + 1} · {badge.label}
+                  </span>
+                  {graded && (
+                    <span
+                      className="text-xs font-bold px-2.5 py-0.5 rounded-lg"
+                      style={{
+                        background: graded.is_correct ? "rgba(34,197,94,0.16)" : "rgba(245,158,11,0.16)",
+                        color: graded.is_correct ? "#4ade80" : "#fbbf24",
+                      }}
+                    >
+                      {graded.score}/10 điểm
+                    </span>
+                  )}
+                </div>
+
+                <div className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
+                  <Markdown content={q.question_text} />
+                </div>
+
+                {qtype === "mcq" && q.options.length > 0 ? (
+                  <div className="space-y-2">
+                    {q.options.map((opt) => {
+                      const chosen = examAnswers[q.id] === opt;
+                      const isCorrect = opt === q.correct_answer;
+                      let bg = "rgba(13,13,38,0.6)";
+                      let border = "var(--border-subtle)";
+                      if (examSubmitted && isCorrect) {
+                        bg = "rgba(34,197,94,0.18)";
+                        border = "rgba(34,197,94,0.6)";
+                      } else if (examSubmitted && chosen && !isCorrect) {
+                        bg = "rgba(239,68,68,0.18)";
+                        border = "rgba(239,68,68,0.6)";
+                      } else if (chosen) {
+                        bg = "rgba(109,94,252,0.24)";
+                        border = "rgba(160,140,255,0.6)";
+                      }
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          disabled={examSubmitted}
+                          onClick={() => setExamAnswers((a) => ({ ...a, [q.id]: opt }))}
+                          className="w-full text-left px-3.5 py-2.5 rounded-xl text-sm transition cursor-pointer"
+                          style={{ background: bg, border: `1px solid ${border}`, color: "var(--text-primary)" }}
+                        >
+                          <Markdown inline content={opt} />
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : qtype === "fill_blank" ? (
+                  <input
+                    type="text"
+                    disabled={examSubmitted}
+                    value={examAnswers[q.id] || ""}
+                    onChange={(e) => setExamAnswers((a) => ({ ...a, [q.id]: e.target.value }))}
+                    placeholder="Điền từ / cụm từ / công thức vào chỗ trống..."
+                    className="w-full px-3.5 py-2.5 rounded-xl text-sm focus:outline-none disabled:opacity-75"
+                    style={inputStyle}
+                  />
+                ) : (
+                  <textarea
+                    rows={4}
+                    disabled={examSubmitted}
+                    value={examAnswers[q.id] || ""}
+                    onChange={(e) => setExamAnswers((a) => ({ ...a, [q.id]: e.target.value }))}
+                    placeholder="Trình bày câu trả lời tự luận của bạn..."
+                    className="w-full px-3.5 py-2.5 rounded-xl text-sm focus:outline-none disabled:opacity-75"
+                    style={inputStyle}
+                  />
+                )}
+
+                {graded && (
+                  <div
+                    className="p-3.5 rounded-xl text-xs space-y-1.5"
+                    style={{
+                      background: graded.is_correct ? "rgba(34,197,94,0.08)" : "rgba(245,158,11,0.08)",
+                      border: `1px solid ${graded.is_correct ? "rgba(34,197,94,0.32)" : "rgba(245,158,11,0.32)"}`,
+                    }}
+                  >
+                    <Markdown content={graded.feedback} />
+                    {qtype !== "mcq" && graded.correct_answer && (
+                      <div className="pt-1 border-t border-white/10" style={{ color: "var(--text-secondary)" }}>
+                        <strong style={{ color: "#c4b5fd" }}>Đáp án chuẩn: </strong>
+                        <Markdown inline content={graded.correct_answer} />
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

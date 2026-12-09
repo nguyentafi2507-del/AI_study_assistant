@@ -307,3 +307,117 @@ async def test_ai_planner_groups_by_goal_and_syncs_to_calendar_and_notifications
         assert any(n["type"] == "ai_plan" and "Ôn thi giữa kỳ RL" in n["title"] and n["url"] == "/workspace?tab=calendar" for n in notifs["items"])
 
     await engine.dispose()
+
+
+def test_fair_exact_match_always_awards_10_out_of_10():
+    """Điền đúng từ / cụm từ / phương án đồng nghĩa PHẢI được khớp 10/10, không bị chấm 8.5/10 vô lý."""
+    from app.api.v1.adaptive import is_fair_exact_match
+
+    assert is_fair_exact_match("Q-Learning", "Q-Learning", "fill_blank") is True
+    assert is_fair_exact_match("q-learning", "Q-Learning.", "fill_blank") is True
+    assert is_fair_exact_match("hoc tang cuong", "Học tăng cường", "fill_blank") is True
+    assert is_fair_exact_match("Học Q", "Q-Learning / Học Q", "fill_blank") is True
+    assert is_fair_exact_match("Bellman", "Bellman (phương trình quy hoạch động)", "fill_blank") is True
+    assert is_fair_exact_match("TCP", "TCP | Transmission Control Protocol", "fill_blank") is True
+    assert is_fair_exact_match("", "Q-Learning", "fill_blank") is False
+    assert is_fair_exact_match("UDP", "TCP", "fill_blank") is False
+
+
+@pytest.mark.asyncio
+async def test_mock_exam_mixed_grade_and_batch_exercises_fair_scoring():
+    """Kiểm thử chấm bài thi thử kết hợp (MCQ + Điền khuyết + Tự luận) & chấm toàn bộ bài tập tương tác."""
+    from app.api.v1.adaptive import (
+        ExerciseBatchGradeRequest,
+        ExerciseBatchItem,
+        MockExamGradeItem,
+        MockExamGradeRequest,
+        grade_exercises_batch,
+        grade_mock_exam,
+    )
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    Session = async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSession)
+
+    class _FakeGraderProvider:
+        async def generate(self, prompt: str) -> str:
+            if "nhận xét tổng quan" in prompt.lower():
+                return "Thinking...</think>\n\n**Đánh giá chung:** Bài làm rất tốt, nắm chắc nền tảng."
+            return '{"score": 9.0, "is_correct": true, "feedback": "Trình bày đủ ý chính, rõ ràng."}'
+
+    async with Session() as db:
+        user = User(email="exam_grader@moon.edu.vn", full_name="Exam Grader", hashed_password="x")
+        db.add(user)
+        await db.commit()
+
+        with patch("app.services.ai_service.AIService.get_llm_provider", return_value=_FakeGraderProvider()):
+            exam_res = await grade_mock_exam(
+                MockExamGradeRequest(
+                    conversation_id="conv-exam-1",
+                    title="Thi thử Kết hợp RL",
+                    duration_seconds=300,
+                    items=[
+                        MockExamGradeItem(
+                            question_id="q1",
+                            question_type="mcq",
+                            question_text="Q-Learning thuộc nhóm nào?",
+                            correct_answer="Off-policy",
+                            user_answer="Off-policy",
+                        ),
+                        MockExamGradeItem(
+                            question_id="q2",
+                            question_type="fill_blank",
+                            question_text="Hệ số chiết khấu ký hiệu là ____.",
+                            correct_answer="gamma",
+                            user_answer="Gamma",
+                        ),
+                        MockExamGradeItem(
+                            question_id="q3",
+                            question_type="essay",
+                            question_text="Trình bày cân bằng Exploration vs Exploitation.",
+                            correct_answer="Khám phá hành động mới và khai thác hành động tối ưu đã biết.",
+                            user_answer="Cần cân bằng thử hành động mới và tận dụng hành động tốt nhất.",
+                        ),
+                    ],
+                ),
+                db=db,
+                current_user=user,
+            )
+
+            assert exam_res["correct_count"] == 3
+            assert exam_res["results"][0]["score"] == 10.0  # MCQ đúng
+            assert exam_res["results"][1]["score"] == 10.0  # Điền khuyết đúng từ → 10/10!
+            assert exam_res["results"][2]["score"] == 9.0   # Tự luận AI chấm
+            assert "</think>" not in exam_res["overall_review"]
+            assert "Đánh giá chung" in exam_res["overall_review"]
+
+            batch_res = await grade_exercises_batch(
+                ExerciseBatchGradeRequest(
+                    conversation_id="conv-exam-1",
+                    items=[
+                        ExerciseBatchItem(
+                            exercise_id="ex1",
+                            type="fill_blank",
+                            prompt="Giao thức hướng kết nối là ____.",
+                            model_answer="TCP",
+                            user_answer="tcp",
+                        ),
+                        ExerciseBatchItem(
+                            exercise_id="ex2",
+                            type="fill_blank",
+                            prompt="Câu bỏ trống ____.",
+                            model_answer="UDP",
+                            user_answer="",
+                        ),
+                    ],
+                ),
+                db=db,
+                current_user=user,
+            )
+            assert batch_res["results"][0]["score"] == 10.0
+            assert batch_res["results"][0]["is_correct"] is True
+            assert batch_res["results"][1]["score"] == 0.0
+            assert batch_res["avg_score_10"] == 5.0
+
+    await engine.dispose()
