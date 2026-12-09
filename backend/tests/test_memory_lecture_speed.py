@@ -456,3 +456,24 @@ async def test_get_ready_documents_uses_workspace_id_for_unregistered_conversati
         assert [d.id for d in found_all] == [doc.id]
 
     await engine.dispose()
+
+
+def test_render_mindmap_svg_produces_valid_vector_diagram():
+    """Sơ đồ tư duy (Mermaid mindmap) phải vẽ được SVG vector hợp lệ để nhúng vào PDF."""
+    from app.services.export_service import _render_mindmap_svg
+
+    mm = (
+        "mindmap\n"
+        "  root((Reinforcement Learning))\n"
+        "    Model-Based\n"
+        "      MDP\n"
+        "      Value Iteration\n"
+        "    Model-Free\n"
+        "      TD Learning\n"
+        "      Q-Learning\n"
+    )
+    svg = _render_mindmap_svg(mm)
+    assert svg is not None
+    assert svg.startswith("<svg ") and svg.endswith("</svg>")
+    assert "Reinforcement Learning" in svg
+    assert "Q-Learning" in svg

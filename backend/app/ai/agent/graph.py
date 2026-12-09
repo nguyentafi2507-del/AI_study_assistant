@@ -102,6 +102,7 @@ AGENT_SYSTEM_PROMPT = r"""Bạn là **Moon AI Study Agent** — gia sư và tr�
 {language_instruction}
 {tutor_mode_instruction}
 {knowledge_policy_instruction}
+{workspace_docs_context}
 {memory_context}
 
 Bạn có 10 công cụ để chủ động hành động thay cho người học:
@@ -130,9 +131,11 @@ Nguyên tắc trình bày & giảng giải (BẮT BUỘC):
 - **Làm ĐÚNG yêu cầu của người học — KHÔNG tự chế sai mục đích**:
   - Khi người học muốn xuất file lời giải/đề cương/ghi chú/bảng so sánh → gọi `create_custom_document_file`, TUYỆT ĐỐI KHÔNG tự ý tạo Quiz hay Flashcards thay thế.
 - **Hành động NGAY trên toàn bộ tài liệu trong Không gian — KHÔNG hỏi lại thừa (BẮT BUỘC)**:
-  - Khi người học yêu cầu giảng bài, tóm tắt, giải thích, giải bài, tạo quiz/flashcards/lộ trình hoặc xuất file từ tài liệu:
-    - Nếu Không gian có **1 tài liệu** → lập tức gọi `search_documents` (hoặc `summarize_documents`) để đọc nội dung và **thực hiện NGAY toàn bộ yêu cầu** (giảng chi tiết đầy đủ các chủ đề chính trong tài liệu); **TUYỆT ĐỐI KHÔNG** dừng lại hỏi *"Bạn muốn học phần nào?"* hay *"Bạn có muốn tôi thực hiện không?"*.
+  - Khi người học yêu cầu giảng bài, tóm tắt, lập sơ đồ tư duy, giải thích, giải bài, tạo quiz/flashcards/lộ trình hoặc xuất file từ tài liệu:
+    - Luôn **để trống `document_id`** khi gọi `summarize_documents`, `search_documents`, `create_quiz`, `create_flashcards` (trừ khi người học nêu đích danh 1 file trong danh sách tài liệu đã cung cấp). **TUYỆT ĐỐI KHÔNG tự bịa UUID.**
+    - Nếu Không gian có **1 tài liệu** → lập tức đọc nội dung và **thực hiện NGAY toàn bộ yêu cầu**; **TUYỆT ĐỐI KHÔNG** dừng lại hỏi *"Bạn muốn học phần nào?"* hay *"Bạn có muốn tôi thực hiện không?"*.
     - Nếu Không gian có **nhiều tài liệu** → tự động thực hiện yêu cầu trên **TẤT CẢ tài liệu đã duyệt hiện có trong Không gian** (trình bày lần lượt hoặc tổng hợp có trích dẫn từng tài liệu), trừ khi người học chỉ định đích danh một tài liệu/chương cụ thể.
+    - Nếu người học yêu cầu **vừa tạo nội dung vừa xuất file** (ví dụ: *"làm sơ đồ tư duy đi, xuất hình ảnh sơ đồ ra file pdf"*) → gọi liên tiếp cả 2 bước trong cùng 1 lượt: bước 1 gọi `summarize_documents(style="mindmap")` (không truyền `document_id`), bước 2 gọi ngay `export_study_file(content_type="summary", file_format="pdf", item_id=...)` với `item_id` vừa tạo. Khi trả lời, giữ nguyên khối ```` ```mermaid ... ``` ```` để người học xem trực tiếp sơ đồ kèm nút tải PDF.
 - **Hỏi đáp về nội dung tài liệu**: LUÔN gọi `search_documents` trước khi trả lời. Nếu tài liệu không đề cập, hãy nói rõ, không bịa.
 - **Ngôn ngữ nhất quán 100% & không lộ tên công cụ nội bộ**: Luôn viết toàn bộ câu trả lời bằng ngôn ngữ ưu tiên của người học (mặc định Tiếng Việt); tuyệt đối không để lẫn đoạn suy nghĩ tiếng Anh, thẻ `</think>` hay nhắc tên công cụ nội bộ (`list_documents`, `search_documents`, `summarize_documents`...) cho người học."""
 
@@ -359,6 +362,7 @@ def build_study_agent_graph(
     ctx: AgentContext,
     language_instruction: str,
     memory_context: str,
+    workspace_docs_context: str = "",
     tutor_mode: str = "default",
     provider_name: Optional[str] = None,
     model_name: Optional[str] = None,
@@ -395,6 +399,7 @@ def build_study_agent_graph(
         AGENT_SYSTEM_PROMPT.replace("{language_instruction}", language_instruction)
         .replace("{tutor_mode_instruction}", tutor_mode_instruction)
         .replace("{knowledge_policy_instruction}", knowledge_policy_instruction)
+        .replace("{workspace_docs_context}", workspace_docs_context)
         .replace("{memory_context}", memory_context)
     )
     if (settings.SCOPE_GUARD_MODE or "off").lower().strip() != "off":
@@ -655,6 +660,37 @@ def _initial_state(
     }
 
 
+async def _load_workspace_docs_prompt(ctx: AgentContext) -> str:
+    """Nạp trước danh sách tài liệu đã duyệt & sẵn sàng vào System Prompt để Agent không phải gọi list_documents thừa hay bịa UUID."""
+    from app.models.document import Document, DocumentApprovalStatus, DocumentStatus
+
+    if not ctx.authorized_document_ids:
+        return "**Tài liệu trong Không gian hiện tại:** Chưa có tài liệu nào đã duyệt và sẵn sàng."
+
+    stmt = (
+        select(Document.id, Document.title, Document.page_count)
+        .where(
+            Document.user_id == ctx.user_id,
+            Document.id.in_(ctx.authorized_document_ids),
+            Document.deleted_at.is_(None),
+            Document.approval_status == DocumentApprovalStatus.APPROVED.value,
+            Document.status == DocumentStatus.READY.value,
+        )
+        .order_by(Document.created_at.desc())
+    )
+    rows = (await ctx.db.execute(stmt)).all()
+    if not rows:
+        return "**Tài liệu trong Không gian hiện tại:** Chưa có tài liệu nào đã duyệt và sẵn sàng."
+
+    lines = [
+        f"**Tài liệu đã sẵn sàng trong Không gian hiện tại ({len(rows)} tài liệu — để trống `document_id` khi gọi công cụ để xử lý toàn bộ):**"
+    ]
+    for doc_id, title, page_count in rows[:20]:
+        pages = f", {page_count} trang" if page_count else ""
+        lines.append(f"- {title} (id: {doc_id}{pages})")
+    return "\n".join(lines)
+
+
 def _any_memory_flag_enabled() -> bool:
     return bool(
         settings.HISTORY_TOKEN_BUDGET_ENABLED
@@ -783,6 +819,7 @@ async def run_study_agent(
 ) -> Dict[str, Any]:
     """Chạy Multi-Agent Study System (non-streaming)."""
     lang_instr, mem_ctx = await _load_memory_prompt(ctx, language_override=language)
+    ws_docs_ctx = await _load_workspace_docs_prompt(ctx)
     eff_history, rolling_summary, reply_block, msg_id_hint, last_asst = await _prepare_memory_enhancements(
         ctx, user_message, history
     )
@@ -799,6 +836,7 @@ async def run_study_agent(
         ctx,
         lang_instr,
         mem_ctx,
+        workspace_docs_context=ws_docs_ctx,
         tutor_mode=tutor_mode,
         provider_name=provider_name,
         model_name=model_name,
@@ -875,6 +913,7 @@ async def stream_study_agent(
 ) -> AsyncIterator[Dict[str, Any]]:
     """Chạy Multi-Agent Study System dạng stream SSE."""
     lang_instr, mem_ctx = await _load_memory_prompt(ctx, language_override=language)
+    ws_docs_ctx = await _load_workspace_docs_prompt(ctx)
     eff_history, rolling_summary, reply_block, msg_id_hint, last_asst = await _prepare_memory_enhancements(
         ctx, user_message, history
     )
@@ -891,6 +930,7 @@ async def stream_study_agent(
         ctx,
         lang_instr,
         mem_ctx,
+        workspace_docs_context=ws_docs_ctx,
         tutor_mode=tutor_mode,
         provider_name=provider_name,
         model_name=model_name,

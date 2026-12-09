@@ -924,6 +924,124 @@ def export_learning_path(path: LearningPath, fmt: str) -> Tuple[bytes, str, str]
     return data, CONTENT_TYPES[fmt], safe_filename(path.title, fmt)
 
 
+def _render_mindmap_svg(mindmap_text: str) -> Optional[str]:
+    """Vẽ sơ đồ tư duy dạng SVG vector sắc nét (không phụ thuộc thư viện ngoài, hỗ trợ đầy đủ tiếng Việt) để nhúng vào PDF."""
+    if not mindmap_text or not mindmap_text.strip():
+        return None
+    try:
+        raw_lines = [ln for ln in mindmap_text.splitlines() if ln.strip() and not ln.strip().startswith("```")]
+        nodes: List[Dict[str, Any]] = []
+        stack: List[Tuple[int, int]] = []
+        for ln in raw_lines:
+            stripped = ln.strip()
+            if stripped.lower() == "mindmap":
+                continue
+            indent = len(ln) - len(ln.lstrip(" "))
+            label = re.sub(r"^(?:root)?[\(\[\{]+|[\)\]\}]+$", "", stripped).strip()
+            if not label:
+                continue
+            while stack and stack[-1][0] >= indent:
+                stack.pop()
+            parent_idx = stack[-1][1] if stack else -1
+            depth = len(stack)
+            idx = len(nodes)
+            nodes.append({"id": idx, "label": label[:48], "parent": parent_idx, "depth": depth, "children": []})
+            if parent_idx >= 0:
+                nodes[parent_idx]["children"].append(idx)
+            stack.append((indent, idx))
+
+        if not nodes:
+            return None
+
+        row_h = 46
+        box_w = 195
+        box_h = 34
+        col_step = 245
+        pad_x = 24
+        pad_y = 24
+        y_cursor = [0.0]
+
+        def _assign_y(n_idx: int) -> float:
+            children = nodes[n_idx]["children"]
+            if not children:
+                y = y_cursor[0]
+                y_cursor[0] += row_h
+                nodes[n_idx]["y"] = y
+                return y
+            ys = [_assign_y(c) for c in children]
+            y = sum(ys) / len(ys)
+            nodes[n_idx]["y"] = y
+            return y
+
+        roots = [n["id"] for n in nodes if n["parent"] == -1]
+        for r in roots:
+            _assign_y(r)
+
+        max_depth = max((n["depth"] for n in nodes), default=0)
+        svg_w = pad_x * 2 + max_depth * col_step + box_w
+        svg_h = int(pad_y * 2 + max(row_h, y_cursor[0]))
+
+        branch_colors = ["#6366f1", "#0284c7", "#059669", "#d97706", "#db2777", "#7c3aed", "#0d9488"]
+        branch_fills = ["#eef2ff", "#e0f2fe", "#d1fae5", "#fef3c7", "#fce7f3", "#ede9fe", "#ccfbf1"]
+
+        for n in nodes:
+            if n["depth"] == 0:
+                n["color_idx"] = -1
+            elif n["depth"] == 1:
+                siblings = nodes[n["parent"]]["children"] if n["parent"] >= 0 else [n["id"]]
+                n["color_idx"] = siblings.index(n["id"]) % len(branch_colors)
+            else:
+                n["color_idx"] = nodes[n["parent"]].get("color_idx", 0)
+
+        svg_parts = [
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {svg_w} {svg_h}" '
+            f'width="100%" style="max-width:{svg_w}px;height:auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:10px;">',
+            '<style>text{font-family:"DejaVu Sans","Segoe UI",Arial,sans-serif;}</style>',
+        ]
+
+        # Vẽ đường cong Bezier nối cha và con
+        for n in nodes:
+            if n["parent"] < 0:
+                continue
+            p = nodes[n["parent"]]
+            x0 = pad_x + p["depth"] * col_step + box_w
+            y0 = pad_y + p["y"] + box_h / 2
+            x1 = pad_x + n["depth"] * col_step
+            y1 = pad_y + n["y"] + box_h / 2
+            cx = (x0 + x1) / 2
+            c = branch_colors[n["color_idx"] % len(branch_colors)]
+            svg_parts.append(
+                f'<path d="M {x0:.1f} {y0:.1f} C {cx:.1f} {y0:.1f}, {cx:.1f} {y1:.1f}, {x1:.1f} {y1:.1f}" '
+                f'fill="none" stroke="{c}" stroke-width="2" stroke-opacity="0.78" />'
+            )
+
+        # Vẽ các hộp node bo tròn
+        for n in nodes:
+            x = pad_x + n["depth"] * col_step
+            y = pad_y + n["y"]
+            if n["depth"] == 0:
+                fc, ec, tc, fs, fw = "#4f46e5", "#312e81", "#ffffff", 12, "700"
+            elif n["depth"] == 1:
+                ci = n["color_idx"] % len(branch_colors)
+                fc, ec, tc, fs, fw = branch_fills[ci], branch_colors[ci], "#111827", 11, "600"
+            else:
+                ci = n["color_idx"] % len(branch_colors)
+                fc, ec, tc, fs, fw = "#f8fafc", branch_colors[ci], "#1f2937", 10, "400"
+
+            lbl = html.escape(n["label"])
+            svg_parts.append(
+                f'<rect x="{x:.1f}" y="{y:.1f}" width="{box_w}" height="{box_h}" rx="8" ry="8" '
+                f'fill="{fc}" stroke="{ec}" stroke-width="1.5" />'
+                f'<text x="{x + box_w / 2:.1f}" y="{y + box_h / 2 + 4:.1f}" text-anchor="middle" '
+                f'font-size="{fs}" font-weight="{fw}" fill="{tc}">{lbl}</text>'
+            )
+
+        svg_parts.append("</svg>")
+        return "\n".join(svg_parts)
+    except Exception:
+        return None
+
+
 # ═════════════════════════ 4. SUMMARY EXPORT ═════════════════════════
 def export_summary(summary: Summary, fmt: str) -> Tuple[bytes, str, str]:
     """Xuất bản tóm tắt sang: pdf | docx."""
@@ -932,10 +1050,16 @@ def export_summary(summary: Summary, fmt: str) -> Tuple[bytes, str, str]:
     title = f"Tóm tắt ({style_label})"
 
     if fmt == "pdf":
-        body = (
-            f"<h1>{html.escape(title)}</h1>"
-            f"{'<pre>' + html.escape(summary.content) + '</pre>' if summary.style == 'mindmap' else _md_to_html(summary.content)}"
-        )
+        if summary.style == "mindmap":
+            svg_markup = _render_mindmap_svg(summary.content)
+            mindmap_html = (
+                f'<div style="text-align:center;margin:14px 0;">{svg_markup}</div>'
+                if svg_markup
+                else f"<pre>{html.escape(summary.content)}</pre>"
+            )
+            body = f"<h1>{html.escape(title)}</h1>{mindmap_html}"
+        else:
+            body = f"<h1>{html.escape(title)}</h1>{_md_to_html(summary.content)}"
         data = _html_to_pdf(body)
 
     elif fmt == "docx":

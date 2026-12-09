@@ -80,6 +80,19 @@ def _friendly_error(exc: Exception) -> str:
 def build_study_tools(ctx: AgentContext) -> List[BaseTool]:
     """Khởi tạo bộ tools gắn liền với phiên học hiện tại."""
 
+    def _resolve_safe_doc_id(raw: Optional[str]) -> Optional[uuid.UUID]:
+        """Chỉ chấp nhận document_id nếu thực sự nằm trong phạm vi được phép; tự fallback về None nếu LLM bịa UUID."""
+        parsed = _parse_optional_uuid(raw)
+        if parsed is None:
+            return None
+        if ctx.authorized_document_ids and parsed not in set(ctx.authorized_document_ids):
+            logger.info(
+                "Bỏ qua document_id không thuộc phạm vi từ LLM (%s), tự động dùng toàn bộ tài liệu trong Không gian",
+                parsed,
+            )
+            return None
+        return parsed
+
     async def _load_authorized_docs(only_ready: bool = False, specific_id: Optional[uuid.UUID] = None) -> List[Document]:
         """Chỉ truy vấn các tài liệu nằm trong `ctx.authorized_document_ids` đã được PostgreSQL xác thực."""
         allowed_ids = ctx.authorized_document_ids
@@ -125,8 +138,8 @@ def build_study_tools(ctx: AgentContext) -> List[BaseTool]:
         Luôn gọi công cụ này khi người học hỏi về kiến thức, nội dung, định nghĩa, ví dụ hoặc bài tập trong tài liệu.
         Tham số:
         - query: câu truy vấn tìm kiếm rõ ràng theo nội dung cần tra cứu.
-        - document_id: (tùy chọn) UUID của một tài liệu cụ thể nằm trong phạm vi được phép."""
-        target_id = _parse_optional_uuid(document_id)
+        - document_id: (tùy chọn) để trống để tìm trên toàn bộ tài liệu trong Không gian; chỉ điền đúng UUID có thật nếu cần lọc 1 tài liệu."""
+        target_id = _resolve_safe_doc_id(document_id)
         docs = await _load_authorized_docs(only_ready=True, specific_id=target_id)
         if not docs:
             if ctx.allow_external:
@@ -182,10 +195,10 @@ def build_study_tools(ctx: AgentContext) -> List[BaseTool]:
         Tham số:
         - num_questions: số câu hỏi (từ 3 đến 15, mặc định 5).
         - difficulty: độ khó — chỉ nhận 'easy', 'medium', hoặc 'hard' (mặc định 'medium').
-        - document_id: (tùy chọn) UUID tài liệu cụ thể, để trống sẽ tạo từ tất cả tài liệu sẵn sàng."""
+        - document_id: (tùy chọn) để trống để tạo từ tất cả tài liệu sẵn sàng trong Không gian; KHÔNG tự bịa UUID."""
         safe_num = max(3, min(int(num_questions or 5), 15))
         safe_diff = difficulty if difficulty in ("easy", "medium", "hard") else "medium"
-        doc_uuid = _parse_optional_uuid(document_id)
+        doc_uuid = _resolve_safe_doc_id(document_id)
         if doc_uuid is None and len(ctx.mentioned_document_ids) == 1:
             doc_uuid = ctx.mentioned_document_ids[0]
 
@@ -231,9 +244,9 @@ def build_study_tools(ctx: AgentContext) -> List[BaseTool]:
         Dùng khi người học muốn tạo flashcard, thẻ học từ vựng/khái niệm để ôn tập lặp lại ngắt quãng (SRS).
         Tham số:
         - num_cards: số lượng thẻ (từ 3 đến 20, mặc định 8).
-        - document_id: (tùy chọn) UUID tài liệu cụ thể, để trống sẽ tạo từ tất cả tài liệu sẵn sàng."""
+        - document_id: (tùy chọn) để trống để tạo từ tất cả tài liệu sẵn sàng trong Không gian; KHÔNG tự bịa UUID."""
         safe_num = max(3, min(int(num_cards or 8), 20))
-        doc_uuid = _parse_optional_uuid(document_id)
+        doc_uuid = _resolve_safe_doc_id(document_id)
         if doc_uuid is None and len(ctx.mentioned_document_ids) == 1:
             doc_uuid = ctx.mentioned_document_ids[0]
 
@@ -278,10 +291,10 @@ def build_study_tools(ctx: AgentContext) -> List[BaseTool]:
         Dùng khi người học yêu cầu tóm tắt tài liệu, viết executive summary, hoặc lập sơ đồ tư duy (mindmap).
         Tham số:
         - style: một trong 'brief', 'detailed', 'bullet_points', 'executive', 'mindmap' (mặc định 'bullet_points').
-        - document_id: (tùy chọn) UUID tài liệu cụ thể, để trống sẽ tóm tắt tất cả tài liệu sẵn sàng."""
+        - document_id: (tùy chọn) để trống để tóm tắt tất cả tài liệu sẵn sàng trong Không gian; KHÔNG tự bịa UUID."""
         allowed = {"brief", "detailed", "bullet_points", "executive", "mindmap"}
         safe_style = style if style in allowed else "bullet_points"
-        doc_uuid = _parse_optional_uuid(document_id)
+        doc_uuid = _resolve_safe_doc_id(document_id)
         if doc_uuid is None and len(ctx.mentioned_document_ids) == 1:
             doc_uuid = ctx.mentioned_document_ids[0]
 
@@ -301,9 +314,15 @@ def build_study_tools(ctx: AgentContext) -> List[BaseTool]:
         except Exception as exc:
             return _friendly_error(exc)
 
+        rendered = (
+            f"```mermaid\n{summary.content}\n```"
+            if safe_style == "mindmap" and not summary.content.lstrip().startswith("```")
+            else summary.content
+        )
         return (
-            f"Bản tóm tắt (kiểu {safe_style}) đã được tạo và lưu:\n\n"
-            f"{summary.content}"
+            f"Bản tóm tắt (kiểu {safe_style}, item_id: {summary.id}) đã được tạo và lưu thành công. "
+            f"Nếu người học yêu cầu xuất file PDF/Word, hãy gọi ngay `export_study_file(content_type='summary', file_format='pdf', item_id='{summary.id}')`.\n\n"
+            f"{rendered}"
         )
 
     @tool
