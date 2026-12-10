@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -22,10 +23,22 @@ import { useChatStore } from "@/store/chatStore";
 export function GlobalSearchButton() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const [q, setQ] = useState("");
+  const [debouncedQ, setDebouncedQ] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const conversations = useChatStore((s) => s.conversations);
-  const { data, isFetching } = useGlobalSearch(q);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQ(q.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [q]);
+
+  const { data, isFetching } = useGlobalSearch(debouncedQ);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -62,14 +75,15 @@ export function GlobalSearchButton() {
         type="button"
         onClick={() => setOpen(true)}
         title="Tìm kiếm toàn cục (Ctrl + K)"
-        className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs transition hover:brightness-125"
+        aria-label="Tìm kiếm toàn cục"
+        className="inline-flex items-center justify-center gap-2 w-10 h-10 md:w-auto md:px-3 rounded-xl text-xs transition hover:brightness-125 cursor-pointer flex-shrink-0"
         style={{
           background: "rgba(13, 13, 38, 0.8)",
           border: "1px solid var(--border-default)",
           color: "var(--text-secondary)",
         }}
       >
-        <Search size={14} style={{ color: "#c4b5fd" }} />
+        <Search size={15} style={{ color: "#c4b5fd" }} />
         <span className="hidden md:inline">Tìm kiếm...</span>
         <kbd
           className="hidden md:inline px-1.5 py-0.5 rounded text-[10px]"
@@ -79,16 +93,18 @@ export function GlobalSearchButton() {
         </kbd>
       </button>
 
-      {open && (
-        <div
-          className="fixed inset-0 z-50 flex items-start justify-center pt-20 px-4"
-          style={{ background: "rgba(4, 3, 18, 0.78)", backdropFilter: "blur(6px)" }}
-          onClick={() => setOpen(false)}
-        >
+      {open &&
+        mounted &&
+        createPortal(
           <div
-            className="card-night w-full max-w-2xl overflow-hidden animate-fade-in"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[120] flex items-stretch sm:items-start justify-center sm:pt-20 sm:px-4"
+            style={{ background: "rgba(4, 3, 18, 0.82)", backdropFilter: "blur(6px)" }}
+            onClick={() => setOpen(false)}
           >
+            <div
+              className="card-night w-full h-dvh sm:h-auto sm:max-w-2xl rounded-none sm:rounded-2xl flex flex-col overflow-hidden animate-fade-in safe-top safe-bottom"
+              onClick={(e) => e.stopPropagation()}
+            >
             <div
               className="flex items-center gap-3 px-4 py-3.5"
               style={{ borderBottom: "1px solid var(--border-default)" }}
@@ -98,22 +114,23 @@ export function GlobalSearchButton() {
                 ref={inputRef}
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Tìm tài liệu, cuộc trò chuyện, quiz, flashcard, lộ trình, bookmark..."
-                className="flex-1 bg-transparent text-sm focus:outline-none"
+                placeholder="Tìm tài liệu, cuộc trò chuyện, quiz, flashcard..."
+                className="flex-1 bg-transparent text-base sm:text-sm focus:outline-none min-w-0"
                 style={{ color: "var(--text-primary)" }}
               />
               {isFetching && <Loader2 size={15} className="animate-spin" style={{ color: "#c4b5fd" }} />}
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="p-1 rounded-lg hover:bg-white/10"
+                aria-label="Đóng tìm kiếm"
+                className="p-2 rounded-lg hover:bg-white/10 min-w-[40px] min-h-[40px] flex items-center justify-center cursor-pointer"
                 style={{ color: "var(--text-secondary)" }}
               >
-                <X size={16} />
+                <X size={18} />
               </button>
             </div>
 
-            <div className="max-h-[60vh] overflow-y-auto p-3 space-y-4">
+            <div className="flex-1 sm:max-h-[60vh] overflow-y-auto p-3 space-y-4">
               {!q.trim() ? (
                 <p className="text-center text-xs py-8" style={{ color: "var(--text-muted)" }}>
                   Nhập từ khóa để tìm kiếm trên toàn bộ không gian học tập Moon
@@ -174,7 +191,12 @@ export function GlobalSearchButton() {
                           style={{ color: "var(--text-primary)" }}
                         >
                           <FileQuestion size={15} color="#fbbf24" />
-                          <span className="truncate">{x.title}</span>
+                          <span className="truncate flex-1">{x.title}</span>
+                          {x.workspace_name && (
+                            <span className="text-[10px] px-2 py-0.5 rounded-full flex-shrink-0" style={{ background: "rgba(255,255,255,0.06)", color: "var(--text-muted)" }}>
+                              {x.workspace_name}
+                            </span>
+                          )}
                         </button>
                       ))}
                     </div>
@@ -194,7 +216,12 @@ export function GlobalSearchButton() {
                           style={{ color: "var(--text-primary)" }}
                         >
                           <Brain size={15} color="#4ade80" />
-                          <span className="truncate">{x.title}</span>
+                          <span className="truncate flex-1">{x.title}</span>
+                          {x.workspace_name && (
+                            <span className="text-[10px] px-2 py-0.5 rounded-full flex-shrink-0" style={{ background: "rgba(255,255,255,0.06)", color: "var(--text-muted)" }}>
+                              {x.workspace_name}
+                            </span>
+                          )}
                         </button>
                       ))}
                     </div>
@@ -214,7 +241,12 @@ export function GlobalSearchButton() {
                           style={{ color: "var(--text-primary)" }}
                         >
                           <Map size={15} color="#60a5fa" />
-                          <span className="truncate">{x.title}</span>
+                          <span className="truncate flex-1">{x.title}</span>
+                          {x.workspace_name && (
+                            <span className="text-[10px] px-2 py-0.5 rounded-full flex-shrink-0" style={{ background: "rgba(255,255,255,0.06)", color: "var(--text-muted)" }}>
+                              {x.workspace_name}
+                            </span>
+                          )}
                         </button>
                       ))}
                     </div>
@@ -255,26 +287,82 @@ export function GlobalSearchButton() {
               )}
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </>
   );
 }
 
 /** Chuông Trung tâm Thông báo (Notification Center). */
+const DISMISSED_NOTIFS_KEY = "moon-dismissed-notifications";
+
 export function NotificationBell() {
   const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const [dismissedIds, setDismissedIds] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = localStorage.getItem(DISMISSED_NOTIFS_KEY);
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
   const wrapRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const { data } = useNotifications();
-  const count = data?.unread_count ?? 0;
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const visibleItems = (data?.items ?? []).filter((n) => !dismissedIds.includes(n.id));
+  const count = visibleItems.length;
+
+  const dismissOne = (id: string) => {
+    setDismissedIds((prev) => {
+      const next = Array.from(new Set([...prev, id])).slice(-100);
+      try {
+        localStorage.setItem(DISMISSED_NOTIFS_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const dismissAll = () => {
+    const allIds = visibleItems.map((n) => n.id);
+    if (!allIds.length) return;
+    setDismissedIds((prev) => {
+      const next = Array.from(new Set([...prev, ...allIds])).slice(-100);
+      try {
+        localStorage.setItem(DISMISSED_NOTIFS_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (!open) return;
     const onOutside = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node;
+      if (
+        wrapRef.current &&
+        !wrapRef.current.contains(target) &&
+        (!panelRef.current || !panelRef.current.contains(target))
+      ) {
+        setOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
     };
     document.addEventListener("mousedown", onOutside);
-    return () => document.removeEventListener("mousedown", onOutside);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onOutside);
+      window.removeEventListener("keydown", onKey);
+    };
   }, [open]);
 
   return (
@@ -283,7 +371,8 @@ export function NotificationBell() {
         type="button"
         onClick={() => setOpen((v) => !v)}
         title="Trung tâm thông báo"
-        className="relative flex items-center justify-center w-9 h-9 rounded-xl transition hover:bg-white/10"
+        aria-label="Trung tâm thông báo"
+        className="relative flex items-center justify-center w-10 h-10 rounded-xl transition hover:bg-white/10 cursor-pointer"
         style={{
           background: "rgba(13, 13, 38, 0.8)",
           border: "1px solid var(--border-default)",
@@ -301,43 +390,97 @@ export function NotificationBell() {
         )}
       </button>
 
-      {open && (
-        <div
-          className="card-night absolute right-0 mt-2 w-80 p-3 z-40 animate-fade-in"
-          style={{ borderColor: "var(--border-strong)" }}
-        >
-          <p className="text-xs font-semibold uppercase tracking-widest px-2 mb-2" style={{ color: "#c4b5fd" }}>
-            Thông báo học tập ({count})
-          </p>
+      {open &&
+        mounted &&
+        createPortal(
+          <div
+            ref={panelRef}
+            className="card-night fixed right-3 sm:right-6 top-[calc(3.75rem+env(safe-area-inset-top))] w-[min(20rem,calc(100vw-1.5rem))] p-3 z-[120] animate-fade-in shadow-2xl"
+            style={{ borderColor: "var(--border-strong)" }}
+          >
+          <div className="flex items-center justify-between gap-2 px-1 mb-2">
+            <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: "#c4b5fd" }}>
+              Thông báo học tập ({count})
+            </p>
+            <div className="flex items-center gap-1">
+              {count > 0 && (
+                <button
+                  type="button"
+                  onClick={dismissAll}
+                  className="text-[11px] px-2.5 py-1 rounded-lg hover:bg-white/10 transition cursor-pointer"
+                  style={{ color: "var(--text-muted)" }}
+                  title="Tắt tất cả thông báo hiện tại"
+                >
+                  Tắt tất cả
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                title="Đóng bảng thông báo"
+                className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white/10 transition cursor-pointer"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                <X size={14} />
+              </button>
+            </div>
+          </div>
           {count === 0 ? (
             <p className="text-xs px-2 py-4 text-center" style={{ color: "var(--text-secondary)" }}>
               Mọi thứ đều ổn! Chưa có thông báo mới.
             </p>
           ) : (
-            <div className="space-y-1.5 max-h-72 overflow-y-auto">
-              {data?.items.map((n) => (
-                <Link
+            <div className="space-y-1.5 max-h-[60dvh] sm:max-h-72 overflow-y-auto">
+              {visibleItems.map((n) => (
+                <div
                   key={n.id}
-                  href={n.url}
-                  onClick={() => setOpen(false)}
-                  className="block px-3 py-2.5 rounded-xl hover:bg-white/5 transition"
+                  className="relative group rounded-xl transition hover:bg-white/5"
                   style={{
                     background: "rgba(20, 20, 58, 0.6)",
                     border: "1px solid var(--border-subtle)",
                   }}
                 >
-                  <p className="text-xs font-semibold" style={{ color: "var(--text-primary)" }}>
-                    {n.title}
-                  </p>
-                  <p className="text-[11px] mt-0.5 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-                    {n.body}
-                  </p>
-                </Link>
+                  <Link
+                    href={n.url}
+                    onClick={() => setOpen(false)}
+                    className="block pl-3 pr-8 py-2.5"
+                  >
+                    <p className="text-xs font-semibold" style={{ color: "var(--text-primary)" }}>
+                      {n.title}
+                    </p>
+                    <p className="text-[11px] mt-0.5 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+                      {n.body}
+                    </p>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      dismissOne(n.id);
+                    }}
+                    title="Tắt thông báo này"
+                    className="absolute top-2 right-2 p-1 rounded-md opacity-70 hover:opacity-100 hover:bg-white/10 transition cursor-pointer"
+                    style={{ color: "var(--text-muted)" }}
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
               ))}
             </div>
           )}
-        </div>
-      )}
+          <div className="mt-2.5 pt-2" style={{ borderTop: "1px solid var(--border-subtle)" }}>
+            <Link
+              href="/workspace?tab=calendar"
+              onClick={() => setOpen(false)}
+              className="block text-center text-xs font-semibold py-1.5 rounded-lg hover:bg-white/5 transition"
+              style={{ color: "#c4b5fd" }}
+            >
+              Xem toàn bộ trên Lịch học tập →
+            </Link>
+          </div>
+        </div>,
+          document.body
+        )}
     </div>
   );
 }

@@ -1,9 +1,23 @@
+import json
 import os
-from typing import Literal, Optional
-from pydantic import AnyHttpUrl, EmailStr, validator
+from pathlib import Path
+from typing import Any, Dict, Literal, Optional
+from pydantic import AnyHttpUrl, EmailStr, model_validator, validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+_PROFILES_PATH = Path(__file__).resolve().parents[2] / "config" / "profiles.json"
+
+
+def load_profile_definitions() -> Dict[str, Any]:
+    if not _PROFILES_PATH.is_file():
+        return {"profiles": {"safe": {"flags": {}}, "recommended": {"flags": {}}}}
+    return json.loads(_PROFILES_PATH.read_text(encoding="utf-8"))
+
+
 class Settings(BaseSettings):
+    # Profile cấu hình (0.5): safe (mặc định, mọi cờ TẮT) | recommended | render_free
+    # Mọi biến đặt tường minh trong .env / environment luôn ghi đè hồ sơ.
+    MOON_PROFILE: Literal["safe", "recommended", "render_free"] = "safe"
     # App Config
     APP_NAME: str = "AI Study Assistant"
     APP_ENV: str = "development"
@@ -132,6 +146,73 @@ class Settings(BaseSettings):
     LECTURE_WRITER_MODEL: str = ""
     LECTURE_TOKEN_SAVING_ENABLED: bool = False
 
+    # Attachment, Vision, Exam Solver, Answer Contract, Scope Guard & Load Resilience Flags (tất cả mặc định TẮT)
+    ATTACHMENT_USE_ONCE_ENABLED: bool = False
+    VISION_INPUT_ENABLED: bool = False
+    VISION_OCR_ENABLED: bool = False
+    EXAM_SOLVER_ENABLED: bool = False
+    INTENT_ROUTER_ENABLED: bool = False
+    FORCED_STEPS_ENABLED: bool = False
+    ANSWER_LEAK_FILTER_ENABLED: bool = False
+    SCOPE_GUARD_MODE: Literal["off", "study", "workspace"] = "off"
+    LLM_RATE_LIMITER_ENABLED: bool = False
+    LOAD_CONTROLS_ENABLED: bool = False
+    LOAD_SHEDDING_ENABLED: bool = False
+
+    # Load & resource resilience limits (F1-F5)
+    MAX_CONCURRENT_STREAMS_GLOBAL: int = 40
+    MAX_CONCURRENT_STREAMS_PER_USER: int = 3
+    OLLAMA_MAX_CONCURRENT_PER_MODEL: int = 1
+    EXTERNAL_CALL_TIMEOUT_SECONDS: float = 45.0
+    DB_POOL_SIZE: int = 10
+    DB_MAX_OVERFLOW: int = 20
+    DB_POOL_TIMEOUT: int = 30
+    DB_POOL_RECYCLE: int = 300
+    DB_STATEMENT_TIMEOUT_MS: int = 0
+
+    # Security & Render Free Flags (tất cả mặc định TẮT ở safe để giữ nguyên hành vi cũ)
+    CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000"
+    TRUST_PROXY_HEADERS: bool = False
+    SECURITY_HEADERS_ENABLED: bool = False
+    CSP_REPORT_ONLY: bool = True
+    AUTH_RATE_LIMIT_ENABLED: bool = False
+    AUTH_MAX_ATTEMPTS_PER_WINDOW: int = 10
+    AUTH_LOCKOUT_SECONDS: int = 300
+    RATE_LIMIT_PER_MINUTE: int = 300
+    METRICS_TOKEN: Optional[str] = None
+
+    # Upload security & quotas (A3)
+    UPLOAD_MAGIC_BYTES_CHECK: bool = False
+    MAX_UPLOAD_PAGES: int = 200
+    MAX_FILES_PER_USER: int = 200
+    MAX_TOTAL_UPLOAD_MB_PER_USER: int = 500
+    MAX_IMAGE_PIXELS: int = 25_000_000
+    MAX_ZIP_UNCOMPRESSED_MB: int = 100
+    MAX_ZIP_ENTRIES: int = 1000
+
+    # AI usage quota (A6 — 0 = không giới hạn)
+    DAILY_CHAT_LIMIT_PER_USER: int = 0
+
+    # Render Free resilience (B1-B7)
+    MEMORY_GUARD_ENABLED: bool = False
+    MEMORY_LIMIT_MB: int = 512
+    MEMORY_REJECT_PERCENT: int = 85
+    TASKS_INLINE: bool = False
+    TASKS_INLINE_MAX_CONCURRENT: int = 1
+    TASKS_INLINE_MAX_QUEUE: int = 5
+    TASKS_INLINE_TIMEOUT_SECONDS: int = 120
+    DISABLE_CHROMIUM_PDF: bool = False
+    DISABLE_LOCAL_MODELS: bool = False
+
+    # Storage abstraction (B5: local mặc định | s3 cho dịch vụ tương thích S3)
+    STORAGE_BACKEND: Literal["local", "s3"] = "local"
+    S3_BUCKET: Optional[str] = None
+    S3_ENDPOINT_URL: Optional[str] = None
+    S3_REGION: str = "auto"
+    S3_ACCESS_KEY_ID: Optional[str] = None
+    S3_SECRET_ACCESS_KEY: Optional[str] = None
+    S3_PREFIX: str = "moon/"
+
     # BKT Default Parameters (giá trị khởi đầu, chưa hiệu chỉnh theo dữ liệu thật)
     BKT_P_INIT: float = 0.2
     BKT_LEARN: float = 0.15
@@ -144,6 +225,22 @@ class Settings(BaseSettings):
     BKT_MIN_ATTEMPTS_FOR_RECOMMENDATION: int = 3
     BKT_LABEL_MIN_SIM: float = 0.45
     BKT_LABEL_MARGIN: float = 0.02
+
+    @model_validator(mode="after")
+    def _apply_moon_profile(self) -> "Settings":
+        """Áp dụng hồ sơ `MOON_PROFILE` cho các cờ KHÔNG được đặt tường minh trong .env/env."""
+        if self.MOON_PROFILE == "safe":
+            return self
+        profiles = load_profile_definitions().get("profiles") or {}
+        spec = profiles.get(self.MOON_PROFILE) or {}
+        flags = spec.get("flags") or {}
+        for key, entry in flags.items():
+            if key in self.model_fields_set:
+                continue
+            if hasattr(self, key):
+                val = entry["value"] if isinstance(entry, dict) and "value" in entry else entry
+                object.__setattr__(self, key, val)
+        return self
 
     model_config = SettingsConfigDict(
         env_file=os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), ".env"),

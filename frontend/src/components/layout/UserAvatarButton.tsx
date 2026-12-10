@@ -215,7 +215,7 @@ export function UserAvatarButton({ size = 36, triggerVariant = "avatar" }: UserA
           type="button"
           onClick={() => setOpen(true)}
           title="Xem thông tin tài khoản"
-          className="group flex items-center gap-2.5 pl-2.5 pr-1 py-1 rounded-full transition hover:bg-white/5 cursor-pointer"
+          className="group flex items-center justify-center gap-2.5 w-10 h-10 md:w-auto md:h-10 p-0 md:pl-2.5 md:pr-1 rounded-xl md:rounded-full transition hover:bg-white/5 cursor-pointer flex-shrink-0"
         >
           <span
             className="hidden md:inline text-xs font-medium max-w-[140px] truncate"
@@ -234,7 +234,7 @@ export function UserAvatarButton({ size = 36, triggerVariant = "avatar" }: UserA
           type="button"
           onClick={() => setOpen(true)}
           title="Xem thông tin tài khoản"
-          className="group flex items-center gap-3 pl-3 pr-1 py-1 rounded-2xl transition hover:bg-white/5 cursor-pointer text-right"
+          className="group flex items-center justify-center gap-3 w-10 h-10 sm:w-auto sm:h-auto p-0 sm:pl-3 sm:pr-1 sm:py-1 rounded-xl sm:rounded-2xl transition hover:bg-white/5 cursor-pointer text-right flex-shrink-0"
         >
           <div className="hidden sm:block">
             <p className="text-sm font-semibold leading-tight" style={{ color: "var(--text-primary)" }}>

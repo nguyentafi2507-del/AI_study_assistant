@@ -171,40 +171,40 @@ export default function ChatListPage() {
   const displayName = user?.full_name ?? "bạn";
 
   return (
-    <div className="h-full flex night-sky">
+    <div className="h-dvh flex night-sky overflow-hidden">
       <Sidebar variant="home" />
 
-      <main className="flex-1 overflow-y-auto">
+      <main className="flex-1 overflow-y-auto min-w-0">
         {/* ─── Thanh trên cùng: tìm kiếm + người dùng ─── */}
         <header
-          className="flex items-center gap-4 px-8 py-4 sticky top-0 z-10"
+          className="flex items-center gap-2 sm:gap-4 pl-16 lg:pl-8 pr-3 sm:pr-8 py-3 sm:py-4 sticky top-0 z-10 safe-top"
           style={{ background: "rgba(8,8,24,0.72)", backdropFilter: "blur(12px)" }}
         >
           <div
-            className="flex items-center gap-3 flex-1 max-w-xl px-4 py-2.5 rounded-xl"
+            className="flex items-center gap-2 sm:gap-3 flex-1 max-w-xl px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl min-w-0"
             style={{ background: "var(--bg-secondary)", border: "1px solid var(--border-default)" }}
           >
-            <Search size={16} style={{ color: "var(--text-secondary)" }} />
+            <Search size={16} className="flex-shrink-0" style={{ color: "var(--text-secondary)" }} />
             <input
               ref={searchRef}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Tìm kiếm không gian học tập theo tên, môn học... (Ctrl + K)"
-              className="flex-1 bg-transparent text-sm focus:outline-none"
+              placeholder="Tìm không gian học tập... (Ctrl + K)"
+              className="flex-1 min-w-0 bg-transparent text-base sm:text-sm focus:outline-none"
               style={{ color: "var(--text-primary)" }}
             />
           </div>
-          <div className="ml-auto flex items-center gap-2.5">
+          <div className="ml-auto flex items-center gap-1.5 sm:gap-2.5 flex-shrink-0">
             <GlobalSearchButton />
             <NotificationBell />
-            <UserAvatarButton size={40} triggerVariant="header" />
+            <UserAvatarButton size={36} triggerVariant="header" />
           </div>
         </header>
 
-        <div className="max-w-6xl mx-auto px-8 pb-12 space-y-8">
+        <div className="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 pb-12 space-y-6 sm:space-y-8">
           {/* ─── Hero chào mừng ─── */}
           <section
-            className="relative overflow-hidden rounded-3xl px-8 py-8 md:px-10"
+            className="relative overflow-hidden rounded-3xl px-5 py-6 sm:px-8 sm:py-8 md:px-10"
             style={{
               background:
                 "radial-gradient(420px 260px at 88% 40%, rgba(160,107,255,0.30), transparent 70%), linear-gradient(135deg, rgba(28,27,74,0.75), rgba(13,13,38,0.9))",
@@ -212,13 +212,13 @@ export default function ChatListPage() {
             }}
           >
             <div className="relative z-10 max-w-xl">
-              <h1 className="text-3xl md:text-4xl font-bold leading-tight" style={{ color: "var(--text-primary)" }}>
+              <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold leading-tight" style={{ color: "var(--text-primary)" }}>
                 Chào bạn, <span className="gradient-text">{displayName}</span>! 👋
               </h1>
-              <p className="mt-2 text-lg md:text-xl font-medium" style={{ color: "var(--text-primary)" }}>
+              <p className="mt-2 text-base sm:text-lg md:text-xl font-medium" style={{ color: "var(--text-primary)" }}>
                 Sẵn sàng khám phá tri thức cùng Moon chưa?
               </p>
-              <p className="mt-2 text-sm italic" style={{ color: "var(--text-secondary)" }}>
+              <p className="mt-2 text-xs sm:text-sm italic" style={{ color: "var(--text-secondary)" }}>
                 Chọn một Không gian học tập bên dưới để bắt đầu học tập thông minh hơn cùng Moon AI Agent!
               </p>
             </div>
@@ -228,7 +228,7 @@ export default function ChatListPage() {
           </section>
 
           {/* ─── Bắt đầu trò chuyện nhanh với AI Agent ─── */}
-          <section className="card-night p-6">
+          <section className="card-night p-4 sm:p-6">
             <p className="flex items-center gap-2 text-base font-semibold mb-4" style={{ color: "var(--text-primary)" }}>
               <Sparkles size={17} style={{ color: "#c4b5fd" }} />
               Hỏi nhanh Moon AI Agent
@@ -238,19 +238,19 @@ export default function ChatListPage() {
                 e.preventDefault();
                 handleStart();
               }}
-              className="flex items-center gap-3 px-4 py-3 rounded-2xl"
+              className="flex items-center gap-2.5 sm:gap-3 px-3 sm:px-4 py-2.5 sm:py-3 rounded-2xl"
               style={{ background: "rgba(8,8,24,0.7)", border: "1px solid var(--border-default)" }}
             >
               <input
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
-                placeholder="Hãy vào một Không gian học tập bên dưới để bắt đầu trò chuyện với Moon AI..."
-                className="flex-1 bg-transparent text-sm focus:outline-none"
+                placeholder="Chọn Không gian học tập bên dưới để hỏi Moon AI..."
+                className="flex-1 min-w-0 bg-transparent text-base sm:text-sm focus:outline-none"
                 style={{ color: "var(--text-primary)" }}
               />
               <button
                 type="submit"
-                className="w-10 h-10 rounded-xl flex items-center justify-center text-white transition hover:brightness-110 cursor-pointer"
+                className="w-11 h-11 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-white transition hover:brightness-110 cursor-pointer flex-shrink-0"
                 style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
               >
                 <Send size={16} />

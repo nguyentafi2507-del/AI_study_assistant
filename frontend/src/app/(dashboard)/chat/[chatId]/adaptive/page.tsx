@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -20,14 +20,25 @@ import {
   Trash2,
   Wand2,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { RightPanel } from "@/components/layout/RightPanel";
-import { KnowledgeGraphViewer } from "@/components/study/KnowledgeGraphViewer";
 import { Markdown } from "@/components/study/Markdown";
+
+const KnowledgeGraphViewer = dynamic(
+  () => import("@/components/study/KnowledgeGraphViewer").then((m) => m.KnowledgeGraphViewer),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-80 rounded-2xl animate-pulse" style={{ background: "rgba(255,255,255,0.04)" }} />
+    ),
+  }
+);
 import {
   useAdaptiveRecommendations,
   useConceptMastery,
   useCreateNote,
   useDeleteNote,
+  useDeletePlanByGoal,
   useDeletePlanItem,
   useGenerateKnowledgeGraph,
   useGeneratePlan,
@@ -86,9 +97,29 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
   const genPlan = useGeneratePlan(chatId);
   const togglePlan = useTogglePlanItem(chatId);
   const delPlan = useDeletePlanItem(chatId);
+  const delPlanByGoal = useDeletePlanByGoal(chatId);
   const [planGoal, setPlanGoal] = useState("");
   const [planDays, setPlanDays] = useState(7);
   const [planMins, setPlanMins] = useState(45);
+  const [selectedPlanGoal, setSelectedPlanGoal] = useState<string | null>(null);
+
+  const planGroups = useMemo(() => {
+    const map = new Map<string, NonNullable<typeof plan.data>>();
+    for (const item of plan.data ?? []) {
+      const g = (item.goal || "Lịch học chung").trim();
+      const arr = map.get(g) ?? [];
+      arr.push(item);
+      map.set(g, arr);
+    }
+    return Array.from(map.entries()).map(([goal, items]) => ({
+      goal,
+      items,
+      done: items.filter((x) => x.is_completed).length,
+    }));
+  }, [plan.data]);
+
+  const activePlanGroup =
+    planGroups.find((g) => g.goal === selectedPlanGoal) ?? planGroups[0] ?? null;
 
   // 6. Smart Notes
   const notes = useSmartNotes(chatId);
@@ -108,11 +139,11 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
   };
 
   return (
-    <div className="flex h-full">
-      <div className="flex-1 overflow-y-auto px-6 py-6 animate-fade-in">
+    <div className="flex h-full min-h-0">
+      <div className="flex-1 overflow-y-auto px-3 sm:px-6 py-4 sm:py-6 min-w-0 animate-fade-in">
         {/* Hero */}
         <div
-          className="rounded-3xl px-6 py-5 mb-5 flex items-center gap-4"
+          className="rounded-3xl px-4 sm:px-6 py-4 sm:py-5 mb-5 flex items-center gap-3.5 sm:gap-4"
           style={{
             background:
               "radial-gradient(360px 200px at 90% 30%, rgba(168,85,247,0.22), transparent 70%), linear-gradient(135deg, rgba(28,27,74,0.75), rgba(13,13,38,0.88))",
@@ -120,23 +151,23 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
           }}
         >
           <div
-            className="w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0"
+            className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center flex-shrink-0"
             style={{ background: "rgba(168,85,247,0.18)", border: "1px solid rgba(192,132,252,0.4)" }}
           >
             <Sparkles size={22} color="#c084fc" />
           </div>
-          <div>
-            <h1 className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold" style={{ color: "var(--text-primary)" }}>
               Ôn tập thông minh
             </h1>
-            <p className="text-sm mt-0.5" style={{ color: "var(--text-secondary)" }}>
+            <p className="text-xs sm:text-sm mt-0.5" style={{ color: "var(--text-secondary)" }}>
               Gợi ý ôn tập theo điểm yếu · Đồ thị kiến thức · Lập lịch học AI · Ghi chú thông minh
             </p>
           </div>
         </div>
 
         {/* Tabs */}
-        <div className="flex flex-wrap gap-2 mb-6">
+        <div className="flex gap-2 mb-6 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
           {TABS.map((t) => {
             const Icon = t.icon;
             const active = tab === t.id;
@@ -145,7 +176,7 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium transition-all"
+                className="inline-flex items-center gap-2 px-3.5 py-2.5 sm:py-2 rounded-xl text-xs font-medium transition-all flex-shrink-0 cursor-pointer"
                 style={
                   active
                     ? {
@@ -259,17 +290,21 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
                     </h2>
                     <div className="flex flex-wrap gap-2">
                       {rec.data.weak_concepts.map((c) => (
-                        <span
+                        <Link
                           key={c.id}
-                          className="px-3 py-1.5 rounded-full text-xs"
+                          href={`/chat/${chatId}?prompt=${encodeURIComponent(
+                            `Hãy giảng lại thật dễ hiểu và cho ví dụ minh họa về khái niệm "${c.front}" mà tôi đang chưa vững.`
+                          )}`}
+                          title="Bấm để mở khung chat với câu hỏi sẵn về khái niệm này"
+                          className="px-3 py-1.5 rounded-full text-xs hover:brightness-125 transition"
                           style={{
                             background: "rgba(245,158,11,0.14)",
                             border: "1px solid rgba(245,158,11,0.35)",
                             color: "var(--text-primary)",
                           }}
                         >
-                          {c.front} (Hộp {c.box})
-                        </span>
+                          {c.front} (Hộp {c.box}) → Hỏi AI
+                        </Link>
                       ))}
                     </div>
                   </div>
@@ -381,62 +416,136 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
                   </span>
                 </label>
               </div>
-              <button
-                type="button"
-                disabled={planGoal.trim().length < 3 || genPlan.isPending}
-                onClick={() =>
-                  genPlan.mutate(
-                    { goal: planGoal.trim(), days: planDays, minutes_per_day: planMins },
-                    { onSuccess: () => setPlanGoal("") }
-                  )
-                }
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-50"
-                style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
-              >
-                {genPlan.isPending ? <Loader2 size={15} className="animate-spin" /> : <CalendarClock size={15} />}
-                {genPlan.isPending ? "AI đang xếp lịch..." : "Lập lịch học AI"}
-              </button>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <button
+                  type="button"
+                  disabled={planGoal.trim().length < 3 || genPlan.isPending}
+                  onClick={() => {
+                    const goalText = planGoal.trim();
+                    genPlan.mutate(
+                      { goal: goalText, days: planDays, minutes_per_day: planMins },
+                      {
+                        onSuccess: () => {
+                          setSelectedPlanGoal(goalText.slice(0, 70));
+                          setPlanGoal("");
+                        },
+                      }
+                    );
+                  }}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-50 cursor-pointer"
+                  style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
+                >
+                  {genPlan.isPending ? <Loader2 size={15} className="animate-spin" /> : <CalendarClock size={15} />}
+                  {genPlan.isPending ? "AI đang xếp lịch..." : "Lập lịch học AI"}
+                </button>
+                <Link
+                  href="/workspace?tab=calendar"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-xl hover:bg-white/5 transition"
+                  style={{ color: "#38bdf8", border: "1px solid rgba(56, 189, 248, 0.35)" }}
+                >
+                  Xem đồng bộ trên Lịch Trung tâm học tập
+                  <ArrowRight size={13} />
+                </Link>
+              </div>
             </div>
 
-            <div className="space-y-2.5">
-              {(plan.data ?? []).map((item) => (
-                <div
-                  key={item.id}
-                  className="card-night px-4 py-3.5 flex items-center justify-between gap-3"
-                >
-                  <button
-                    type="button"
-                    onClick={() => togglePlan.mutate(item.id)}
-                    className="flex items-center gap-3 text-left flex-1 min-w-0"
-                  >
-                    {item.is_completed ? (
-                      <CheckCircle2 size={18} color="#4ade80" className="flex-shrink-0" />
-                    ) : (
-                      <Circle size={18} color="#8f86e0" className="flex-shrink-0" />
-                    )}
-                    <div className="min-w-0">
-                      <p
-                        className={`text-sm font-semibold truncate ${item.is_completed ? "line-through opacity-60" : ""}`}
-                        style={{ color: "var(--text-primary)" }}
+            {/* Gom nhóm lịch theo từng Mục tiêu riêng biệt để không bị chồng chéo */}
+            {planGroups.length > 0 && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  {planGroups.map((g) => {
+                    const isSelected = activePlanGroup?.goal === g.goal;
+                    return (
+                      <button
+                        key={g.goal}
+                        type="button"
+                        onClick={() => setSelectedPlanGoal(g.goal)}
+                        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer"
+                        style={
+                          isSelected
+                            ? {
+                                background: "rgba(56, 189, 248, 0.18)",
+                                border: "1px solid rgba(56, 189, 248, 0.55)",
+                                color: "#e0f2fe",
+                              }
+                            : {
+                                background: "rgba(13,13,38,0.65)",
+                                border: "1px solid var(--border-subtle)",
+                                color: "var(--text-secondary)",
+                              }
+                        }
                       >
-                        {item.topic}
-                      </p>
-                      <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
-                        {item.scheduled_date} · {item.time_slot} · {item.duration_minutes} phút
-                      </p>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => delPlan.mutate(item.id)}
-                    className="p-1.5 rounded-lg hover:bg-red-500/20"
-                    style={{ color: "var(--error)" }}
-                  >
-                    <Trash2 size={14} />
-                  </button>
+                        <span className="truncate max-w-[220px]">{g.goal}</span>
+                        <span
+                          className="px-1.5 py-0.5 rounded-md text-[10px]"
+                          style={{ background: "rgba(255,255,255,0.08)" }}
+                        >
+                          {g.done}/{g.items.length}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
-              ))}
-            </div>
+
+                {activePlanGroup && (
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                      <p className="text-xs font-semibold" style={{ color: "#bae6fd" }}>
+                        Mục tiêu: {activePlanGroup.goal} ({activePlanGroup.done}/{activePlanGroup.items.length} buổi hoàn thành)
+                      </p>
+                      <button
+                        type="button"
+                        disabled={delPlanByGoal.isPending}
+                        onClick={() => delPlanByGoal.mutate(activePlanGroup.goal)}
+                        className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg hover:bg-red-500/20 transition cursor-pointer"
+                        style={{ color: "#fca5a5" }}
+                      >
+                        <Trash2 size={12} />
+                        Xóa toàn bộ lịch mục tiêu này
+                      </button>
+                    </div>
+                    {activePlanGroup.items.map((item) => (
+                      <div
+                        key={item.id}
+                        className="card-night px-4 py-3.5 flex items-center justify-between gap-3"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => togglePlan.mutate(item.id)}
+                          className="flex items-center gap-3 text-left flex-1 min-w-0 cursor-pointer"
+                        >
+                          {item.is_completed ? (
+                            <CheckCircle2 size={18} color="#4ade80" className="flex-shrink-0" />
+                          ) : (
+                            <Circle size={18} color="#8f86e0" className="flex-shrink-0" />
+                          )}
+                          <div className="min-w-0">
+                            <p
+                              className={`text-sm font-semibold truncate ${item.is_completed ? "line-through opacity-60" : ""}`}
+                              style={{ color: "var(--text-primary)" }}
+                            >
+                              {item.topic}
+                            </p>
+                            <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
+                              {item.scheduled_date} · {item.time_slot} · {item.duration_minutes} phút
+                            </p>
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => delPlan.mutate(item.id)}
+                          title="Xóa buổi học này"
+                          className="p-1.5 rounded-lg hover:bg-red-500/20 cursor-pointer"
+                          style={{ color: "var(--error)" }}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -527,44 +636,65 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
                     </button>
                   </div>
 
-                  {/* Thanh công cụ AI cho Smart Notes */}
-                  <div className="flex flex-wrap gap-2">
-                    {(
-                      [
-                        { action: "expand", label: "AI Mở rộng ý", icon: Wand2 },
-                        { action: "summarize", label: "AI Tóm gọn", icon: Sparkles },
-                        { action: "polish", label: "AI Chuẩn hóa LaTeX", icon: Brain },
-                        { action: "flashcards", label: "Tạo Flashcards từ ghi chú", icon: Layers },
-                      ] as const
-                    ).map((btn) => {
-                      const Icon = btn.icon;
-                      return (
-                        <button
-                          key={btn.action}
-                          type="button"
-                          disabled={noteAI.isPending}
-                          onClick={() =>
-                            noteAI.mutate(
-                              { id: activeNoteId, action: btn.action },
-                              {
-                                onSuccess: (res: any) => {
-                                  if (res.content) setNoteContent(res.content);
+                  {/* Thanh công cụ AI cho Smart Notes (gắn ngữ cảnh Không gian & tài liệu) */}
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap gap-2">
+                      {(
+                        [
+                          { action: "generate_from_docs", label: "AI Tạo từ tài liệu Không gian", icon: Sparkles },
+                          { action: "expand", label: "AI Mở rộng theo tài liệu", icon: Wand2 },
+                          { action: "summarize", label: "AI Tóm gọn ôn thi", icon: Brain },
+                          { action: "polish", label: "AI Chuẩn hóa LaTeX", icon: FilePenLine },
+                          { action: "flashcards", label: "Tạo Flashcards từ ghi chú", icon: Layers },
+                        ] as const
+                      ).map((btn) => {
+                        const Icon = btn.icon;
+                        return (
+                          <button
+                            key={btn.action}
+                            type="button"
+                            disabled={noteAI.isPending}
+                            onClick={() =>
+                              noteAI.mutate(
+                                {
+                                  id: activeNoteId,
+                                  action: btn.action,
+                                  title: noteTitle,
+                                  content: noteContent,
+                                  workspace_id: wsLookup.data?.id ?? null,
                                 },
-                              }
-                            )
-                          }
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium hover:brightness-125 transition"
-                          style={{
-                            background: "rgba(109,94,252,0.16)",
-                            border: "1px solid rgba(160,140,255,0.32)",
-                            color: "#c4b5fd",
-                          }}
-                        >
-                          {noteAI.isPending ? <Loader2 size={12} className="animate-spin" /> : <Icon size={12} />}
-                          {btn.label}
-                        </button>
-                      );
-                    })}
+                                {
+                                  onSuccess: (res: any) => {
+                                    if (res.content) setNoteContent(res.content);
+                                  },
+                                }
+                              )
+                            }
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium hover:brightness-125 transition cursor-pointer disabled:opacity-60"
+                            style={{
+                              background:
+                                btn.action === "generate_from_docs"
+                                  ? "rgba(52, 211, 153, 0.16)"
+                                  : "rgba(109,94,252,0.16)",
+                              border:
+                                btn.action === "generate_from_docs"
+                                  ? "1px solid rgba(52, 211, 153, 0.38)"
+                                  : "1px solid rgba(160,140,255,0.32)",
+                              color: btn.action === "generate_from_docs" ? "#6ee7b7" : "#c4b5fd",
+                            }}
+                          >
+                            {noteAI.isPending ? <Loader2 size={12} className="animate-spin" /> : <Icon size={12} />}
+                            {btn.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {wsLookup.data && (
+                      <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                        AI tự động đối chiếu chủ đề <strong style={{ color: "#c4b5fd" }}>{wsLookup.data.name}</strong>
+                        {wsLookup.data.subject ? ` (${wsLookup.data.subject})` : ""} và các tài liệu đã sẵn sàng trong Không gian.
+                      </p>
+                    )}
                   </div>
 
                   {previewNote ? (

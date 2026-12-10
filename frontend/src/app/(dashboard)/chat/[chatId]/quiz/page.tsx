@@ -21,13 +21,31 @@ import {
   Timer,
   Trash2,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { RightPanel } from "@/components/layout/RightPanel";
 import { CompletionCard, gradeFor, type Suggestion } from "@/components/study/CompletionCard";
 import { CollapsibleCard } from "@/components/study/CollapsibleCard";
 import { ExportMenu } from "@/components/study/ExportMenu";
-import { MockExamSection } from "@/components/study/MockExamSection";
-import { InteractiveExercisesSection } from "@/components/study/InteractiveExercisesSection";
 import { Markdown } from "@/components/study/Markdown";
+
+const MockExamSection = dynamic(
+  () => import("@/components/study/MockExamSection").then((m) => m.MockExamSection),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-64 rounded-2xl animate-pulse" style={{ background: "rgba(255,255,255,0.04)" }} />
+    ),
+  }
+);
+const InteractiveExercisesSection = dynamic(
+  () => import("@/components/study/InteractiveExercisesSection").then((m) => m.InteractiveExercisesSection),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-64 rounded-2xl animate-pulse" style={{ background: "rgba(255,255,255,0.04)" }} />
+    ),
+  }
+);
 import {
   useCreateFlashcardsFromMistakes,
   useCreateManualQuiz,
@@ -263,8 +281,8 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
     suggestions[0] = { ...suggestions[0], primary: true };
 
     return (
-      <div className="flex h-full">
-        <div className="flex-1 overflow-y-auto px-8 py-8 animate-fade-in">
+      <div className="flex h-full min-h-0">
+        <div className="flex-1 overflow-y-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 min-w-0 animate-fade-in">
           <button
             onClick={() => setActive(null)}
             className="flex items-center gap-1.5 text-sm mb-4"
@@ -440,10 +458,10 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
 
   // ───────── Danh sách quiz của đoạn chat ─────────
   return (
-    <div className="flex h-full">
-      <div className="flex-1 overflow-y-auto px-8 py-8 animate-fade-in">
+    <div className="flex h-full min-h-0">
+      <div className="flex-1 overflow-y-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 min-w-0 animate-fade-in">
         <div
-          className="rounded-3xl px-6 py-5 mb-6 flex items-center justify-between gap-4 flex-wrap"
+          className="rounded-3xl px-4 sm:px-6 py-4 sm:py-5 mb-6 flex items-center justify-between gap-4 flex-wrap"
           style={{
             background:
               "radial-gradient(360px 200px at 90% 30%, rgba(251,191,36,0.18), transparent 70%), linear-gradient(135deg, rgba(28,27,74,0.75), rgba(13,13,38,0.88))",
@@ -452,13 +470,13 @@ export default function QuizPage({ params }: { params: Promise<{ chatId: string 
         >
           <div className="flex items-center gap-3.5">
             <div
-              className="flex items-center justify-center w-12 h-12 rounded-2xl flex-shrink-0"
+              className="flex items-center justify-center w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex-shrink-0"
               style={{ background: "rgba(245,158,11,0.16)", border: "1px solid rgba(251,191,36,0.35)" }}
             >
               <FileQuestion size={22} color="#fbbf24" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>
+              <h1 className="text-xl sm:text-2xl font-bold" style={{ color: "var(--text-primary)" }}>
                 Quiz, Thi thử &amp; Bài tập tương tác
               </h1>
               <p className="text-sm mt-0.5" style={{ color: "var(--text-secondary)" }}>

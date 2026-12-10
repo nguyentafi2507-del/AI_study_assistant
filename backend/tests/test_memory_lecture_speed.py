@@ -22,7 +22,7 @@ import fitz
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from app.ai.stream_utils import ThinkSplitter
+from app.ai.stream_utils import ThinkSplitter, strip_orphan_think_tags
 from app.config import Settings, settings
 from app.core.database import Base
 from app.core.symbol_font_fix import extract_page_text_with_symbol_fix, is_symbol_font, map_symbol_span_text
@@ -379,3 +379,101 @@ def test_think_splitter_streams_thinking_and_visible_separately():
 
     assert (v1 + v2 + v3 + v4 + v5).strip() == "Đây là câu trả lời cuối cùng."
     assert (t1 + t2 + t3 + t4 + t5).strip() == "Đang phân tích công thức Bellman. Kiểm tra bước 2."
+
+
+def test_strip_orphan_think_tags_handles_missing_open_tag():
+    """Lọc sạch suy nghĩ nội bộ khi model reasoning chỉ phát thẻ đóng </think> mồ côi."""
+    leaked = (
+        "Okay, let's start by understanding what the user needs. "
+        "They asked to be taught a lesson from the document.\n</think>\n\n"
+        "Tôi sẽ bắt đầu giảng bài từ tài liệu CS188 ngay bây giờ."
+    )
+    assert strip_orphan_think_tags(leaked) == "Tôi sẽ bắt đầu giảng bài từ tài liệu CS188 ngay bây giờ."
+
+    paired = "<think>Internal English reasoning</think>\nXin chào bạn!"
+    assert strip_orphan_think_tags(paired) == "Xin chào bạn!"
+
+    clean = "Nội dung tiếng Việt hoàn chỉnh."
+    assert strip_orphan_think_tags(clean) == clean
+
+
+@pytest.mark.asyncio
+async def test_get_ready_documents_uses_workspace_id_for_unregistered_conversation():
+    """get_ready_documents phải tìm thấy tài liệu trong Workspace kể cả khi conversation_id chưa đăng ký bảng conversations."""
+    from app.models.document import Document, DocumentApprovalStatus, DocumentStatus
+    from app.models.workspace import StudyWorkspace, WorkspaceDocument
+    from app.services.session_utils import get_ready_documents
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    Session = async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSession)
+
+    async with Session() as db:
+        user = User(email="ws_scope@moon.edu.vn", full_name="WS Scope", hashed_password="x")
+        db.add(user)
+        await db.flush()
+
+        ws = StudyWorkspace(user_id=user.id, name="Reinforcement Learning")
+        db.add(ws)
+        await db.flush()
+
+        doc = Document(
+            user_id=user.id,
+            conversation_id="old-seed-conv",
+            title="CS188_Reinforcement_Learning_Demo.pdf",
+            filename="CS188_Reinforcement_Learning_Demo.pdf",
+            file_path="/tmp/cs188.pdf",
+            status=DocumentStatus.READY.value,
+            approval_status=DocumentApprovalStatus.APPROVED.value,
+        )
+        db.add(doc)
+        await db.flush()
+
+        db.add(WorkspaceDocument(workspace_id=ws.id, document_id=doc.id, added_by=user.id))
+        await db.commit()
+
+        # Cuộc trò chuyện mới tạo ở frontend (chưa có dòng trong bảng conversations) nhưng truyền workspace_id
+        found = await get_ready_documents(
+            db,
+            user_id=user.id,
+            conversation_id="brand-new-frontend-conv-id",
+            document_ids=None,
+            workspace_id=ws.id,
+            document_scope="workspace",
+        )
+        assert [d.id for d in found] == [doc.id]
+
+        # Phạm vi all_allowed cũng tìm thấy dù workspace_id=None
+        found_all = await get_ready_documents(
+            db,
+            user_id=user.id,
+            conversation_id="brand-new-frontend-conv-id",
+            document_ids=None,
+            workspace_id=None,
+            document_scope="all_allowed",
+        )
+        assert [d.id for d in found_all] == [doc.id]
+
+    await engine.dispose()
+
+
+def test_render_mindmap_svg_produces_valid_vector_diagram():
+    """Sơ đồ tư duy (Mermaid mindmap) phải vẽ được SVG vector hợp lệ để nhúng vào PDF."""
+    from app.services.export_service import _render_mindmap_svg
+
+    mm = (
+        "mindmap\n"
+        "  root((Reinforcement Learning))\n"
+        "    Model-Based\n"
+        "      MDP\n"
+        "      Value Iteration\n"
+        "    Model-Free\n"
+        "      TD Learning\n"
+        "      Q-Learning\n"
+    )
+    svg = _render_mindmap_svg(mm)
+    assert svg is not None
+    assert svg.startswith("<svg ") and svg.endswith("</svg>")
+    assert "Reinforcement Learning" in svg
+    assert "Q-Learning" in svg

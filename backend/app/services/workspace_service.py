@@ -154,7 +154,9 @@ async def update_workspace(
 async def delete_workspace(
     db: AsyncSession, workspace_id: uuid.UUID, user_id: uuid.UUID
 ) -> List[str]:
+    """P1-6D: Xóa mềm Không gian học tập — các Quiz, FlashcardSet, LearningPath thuộc không gian đi theo vào Thùng rác."""
     ws = await get_workspace_or_404(db, workspace_id, user_id)
+    now = datetime.now(timezone.utc)
     conv_rows = (
         await db.execute(
             select(Conversation).where(
@@ -165,7 +167,21 @@ async def delete_workspace(
     deleted_conv_ids = [c.id for c in conv_rows]
     for c in conv_rows:
         await db.delete(c)
-    ws.deleted_at = datetime.now(timezone.utc)
+
+    for model in (Quiz, FlashcardSet, LearningPath):
+        items = (
+            await db.execute(
+                select(model).where(
+                    model.user_id == user_id,
+                    model.workspace_id == workspace_id,
+                    model.deleted_at.is_(None),
+                )
+            )
+        ).scalars().all()
+        for it in items:
+            it.deleted_at = now
+
+    ws.deleted_at = now
     await db.commit()
     return deleted_conv_ids
 

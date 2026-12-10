@@ -94,6 +94,10 @@ class ChatRequest(BaseModel):
     # Tùy chọn chọn model AI theo lượt (None = dùng mặc định trong .env)
     llm_provider: Optional[str] = Field(None, max_length=32)
     llm_model: Optional[str] = Field(None, max_length=128)
+    # B2/B4/F2: Dùng tạm 1 lượt (tường minh), đồng ý gửi ảnh đám mây, khóa chống lặp idempotency
+    use_once_document_ids: List[uuid.UUID] = []
+    confirm_vision_consent: bool = False
+    client_message_id: Optional[str] = Field(None, max_length=64)
 
 
 class SourceOut(BaseModel):
@@ -247,6 +251,71 @@ async def _build_agent_focus_note(
     return f"[Người học đang chọn tập trung vào tài liệu: {listed}]"
 
 
+class VisionConsentRequest(BaseModel):
+    provider: str = Field(..., min_length=2, max_length=32)
+    scope: Literal["once", "workspace"] = "once"
+    workspace_id: Optional[uuid.UUID] = None
+
+
+class ScopeFeedbackRequest(BaseModel):
+    workspace_id: Optional[uuid.UUID] = None
+    conversation_id: Optional[str] = Field(None, max_length=64)
+    scope_mode: str = Field("study", max_length=16)
+    reason_code: Optional[str] = Field(None, max_length=120)
+
+
+@router.post("/vision-consent", summary="Ghi nhận đồng ý gửi ảnh lên nhà cung cấp đám mây (B4)")
+async def create_vision_consent(
+    req: VisionConsentRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    from app.services.attachment_service import grant_vision_consent
+
+    row = await grant_vision_consent(
+        db,
+        user_id=current_user.id,
+        provider=req.provider,
+        scope=req.scope,
+        workspace_id=req.workspace_id,
+    )
+    return {"id": str(row.id), "provider": row.provider, "scope": row.scope}
+
+
+@router.delete("/vision-consent", summary="Thu hồi đồng ý gửi ảnh đám mây (B4)")
+async def delete_vision_consent(
+    provider: Optional[str] = None,
+    workspace_id: Optional[uuid.UUID] = None,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    from app.services.attachment_service import revoke_vision_consent
+
+    revoked = await revoke_vision_consent(
+        db, user_id=current_user.id, provider=provider, workspace_id=workspace_id
+    )
+    return {"revoked_count": revoked}
+
+
+@router.post("/scope-feedback", summary="Báo 'Câu này thuộc chủ đề' khi Scope Guard từ chối nhầm (E.6)")
+async def submit_scope_feedback(
+    req: ScopeFeedbackRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    from app.services.scope_guard import record_scope_feedback
+
+    row = await record_scope_feedback(
+        db,
+        user_id=current_user.id,
+        scope_mode=req.scope_mode,
+        reason_code=req.reason_code,
+        workspace_id=req.workspace_id,
+        conversation_id=req.conversation_id,
+    )
+    return {"id": str(row.id), "status": "recorded"}
+
+
 @router.get("/models", summary="Danh sách các model AI hỗ trợ & trạng thái cấu hình API key")
 async def get_available_models(
     current_user: User = Depends(get_current_active_user),
@@ -395,8 +464,47 @@ async def _agent_event_stream(data: ChatRequest, db: AsyncSession, current_user:
     )
     from app.config import settings
 
+    from app.services.attachment_service import (
+        build_attachment_context_block,
+        build_deterministic_unusable_attachment_reply,
+        inspect_mentioned_attachments,
+    )
+    from app.services.scope_guard import evaluate_scope_guard
+
+    if (settings.SCOPE_GUARD_MODE or "off").lower().strip() != "off":
+        scope_dec = await evaluate_scope_guard(
+            data.message,
+            mode=settings.SCOPE_GUARD_MODE,
+            has_attachments=bool(data.mentioned_document_ids),
+            has_history=bool(data.history),
+        )
+        if not scope_dec.in_scope and scope_dec.refusal_message:
+            yield _sse({"type": "token", "text": scope_dec.refusal_message})
+            yield _sse({"type": "done"})
+            return
+
     provider_name = (data.llm_provider or settings.LLM_PROVIDER or "ollama").lower().strip()
     model_name = (data.llm_model or "").strip() or default_model_for_provider(provider_name)
+    attachment_ctx_block = ""
+    if data.mentioned_document_ids:
+        att_statuses = await inspect_mentioned_attachments(
+            db,
+            user_id=current_user.id,
+            mentioned_document_ids=data.mentioned_document_ids,
+            authorized_document_ids=ctx.authorized_document_ids,
+            provider=provider_name,
+            model_name=model_name,
+            workspace_id=ctx.workspace_id,
+            use_once_document_ids=data.use_once_document_ids,
+            explicit_vision_consent=data.confirm_vision_consent,
+        )
+        unusable_reply = build_deterministic_unusable_attachment_reply(att_statuses)
+        if unusable_reply:
+            yield _sse({"type": "token", "text": unusable_reply})
+            yield _sse({"type": "done"})
+            return
+        attachment_ctx_block = build_attachment_context_block(att_statuses)
+
     max_attempts = max(1, len(get_provider_keys(provider_name))) if provider_name != "ollama" else 1
 
     for attempt in range(max_attempts):
@@ -417,6 +525,7 @@ async def _agent_event_stream(data: ChatRequest, db: AsyncSession, current_user:
                 require_approval=data.require_approval,
                 language=data.language,
                 tutor_mode=data.tutor_mode,
+                attachment_context_block=attachment_ctx_block,
             ):
                 kind = evt.get("type")
                 if kind == "token":
@@ -518,6 +627,32 @@ async def chat_stream(
     }
 
     if data.use_agent:
+        if settings.LOAD_CONTROLS_ENABLED:
+            from app.core.load_resilience import LoadControlRejectedError, idempotency_guard, stream_guard
+
+            if not idempotency_guard.check_and_register(str(current_user.id), data.client_message_id):
+                raise HTTPException(
+                    status_code=409,
+                    detail="Tin nhắn này đã được tiếp nhận và đang xử lý (tránh gửi lặp).",
+                )
+            try:
+                stream_guard.acquire(str(current_user.id))
+            except LoadControlRejectedError as rej:
+                raise HTTPException(
+                    status_code=rej.status_code,
+                    detail=rej.message,
+                    headers={"Retry-After": str(rej.retry_after)},
+                )
+
+            async def _guarded_stream():
+                try:
+                    async for chunk in _agent_event_stream(data, db, current_user):
+                        yield chunk
+                finally:
+                    stream_guard.release(str(current_user.id))
+
+            return StreamingResponse(_guarded_stream(), media_type="text/event-stream", headers=headers)
+
         return StreamingResponse(
             _agent_event_stream(data, db, current_user),
             media_type="text/event-stream",
@@ -587,7 +722,13 @@ async def create_quiz(
 ):
     try:
         return await quiz_service.generate_quiz(
-            db, current_user.id, data.conversation_id, data.document_id, data.num_questions, data.difficulty
+            db,
+            current_user.id,
+            data.conversation_id,
+            data.document_id,
+            data.num_questions,
+            data.difficulty,
+            workspace_id=data.workspace_id,
         )
     except HTTPException:
         raise
@@ -596,13 +737,14 @@ async def create_quiz(
         raise HTTPException(status_code=502, detail=f"Lỗi khi gọi AI: {str(e)[:200]}")
 
 
-@router.get("/quizzes", response_model=List[QuizSchema], summary="Danh sách quiz của đoạn chat")
+@router.get("/quizzes", response_model=List[QuizSchema], summary="Danh sách quiz của đoạn chat hoặc không gian học tập")
 async def list_quizzes(
     conversation_id: str = ConversationQuery,
+    workspace_id: Optional[uuid.UUID] = Query(None),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    return await quiz_service.list_quizzes(db, current_user.id, conversation_id)
+    return await quiz_service.list_quizzes(db, current_user.id, conversation_id, workspace_id=workspace_id)
 
 
 @router.get("/quiz/{quiz_id}", response_model=QuizSchema, summary="Chi tiết quiz")
@@ -624,7 +766,12 @@ async def create_flashcards(
 ):
     try:
         return await flashcard_service.generate_flashcards(
-            db, current_user.id, data.conversation_id, data.document_id, data.num_cards or 10
+            db,
+            current_user.id,
+            data.conversation_id,
+            data.document_id,
+            data.num_cards or 10,
+            workspace_id=data.workspace_id,
         )
     except HTTPException:
         raise
@@ -633,13 +780,14 @@ async def create_flashcards(
         raise HTTPException(status_code=502, detail=f"Lỗi khi gọi AI: {str(e)[:200]}")
 
 
-@router.get("/flashcard-sets", response_model=List[FlashcardSetSchema], summary="Danh sách bộ thẻ của đoạn chat")
+@router.get("/flashcard-sets", response_model=List[FlashcardSetSchema], summary="Danh sách bộ thẻ của đoạn chat hoặc không gian học tập")
 async def list_flashcard_sets(
     conversation_id: str = ConversationQuery,
+    workspace_id: Optional[uuid.UUID] = Query(None),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    return await flashcard_service.list_flashcard_sets(db, current_user.id, conversation_id)
+    return await flashcard_service.list_flashcard_sets(db, current_user.id, conversation_id, workspace_id=workspace_id)
 
 
 @router.get("/flashcard-sets/{set_id}", response_model=FlashcardSetSchema, summary="Chi tiết bộ thẻ")
@@ -663,7 +811,7 @@ async def create_manual_quiz(
     from app.services import workspace_service
 
     ws_id = await workspace_service.validate_conversation_workspace(
-        db, current_user.id, workspace_id=None, conversation_id=data.conversation_id
+        db, current_user.id, workspace_id=data.workspace_id, conversation_id=data.conversation_id
     )
     questions = []
     for q in data.questions:
@@ -708,6 +856,7 @@ async def create_manual_flashcards(
         data.conversation_id,
         data.title,
         [c.model_dump() for c in data.cards],
+        workspace_id=data.workspace_id,
     )
 
 

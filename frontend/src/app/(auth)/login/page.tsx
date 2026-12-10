@@ -34,41 +34,41 @@ export default function LoginPage() {
   return (
     <div className="animate-fade-in">
       {/* Logo */}
-      <div className="text-center mb-10">
-        <MoonLogo size={104} className="mb-6" priority />
-        <h1 className="text-[36px] leading-tight font-bold gradient-text">
+      <div className="text-center mb-6 sm:mb-10">
+        <MoonLogo size={84} className="mb-4 sm:mb-6" priority />
+        <h1 className="text-3xl sm:text-[36px] leading-tight font-bold gradient-text">
           Moon
         </h1>
-        <p className="text-sm tracking-widest uppercase mt-1" style={{ color: "var(--text-muted)" }}>
+        <p className="text-xs sm:text-sm tracking-widest uppercase mt-1" style={{ color: "var(--text-muted)" }}>
           AI Study Assistant
         </p>
-        <p className="mt-3 text-[21px]" style={{ color: "var(--text-secondary)" }}>
+        <p className="mt-2 sm:mt-3 text-base sm:text-[21px]" style={{ color: "var(--text-secondary)" }}>
           Đăng nhập để tiếp tục học tập
         </p>
       </div>
 
       {/* Card */}
       <div
-        className="rounded-3xl p-12"
+        className="rounded-3xl p-5 sm:p-10 md:p-12"
         style={{
           background: "var(--bg-secondary)",
           border: "1px solid var(--border-default)",
           boxShadow: "0 25px 60px rgba(124,58,237,0.18)",
         }}
       >
-        <h2 className="text-[30px] font-semibold mb-8" style={{ color: "var(--text-primary)" }}>
+        <h2 className="text-2xl sm:text-[30px] font-semibold mb-6 sm:mb-8" style={{ color: "var(--text-primary)" }}>
           Chào mừng trở lại 👋
         </h2>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-7">
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-5 sm:space-y-7">
           {/* Email */}
           <div>
-            <label className="block text-[21px] font-medium mb-3" style={{ color: "var(--text-secondary)" }}>
+            <label className="block text-sm sm:text-[21px] font-medium mb-2 sm:mb-3" style={{ color: "var(--text-secondary)" }}>
               Email
             </label>
             <div className="relative">
-              <div className="absolute left-4 top-1/2 -translate-y-1/2" style={{ color: "var(--text-muted)" }}>
-                <Mail size={24} />
+              <div className="absolute left-3.5 sm:left-4 top-1/2 -translate-y-1/2" style={{ color: "var(--text-muted)" }}>
+                <Mail size={20} />
               </div>
               <input
                 id="login-email"
@@ -76,7 +76,7 @@ export default function LoginPage() {
                 autoComplete="email"
                 placeholder="you@example.com"
                 {...register("email")}
-                className="w-full pl-14 pr-5 py-[18px] rounded-2xl text-[21px] transition-all duration-200 focus:outline-none"
+                className="w-full pl-11 sm:pl-14 pr-4 sm:pr-5 py-3.5 sm:py-[18px] rounded-2xl text-base sm:text-[21px] transition-all duration-200 focus:outline-none"
                 style={{
                   background: "var(--bg-tertiary)",
                   border: `1.5px solid ${errors.email ? "var(--error)" : "var(--border-default)"}`,
@@ -99,12 +99,12 @@ export default function LoginPage() {
 
           {/* Password */}
           <div>
-            <label className="block text-[21px] font-medium mb-3" style={{ color: "var(--text-secondary)" }}>
+            <label className="block text-sm sm:text-[21px] font-medium mb-2 sm:mb-3" style={{ color: "var(--text-secondary)" }}>
               Mật khẩu
             </label>
             <div className="relative">
-              <div className="absolute left-4 top-1/2 -translate-y-1/2" style={{ color: "var(--text-muted)" }}>
-                <Lock size={24} />
+              <div className="absolute left-3.5 sm:left-4 top-1/2 -translate-y-1/2" style={{ color: "var(--text-muted)" }}>
+                <Lock size={20} />
               </div>
               <input
                 id="login-password"
@@ -112,7 +112,7 @@ export default function LoginPage() {
                 autoComplete="current-password"
                 placeholder="••••••••"
                 {...register("password")}
-                className="w-full pl-14 pr-16 py-[18px] rounded-2xl text-[21px] transition-all duration-200 focus:outline-none"
+                className="w-full pl-11 sm:pl-14 pr-14 sm:pr-16 py-3.5 sm:py-[18px] rounded-2xl text-base sm:text-[21px] transition-all duration-200 focus:outline-none"
                 style={{
                   background: "var(--bg-tertiary)",
                   border: `1.5px solid ${errors.password ? "var(--error)" : "var(--border-default)"}`,
@@ -146,7 +146,7 @@ export default function LoginPage() {
             id="login-submit"
             type="submit"
             disabled={isLoggingIn}
-            className="w-full py-[18px] rounded-2xl font-semibold text-[21px] text-white transition-all duration-200 flex items-center justify-center gap-3 mt-3 hover:brightness-110"
+            className="w-full py-3.5 sm:py-[18px] rounded-2xl font-semibold text-base sm:text-[21px] text-white transition-all duration-200 flex items-center justify-center gap-3 mt-3 hover:brightness-110"
             style={{
               background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))",
               opacity: isLoggingIn ? 0.7 : 1,
@@ -166,7 +166,7 @@ export default function LoginPage() {
         </form>
 
         {/* Footer */}
-        <p className="mt-8 text-center text-[19px]" style={{ color: "var(--text-muted)" }}>
+        <p className="mt-6 sm:mt-8 text-center text-sm sm:text-[19px]" style={{ color: "var(--text-muted)" }}>
           Chưa có tài khoản?{" "}
           <Link
             href="/register"

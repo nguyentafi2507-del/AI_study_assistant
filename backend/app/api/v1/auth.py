@@ -1,9 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
+from app.core.middleware import get_client_ip
+from app.core.security import auth_rate_limiter
 from app.schemas.auth import RegisterRequest, LoginRequest, TokenResponse, RefreshRequest, UserResponse
 from app.services.auth_service import AuthService
 from app.dependencies import get_current_user
@@ -23,35 +25,31 @@ router = APIRouter()
              status_code=status.HTTP_201_CREATED,
              summary="Đăng ký tài khoản")
 async def register(
+    request: Request,
     data: RegisterRequest,
     db: AsyncSession = Depends(get_db)
 ):
-    logger.info(
-        "Register request received | email=%s",
-        data.email
-    )
+    ip = get_client_ip(request)
+    allowed, retry_after = auth_rate_limiter.check(ip, data.email)
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Bạn thao tác quá nhanh. Vui lòng thử lại sau {retry_after} giây.",
+            headers={"Retry-After": str(retry_after)},
+        )
 
     try:
-
         user = await AuthService.register_user(db, data)
-
-        logger.info(
-            "Register successful | user_id=%s",
-            user.id
-        )
-
+        auth_rate_limiter.record_success(ip, data.email)
+        logger.info("Register successful | user_id=%s", user.id)
         return user
-
     except Exception:
-
-        logger.exception(
-            "Register endpoint failed | email=%s",
-            data.email
-        )
+        auth_rate_limiter.record_failure(ip, data.email)
         raise
 
 @router.post("/login", response_model=TokenResponse, summary="Đăng nhập")
 async def login(
+    request: Request,
     data: LoginRequest,
     db: AsyncSession = Depends(get_db)
 ):
@@ -59,21 +57,24 @@ async def login(
     Đăng nhập bằng email và mật khẩu.
     Trả về Access Token (JWT) và Refresh Token (Opaque string).
     """
-    logger.info(
-        "Login request | email=%s",
-        data.email
-    )
-    user = await AuthService.authenticate_user(db, data)
-    logger.info(
-        "Authentication successful | user_id=%s",
-        user.id
-    )
-    tokens = await AuthService.create_tokens(db, user.id)
-    logger.info(
-        "JWT generated | user_id=%s",
-        user.id
-    )
+    ip = get_client_ip(request)
+    allowed, retry_after = auth_rate_limiter.check(ip, data.email)
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Tài khoản hoặc IP tạm khóa do thử đăng nhập nhiều lần. Vui lòng thử lại sau {retry_after} giây.",
+            headers={"Retry-After": str(retry_after)},
+        )
 
+    try:
+        user = await AuthService.authenticate_user(db, data)
+    except Exception:
+        auth_rate_limiter.record_failure(ip, data.email)
+        raise
+
+    auth_rate_limiter.record_success(ip, data.email)
+    tokens = await AuthService.create_tokens(db, user.id)
+    logger.info("Login & JWT generated | user_id=%s", user.id)
     return tokens
 
 @router.post("/refresh", response_model=TokenResponse, summary="Làm mới token")

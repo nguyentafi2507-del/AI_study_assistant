@@ -51,8 +51,17 @@ async def generate_flashcards(
     conversation_id: str,
     document_id: Optional[uuid.UUID],
     num_cards: int,
+    workspace_id: Optional[uuid.UUID] = None,
+    document_scope: str = "workspace",
 ) -> FlashcardSet:
-    docs = await get_ready_documents(db, user_id, conversation_id, [document_id] if document_id else None)
+    docs = await get_ready_documents(
+        db,
+        user_id,
+        conversation_id,
+        [document_id] if document_id else None,
+        workspace_id=workspace_id,
+        document_scope=document_scope,
+    )
 
     ai = AIService()
     chunks = await ai.retrieve_across_documents(
@@ -64,7 +73,7 @@ async def generate_flashcards(
     from app.services import bkt_service, workspace_service
 
     ws_id = await workspace_service.validate_conversation_workspace(
-        db, user_id, workspace_id=None, conversation_id=conversation_id
+        db, user_id, workspace_id=workspace_id, conversation_id=conversation_id
     )
     kg_labels = await bkt_service.get_workspace_kg_labels(db, user_id, ws_id)
     concept_instruction = bkt_service.build_kg_concept_instruction(kg_labels)
@@ -108,6 +117,7 @@ async def generate_flashcards(
     card_set = FlashcardSet(
         user_id=user_id,
         conversation_id=conversation_id,
+        workspace_id=ws_id,
         document_id=docs[0].id if document_id else None,
         title=f"Flashcard — {source_title(docs)}"[:255],
         cards=cards,
@@ -117,17 +127,40 @@ async def generate_flashcards(
     return await _load(db, card_set.id)
 
 
-async def list_flashcard_sets(db: AsyncSession, user_id: uuid.UUID, conversation_id: str) -> List[FlashcardSet]:
-    result = await db.execute(
-        select(FlashcardSet)
-        .where(
-            FlashcardSet.user_id == user_id,
-            FlashcardSet.conversation_id == conversation_id,
-            FlashcardSet.deleted_at.is_(None),
+async def list_flashcard_sets(
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    conversation_id: str,
+    workspace_id: Optional[uuid.UUID] = None,
+) -> List[FlashcardSet]:
+    from app.services import workspace_service
+
+    if workspace_id is not None:
+        resolved_ws = await workspace_service.validate_conversation_workspace(
+            db, user_id, workspace_id=workspace_id, conversation_id=None
         )
-        .options(selectinload(FlashcardSet.cards))
-        .order_by(FlashcardSet.created_at.desc())
-    )
+        stmt = (
+            select(FlashcardSet)
+            .where(
+                FlashcardSet.user_id == user_id,
+                FlashcardSet.workspace_id == resolved_ws,
+                FlashcardSet.deleted_at.is_(None),
+            )
+            .options(selectinload(FlashcardSet.cards))
+            .order_by(FlashcardSet.created_at.desc())
+        )
+    else:
+        stmt = (
+            select(FlashcardSet)
+            .where(
+                FlashcardSet.user_id == user_id,
+                FlashcardSet.conversation_id == conversation_id,
+                FlashcardSet.deleted_at.is_(None),
+            )
+            .options(selectinload(FlashcardSet.cards))
+            .order_by(FlashcardSet.created_at.desc())
+        )
+    result = await db.execute(stmt)
     return list(result.scalars().all())
 
 
@@ -246,11 +279,12 @@ async def create_manual_flashcard_set(
     conversation_id: str,
     title: str,
     cards_in: List[dict],
+    workspace_id: Optional[uuid.UUID] = None,
 ) -> FlashcardSet:
     from app.services import workspace_service
 
     ws_id = await workspace_service.validate_conversation_workspace(
-        db, user_id, workspace_id=None, conversation_id=conversation_id
+        db, user_id, workspace_id=workspace_id, conversation_id=conversation_id
     )
     cards = [
         Flashcard(

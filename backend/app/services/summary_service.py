@@ -1,4 +1,4 @@
-﻿# app/services/summary_service.py
+# app/services/summary_service.py
 # Tóm tắt tài liệu, gắn theo đoạn chat.
 # Tóm tắt một tài liệu (document_id) hoặc tất cả tài liệu sẵn sàng của đoạn chat (document_id = None).
 # Các kiểu (style): brief | detailed | bullet_points | executive | mindmap
@@ -67,8 +67,17 @@ async def generate_summary(
     conversation_id: str,
     document_id: Optional[uuid.UUID],
     style: str,
+    workspace_id: Optional[uuid.UUID] = None,
+    document_scope: str = "workspace",
 ) -> Summary:
-    docs = await get_ready_documents(db, user_id, conversation_id, [document_id] if document_id else None)
+    docs = await get_ready_documents(
+        db,
+        user_id,
+        conversation_id,
+        [document_id] if document_id else None,
+        workspace_id=workspace_id,
+        document_scope=document_scope,
+    )
 
     ai = AIService()
     is_mindmap = style == "mindmap"
@@ -84,20 +93,30 @@ async def generate_summary(
     if not chunks:
         raise HTTPException(status_code=404, detail="Không tìm thấy nội dung trong tài liệu.")
 
+    from app.ai.stream_utils import strip_orphan_think_tags
+
     if is_mindmap:
-        raw = await ai.generate_with_context(MINDMAP_PROMPT, chunks)
+        raw = strip_orphan_think_tags(await ai.generate_with_context(MINDMAP_PROMPT, chunks))
         try:
             content = to_mermaid_mindmap(raw)
         except ValueError as e:
             raise HTTPException(status_code=502, detail=f"AI không tạo được sơ đồ hợp lệ, hãy thử lại. ({e})")
     else:
-        content = (await ai.generate_with_context(SUMMARY_PROMPT, chunks, style_guide=STYLE_GUIDE[style])).strip()
+        content = strip_orphan_think_tags(
+            await ai.generate_with_context(SUMMARY_PROMPT, chunks, style_guide=STYLE_GUIDE[style])
+        ).strip()
         if not content:
             raise HTTPException(status_code=502, detail="AI không viết được bản tóm tắt, hãy thử lại.")
 
+    from app.services import workspace_service
+
+    ws_id = await workspace_service.validate_conversation_workspace(
+        db, user_id, workspace_id=workspace_id, conversation_id=conversation_id
+    )
     summary = Summary(
         user_id=user_id,
         conversation_id=conversation_id,
+        workspace_id=ws_id,
         document_id=docs[0].id if document_id else None,
         style=style,
         content=content,

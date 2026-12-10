@@ -114,3 +114,17 @@ class ThinkSplitter:
         v = self.buf
         self.buf = ""
         return v, ""
+
+
+def strip_orphan_think_tags(text: str) -> str:
+    """Loại bỏ cả khối `<think>...</think>` lẫn trường hợp model reasoning chỉ phát thẻ đóng `</think>` (không có thẻ mở)."""
+    if not text:
+        return ""
+    s = text
+    # 1. Xử lý khối <think>...</think> đầy đủ bằng ThinkStripper
+    stripper = ThinkStripper()
+    s = (stripper.feed(s) + stripper.flush()).strip()
+    # 2. Nếu vẫn còn thẻ đóng `</think>` mồ côi (model prefill <think> phía server), cắt bỏ toàn bộ phần suy nghĩ trước `</think>`
+    if _CLOSE in s:
+        s = s.rsplit(_CLOSE, 1)[-1].strip()
+    return s

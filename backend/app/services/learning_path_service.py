@@ -191,17 +191,19 @@ async def _validate_goal_against_workspace(
     goal: str,
     docs: List[Document],
     ai: AIService,
-) -> Optional[uuid.UUID]:
-    """Kiểm tra mục tiêu lộ trình có phù hợp với Không gian học tập hiện tại hay không."""
+    workspace_id: Optional[uuid.UUID] = None,
+    force_off_topic: bool = False,
+) -> Tuple[Optional[uuid.UUID], bool]:
+    """P1-6B/C: Kiểm tra mục tiêu lộ trình so với Không gian học tập — cảnh báo mềm (409), không chặn cứng; lỗi thì fail-open."""
     from app.ai.retrieval import tokenize
     from app.models.workspace import StudyWorkspace
     from app.services import workspace_service
 
     ws_id = await workspace_service.validate_conversation_workspace(
-        db, user_id, workspace_id=None, conversation_id=conversation_id
+        db, user_id, workspace_id=workspace_id, conversation_id=conversation_id
     )
     if ws_id is None:
-        return None
+        return None, False
 
     ws = (
         await db.execute(
@@ -213,13 +215,13 @@ async def _validate_goal_against_workspace(
         )
     ).scalar_one_or_none()
     if ws is None:
-        return ws_id
+        return ws_id, False
 
     ws_name = (ws.name or "").strip()
     ws_subject = (ws.subject or "").strip()
     ws_desc = (ws.description or ws.learning_goal or "").strip()
     if not ws_name or (ws_name.lower() in _GENERIC_WS_NAMES and not ws_subject and not docs):
-        return ws_id
+        return ws_id, False
 
     # Fast-pass từ vựng: nếu goal trùng trực tiếp từ khóa đặc trưng với tên/môn học/tài liệu workspace -> cho qua ngay (0 LLM call)
     goal_tokens = {t for t in tokenize(goal) if len(t) >= 2}
@@ -229,7 +231,7 @@ async def _validate_goal_against_workspace(
         if len(t) >= 2
     } - {"học", "tập", "môn", "không", "gian", "lộ", "trình", "cơ", "bản", "nâng", "cao", "tài", "liệu", "ôn", "thi"}
     if goal_tokens & ws_tokens:
-        return ws_id
+        return ws_id, False
 
     doc_titles = ", ".join((d.title or "")[:80] for d in docs[:6]) or "(Chưa có tài liệu)"
     try:
@@ -244,22 +246,29 @@ async def _validate_goal_against_workspace(
         )
         verdict = parse_llm_json(raw)
         if verdict.get("relevant") is False:
-            reason = str(verdict.get("reason") or "chủ đề không liên quan đến không gian học tập hiện tại").strip()
+            if force_off_topic:
+                return ws_id, True
+            reason = str(verdict.get("reason") or "chủ đề này chưa có trong tài liệu của không gian học tập hiện tại").strip()
             ws_label = f"{ws_name} ({ws_subject})" if ws_subject else ws_name
             raise HTTPException(
-                status_code=400,
-                detail=(
-                    f"Mục tiêu '{goal}' không phù hợp với không gian học tập '{ws_label}': {reason}. "
-                    "Hãy chuyển sang hoặc tạo một không gian học tập phù hợp hơn!"
-                ),
+                status_code=409,
+                detail={
+                    "code": "OFF_TOPIC_WARNING",
+                    "message": (
+                        f"Chủ đề '{goal}' chưa có trong tài liệu của không gian '{ws_label}': {reason}. "
+                        "Bạn có thể chọn 'Vẫn tạo' (sẽ gắn nhãn ngoài tài liệu) hoặc 'Đổi chủ đề'."
+                    ),
+                    "reason": reason,
+                    "can_force": True,
+                },
             )
     except HTTPException:
         raise
     except Exception:
-        # Lỗi parse/mạng thoáng qua không chặn người dùng tạo lộ trình hợp lệ
+        # P1-6C: Retrieval/classifier lỗi hoặc quá chậm → fail-open (cho tạo, không báo lỗi gây khó chịu)
         pass
 
-    return ws_id
+    return ws_id, False
 
 
 async def generate_learning_path(
@@ -270,30 +279,49 @@ async def generate_learning_path(
     deadline: Optional[datetime],
     document_ids: List[uuid.UUID],
     allow_external: bool = False,
+    workspace_id: Optional[uuid.UUID] = None,
+    force_off_topic: bool = False,
 ) -> LearningPath:
     ai = AIService()
     docs: List[Document] = []
 
     if document_ids:
-        docs = await get_ready_documents(db, user_id, conversation_id, document_ids)
+        docs = await get_ready_documents(
+            db, user_id, conversation_id, document_ids, workspace_id=workspace_id
+        )
         if len(docs) != len(set(document_ids)):
-            raise HTTPException(status_code=400, detail="Có tài liệu không thuộc đoạn chat này hoặc chưa sẵn sàng.")
+            raise HTTPException(status_code=400, detail="Có tài liệu không thuộc không gian / đoạn chat này hoặc chưa sẵn sàng.")
 
-    ws_id = await _validate_goal_against_workspace(db, user_id, conversation_id, goal, docs, ai)
+    ws_id, is_off_topic = await _validate_goal_against_workspace(
+        db,
+        user_id,
+        conversation_id,
+        goal,
+        docs,
+        ai,
+        workspace_id=workspace_id,
+        force_off_topic=force_off_topic,
+    )
 
     if docs:
-        chunks = await ai.retrieve_across_documents(docs, goal, total_k=max(8, len(docs) * 3), label=len(docs) > 1)
+        try:
+            chunks = await ai.retrieve_across_documents(docs, goal, total_k=max(8, len(docs) * 3), label=len(docs) > 1)
+        except Exception:
+            # P1-6C: fail-open nếu retrieval lỗi thoáng qua
+            chunks = []
         if not chunks:
-            raise HTTPException(status_code=404, detail="Không tìm thấy nội dung liên quan trong tài liệu.")
+            chunks = [NO_DOC_CONTEXT] if (force_off_topic or allow_external) else None  # type: ignore[assignment]
+            if not chunks:
+                raise HTTPException(status_code=404, detail="Không tìm thấy nội dung liên quan trong tài liệu.")
     else:
         chunks = [NO_DOC_CONTEXT]
 
-    allow_external = bool(allow_external and docs)
+    effective_allow_external = bool((allow_external or is_off_topic) and docs)
     deadline_line = f"Hạn hoàn thành: {deadline.date().isoformat()}.\n" if deadline else ""
     raw = await ai.generate_with_context(
         PATH_PROMPT,
         chunks,
-        source_rule=_source_rule(bool(docs), allow_external),
+        source_rule=_source_rule(bool(docs), effective_allow_external),
         goal=goal,
         deadline_line=deadline_line,
     )
@@ -313,6 +341,8 @@ async def generate_learning_path(
                 )
             )
         title = str(data.get("title") or goal)[:255]
+        if is_off_topic and not title.startswith("[Ngoài tài liệu]"):
+            title = f"[Ngoài tài liệu] {title}"[:255]
     except (ValueError, KeyError, TypeError, AttributeError) as e:
         raise HTTPException(status_code=502, detail=f"AI trả về định dạng không hợp lệ, hãy thử lại. ({str(e)[:100]})")
 
@@ -321,12 +351,13 @@ async def generate_learning_path(
 
     path = LearningPath(
         user_id=user_id,
+        workspace_id=ws_id,
         conversation_id=conversation_id,
         title=title,
         goal=goal,
         deadline=deadline,
         document_ids=[str(d.id) for d in docs],  # rỗng = lộ trình dùng kiến thức AI
-        allow_external=allow_external,
+        allow_external=effective_allow_external,
         steps=steps,
     )
     db.add(path)
@@ -538,17 +569,40 @@ async def make_step_flashcards(
 
 
 # ───────────────────────── CRUD lộ trình ─────────────────────────
-async def list_learning_paths(db: AsyncSession, user_id: uuid.UUID, conversation_id: str) -> List[LearningPath]:
-    result = await db.execute(
-        select(LearningPath)
-        .where(
-            LearningPath.user_id == user_id,
-            LearningPath.conversation_id == conversation_id,
-            LearningPath.deleted_at.is_(None),
+async def list_learning_paths(
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    conversation_id: str,
+    workspace_id: Optional[uuid.UUID] = None,
+) -> List[LearningPath]:
+    from app.services import workspace_service
+
+    if workspace_id is not None:
+        resolved_ws = await workspace_service.validate_conversation_workspace(
+            db, user_id, workspace_id=workspace_id, conversation_id=None
         )
-        .options(selectinload(LearningPath.steps))
-        .order_by(LearningPath.created_at.desc())
-    )
+        stmt = (
+            select(LearningPath)
+            .where(
+                LearningPath.user_id == user_id,
+                LearningPath.workspace_id == resolved_ws,
+                LearningPath.deleted_at.is_(None),
+            )
+            .options(selectinload(LearningPath.steps))
+            .order_by(LearningPath.created_at.desc())
+        )
+    else:
+        stmt = (
+            select(LearningPath)
+            .where(
+                LearningPath.user_id == user_id,
+                LearningPath.conversation_id == conversation_id,
+                LearningPath.deleted_at.is_(None),
+            )
+            .options(selectinload(LearningPath.steps))
+            .order_by(LearningPath.created_at.desc())
+        )
+    result = await db.execute(stmt)
     return list(result.scalars().all())
 
 

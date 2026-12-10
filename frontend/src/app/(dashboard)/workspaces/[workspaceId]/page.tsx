@@ -98,12 +98,12 @@ export default function StudyWorkspaceDetailPage({
   };
 
   return (
-    <div className="h-full flex night-sky">
+    <div className="h-dvh flex night-sky overflow-hidden">
       <Sidebar variant="home" />
 
-      <main className="flex-1 overflow-y-auto">
+      <main className="flex-1 overflow-y-auto min-w-0">
         <header
-          className="flex items-center justify-between gap-4 px-8 py-4 sticky top-0 z-10"
+          className="flex items-center justify-between gap-2 sm:gap-4 pl-16 lg:pl-8 pr-3 sm:pr-8 py-3 sm:py-4 sticky top-0 z-10 safe-top"
           style={{
             background: "rgba(8,8,24,0.72)",
             backdropFilter: "blur(12px)",
@@ -157,7 +157,7 @@ export default function StudyWorkspaceDetailPage({
           </div>
         </header>
 
-        <div className="max-w-6xl mx-auto px-8 py-7 space-y-6">
+        <div className="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-7 space-y-6">
           {isLoading ? (
             <div className="h-28 rounded-2xl animate-pulse" style={{ background: "rgba(255,255,255,0.04)" }} />
           ) : ws ? (

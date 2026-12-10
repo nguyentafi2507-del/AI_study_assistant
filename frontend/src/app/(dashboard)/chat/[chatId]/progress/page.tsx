@@ -117,7 +117,7 @@ export default function ProgressPage({
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="max-w-6xl mx-auto px-6 md:px-8 py-7 space-y-7">
+      <div className="max-w-6xl mx-auto px-3 sm:px-6 md:px-8 py-5 sm:py-7 space-y-5 sm:space-y-7">
         {/* ─── Header + Chọn khoảng ngày + Lối tắt điều hướng ─── */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5">
@@ -274,10 +274,10 @@ export default function ProgressPage({
                     <p className="text-xs font-medium mb-3" style={{ color: "var(--text-secondary)" }}>
                       Xu hướng điểm ({quizPerf.recent_attempts.length} lượt gần nhất)
                     </p>
-                    <div className="flex items-end gap-2 h-32">
+                    <div className="flex items-stretch gap-2 h-36">
                       {quizPerf.recent_attempts.map((a, idx) => (
-                        <div key={`${a.quiz_id}-${idx}`} className="flex-1 flex flex-col items-center gap-1.5 min-w-0">
-                          <span className="text-[11px] font-bold" style={{ color: scoreColor(a.percent) }}>
+                        <div key={`${a.quiz_id}-${idx}`} className="flex-1 h-full flex flex-col items-center gap-1.5 min-w-0">
+                          <span className="text-[11px] font-bold flex-shrink-0" style={{ color: scoreColor(a.percent) }}>
                             {Math.round(a.percent)}%
                           </span>
                           <div className="w-full flex-1 flex items-end">
@@ -291,7 +291,7 @@ export default function ProgressPage({
                               title={`${a.title}: ${a.score}/${a.total_questions} (${a.percent}%)`}
                             />
                           </div>
-                          <span className="text-[10px] truncate w-full text-center" style={{ color: "var(--text-muted)" }}>
+                          <span className="text-[10px] truncate w-full text-center flex-shrink-0" style={{ color: "var(--text-muted)" }}>
                             #{idx + 1}
                           </span>
                         </div>
@@ -351,11 +351,14 @@ export default function ProgressPage({
                   <span>Phút học mỗi ngày</span>
                   <span>Cao nhất: {Math.round(maxDailyMin)} phút</span>
                 </div>
-                <div className="flex items-end gap-1.5 h-32">
+                <div className="flex items-stretch gap-1.5 h-36">
                   {daily.map((d) => {
-                    const pct = d.minutes > 0 ? Math.max(10, (d.minutes / maxDailyMin) * 100) : 4;
+                    const pct = d.minutes > 0 ? Math.max(12, (d.minutes / maxDailyMin) * 100) : 5;
                     return (
-                      <div key={d.date} className="flex-1 flex flex-col items-center gap-1 min-w-0">
+                      <div key={d.date} className="flex-1 h-full flex flex-col items-center gap-1 min-w-0">
+                        <span className="text-[10px] h-3.5 leading-none flex-shrink-0" style={{ color: d.minutes > 0 ? "#c4b5fd" : "transparent" }}>
+                          {d.minutes > 0 ? `${Math.round(d.minutes)}p` : "0"}
+                        </span>
                         <div className="w-full flex-1 flex items-end">
                           <div
                             className="w-full rounded-t-md transition-all"
@@ -364,13 +367,13 @@ export default function ProgressPage({
                               background:
                                 d.minutes > 0
                                   ? "linear-gradient(180deg, #a78bfa, #6d5efc)"
-                                  : "rgba(255,255,255,0.08)",
+                                  : "rgba(255,255,255,0.10)",
                             }}
                             title={`${shortDate(d.date)}: ${d.minutes} phút`}
                           />
                         </div>
                         {days <= 14 && (
-                          <span className="text-[10px]" style={{ color: "var(--text-muted)" }}>
+                          <span className="text-[10px] flex-shrink-0" style={{ color: "var(--text-muted)" }}>
                             {shortDate(d.date).split("/")[0]}
                           </span>
                         )}

@@ -1,0 +1,214 @@
+{
+  "note": "Đo trên MockLLMServer cục bộ cho kiểm tra tải logic hệ thống (F0/T5), KHÔNG phải độ trễ API thật.",
+  "levels": [
+    1,
+    10,
+    25,
+    50,
+    100
+  ],
+  "baseline_controls_off": [
+    {
+      "concurrency": 1,
+      "enable_controls": false,
+      "counts": {
+        "ok": 1,
+        "controlled_429_503": 0,
+        "provider_429": 0,
+        "error_5xx": 0,
+        "timeout": 0,
+        "client_cancelled": 0
+      },
+      "unhandled_error_rate": 0.0,
+      "p50_ttft_s": 0.0516,
+      "p95_ttft_s": 0.0516,
+      "p50_total_s": 0.1926,
+      "p95_total_s": 0.1926,
+      "leaked_active_streams": 0,
+      "leaked_mock_server_requests": 0,
+      "peak_backend_concurrency": 1
+    },
+    {
+      "concurrency": 10,
+      "enable_controls": false,
+      "counts": {
+        "ok": 9,
+        "controlled_429_503": 0,
+        "provider_429": 0,
+        "error_5xx": 0,
+        "timeout": 0,
+        "client_cancelled": 1
+      },
+      "unhandled_error_rate": 0.0,
+      "p50_ttft_s": 0.0466,
+      "p95_ttft_s": 0.0466,
+      "p50_total_s": 0.1715,
+      "p95_total_s": 0.1715,
+      "leaked_active_streams": 0,
+      "leaked_mock_server_requests": 0,
+      "peak_backend_concurrency": 10
+    },
+    {
+      "concurrency": 25,
+      "enable_controls": false,
+      "counts": {
+        "ok": 21,
+        "controlled_429_503": 0,
+        "provider_429": 1,
+        "error_5xx": 0,
+        "timeout": 0,
+        "client_cancelled": 3
+      },
+      "unhandled_error_rate": 0.04,
+      "p50_ttft_s": 0.0321,
+      "p95_ttft_s": 0.0321,
+      "p50_total_s": 0.1552,
+      "p95_total_s": 0.1553,
+      "leaked_active_streams": 0,
+      "leaked_mock_server_requests": 0,
+      "peak_backend_concurrency": 25
+    },
+    {
+      "concurrency": 50,
+      "enable_controls": false,
+      "counts": {
+        "ok": 31,
+        "controlled_429_503": 0,
+        "provider_429": 12,
+        "error_5xx": 0,
+        "timeout": 2,
+        "client_cancelled": 5
+      },
+      "unhandled_error_rate": 0.28,
+      "p50_ttft_s": 0.0313,
+      "p95_ttft_s": 0.0315,
+      "p50_total_s": 0.1393,
+      "p95_total_s": 0.1394,
+      "leaked_active_streams": 0,
+      "leaked_mock_server_requests": 0,
+      "peak_backend_concurrency": 50
+    },
+    {
+      "concurrency": 100,
+      "enable_controls": false,
+      "counts": {
+        "ok": 60,
+        "controlled_429_503": 0,
+        "provider_429": 33,
+        "error_5xx": 2,
+        "timeout": 0,
+        "client_cancelled": 5
+      },
+      "unhandled_error_rate": 0.35,
+      "p50_ttft_s": 0.0305,
+      "p95_ttft_s": 0.0306,
+      "p50_total_s": 0.1539,
+      "p95_total_s": 0.1542,
+      "leaked_active_streams": 0,
+      "leaked_mock_server_requests": 0,
+      "peak_backend_concurrency": 100
+    }
+  ],
+  "after_controls_on": [
+    {
+      "concurrency": 1,
+      "enable_controls": true,
+      "counts": {
+        "ok": 1,
+        "controlled_429_503": 0,
+        "provider_429": 0,
+        "error_5xx": 0,
+        "timeout": 0,
+        "client_cancelled": 0
+      },
+      "unhandled_error_rate": 0.0,
+      "p50_ttft_s": 0.0473,
+      "p95_ttft_s": 0.0473,
+      "p50_total_s": 0.1873,
+      "p95_total_s": 0.1873,
+      "leaked_active_streams": 0,
+      "leaked_mock_server_requests": 0,
+      "peak_backend_concurrency": 1
+    },
+    {
+      "concurrency": 10,
+      "enable_controls": true,
+      "counts": {
+        "ok": 9,
+        "controlled_429_503": 0,
+        "provider_429": 0,
+        "error_5xx": 0,
+        "timeout": 0,
+        "client_cancelled": 1
+      },
+      "unhandled_error_rate": 0.0,
+      "p50_ttft_s": 0.0476,
+      "p95_ttft_s": 0.0476,
+      "p50_total_s": 0.1716,
+      "p95_total_s": 0.1717,
+      "leaked_active_streams": 0,
+      "leaked_mock_server_requests": 0,
+      "peak_backend_concurrency": 10
+    },
+    {
+      "concurrency": 25,
+      "enable_controls": true,
+      "counts": {
+        "ok": 21,
+        "controlled_429_503": 0,
+        "provider_429": 1,
+        "error_5xx": 0,
+        "timeout": 0,
+        "client_cancelled": 3
+      },
+      "unhandled_error_rate": 0.04,
+      "p50_ttft_s": 0.0313,
+      "p95_ttft_s": 0.0314,
+      "p50_total_s": 0.1568,
+      "p95_total_s": 0.1569,
+      "leaked_active_streams": 0,
+      "leaked_mock_server_requests": 0,
+      "peak_backend_concurrency": 25
+    },
+    {
+      "concurrency": 50,
+      "enable_controls": true,
+      "counts": {
+        "ok": 20,
+        "controlled_429_503": 25,
+        "provider_429": 0,
+        "error_5xx": 0,
+        "timeout": 2,
+        "client_cancelled": 3
+      },
+      "unhandled_error_rate": 0.04,
+      "p50_ttft_s": 0.0468,
+      "p95_ttft_s": 0.0469,
+      "p50_total_s": 0.1582,
+      "p95_total_s": 0.1583,
+      "leaked_active_streams": 0,
+      "leaked_mock_server_requests": 0,
+      "peak_backend_concurrency": 25
+    },
+    {
+      "concurrency": 100,
+      "enable_controls": true,
+      "counts": {
+        "ok": 20,
+        "controlled_429_503": 75,
+        "provider_429": 2,
+        "error_5xx": 1,
+        "timeout": 0,
+        "client_cancelled": 2
+      },
+      "unhandled_error_rate": 0.03,
+      "p50_ttft_s": 0.0312,
+      "p95_ttft_s": 0.0312,
+      "p50_total_s": 0.1537,
+      "p95_total_s": 0.1538,
+      "leaked_active_streams": 0,
+      "leaked_mock_server_requests": 0,
+      "peak_backend_concurrency": 25
+    }
+  ]
+}

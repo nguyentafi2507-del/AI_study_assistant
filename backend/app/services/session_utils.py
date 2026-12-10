@@ -53,12 +53,22 @@ async def get_ready_document(
 
 
 async def get_ready_documents(
-    db: AsyncSession, user_id: uuid.UUID, conversation_id: str, document_ids: List[uuid.UUID] | None = None
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    conversation_id: str,
+    document_ids: List[uuid.UUID] | None = None,
+    workspace_id: uuid.UUID | None = None,
+    document_scope: str = "workspace",
 ) -> List[Document]:
     from app.services import workspace_service
 
     ws_id = await workspace_service.validate_conversation_workspace(
-        db, user_id, workspace_id=None, conversation_id=conversation_id
+        db, user_id, workspace_id=workspace_id, conversation_id=conversation_id
+    )
+    effective_scope = (
+        "all_allowed"
+        if document_scope == "all_allowed"
+        else ("selected" if document_ids else "workspace")
     )
     allowed_ids = await workspace_service.resolve_authorized_document_ids(
         db=db,
@@ -66,9 +76,12 @@ async def get_ready_documents(
         workspace_id=ws_id,
         conversation_id=conversation_id,
         selected_document_ids=document_ids,
-        document_scope="selected" if document_ids else "workspace",
+        document_scope=effective_scope,  # type: ignore[arg-type]
         only_ready=True,
     )
+    if document_ids:
+        wanted = set(document_ids)
+        allowed_ids = [doc_id for doc_id in allowed_ids if doc_id in wanted]
     if not allowed_ids:
         raise HTTPException(status_code=400, detail="Không gian / đoạn chat này chưa có tài liệu đã duyệt và sẵn sàng.")
     stmt = select(Document).where(
@@ -131,19 +144,96 @@ def _repair_latex_backslashes_in_json(snippet: str) -> str:
     return repaired
 
 
+_CTRL_CHAR_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+_TRAILING_COMMA_RE = re.compile(r",\s*([}\]])")
+
+
+def _salvage_json_objects(snippet: str) -> List[Any]:
+    """Cứu các object JSON `{...}` hợp lệ khi LLM làm hỏng 1 phần tử trong mảng JSON (vd: thiếu dấu `:` ở 1 câu hỏi)."""
+    rescued: List[Any] = []
+    n = len(snippet)
+    i = 0
+    while i < n:
+        if snippet[i] != "{":
+            i += 1
+            continue
+        depth = 0
+        in_str = False
+        escaped = False
+        j = i
+        while j < n:
+            ch = snippet[j]
+            if in_str:
+                if escaped:
+                    escaped = False
+                elif ch == "\\":
+                    escaped = True
+                elif ch == '"':
+                    in_str = False
+            else:
+                if ch == '"':
+                    in_str = True
+                elif ch == "{":
+                    depth += 1
+                elif ch == "}":
+                    depth -= 1
+                    if depth == 0:
+                        raw_obj = snippet[i : j + 1]
+                        for cand in (
+                            _TRAILING_COMMA_RE.sub(r"\1", _repair_latex_backslashes_in_json(raw_obj)),
+                            _TRAILING_COMMA_RE.sub(r"\1", raw_obj),
+                        ):
+                            try:
+                                parsed = json.loads(cand, strict=False)
+                                if isinstance(parsed, dict):
+                                    rescued.append(parsed)
+                                break
+                            except json.JSONDecodeError:
+                                continue
+                        i = j
+                        break
+            j += 1
+        i += 1
+    return rescued
+
+
 def parse_llm_json(raw: str) -> Any:
-    """Lấy JSON từ câu trả lời LLM (bỏ ```json fence, bỏ chữ thừa quanh JSON, an toàn với LaTeX)."""
-    text = re.sub(r"```(?:json)?", "", raw).strip()
+    """Lấy JSON từ câu trả lời LLM (bỏ <think>, bỏ ```json fence, an toàn với LaTeX, ký tự điều khiển & tự cứu object hợp lệ)."""
+    from app.ai.stream_utils import strip_orphan_think_tags
+
+    cleaned = strip_orphan_think_tags(raw or "")
+    text = re.sub(r"```(?:json)?", "", cleaned).strip()
     starts = [i for i in (text.find("["), text.find("{")) if i != -1]
     if not starts:
         raise ValueError("Không tìm thấy JSON trong câu trả lời của AI")
     start = min(starts)
     end = max(text.rfind("]"), text.rfind("}"))
     if end <= start:
+        # Nếu mảng JSON bị cắt ngang chưa có `]`, vẫn thử cứu các object đã hoàn chỉnh
+        snippet = _CTRL_CHAR_RE.sub(" ", text[start:])
+        if snippet.startswith("["):
+            salvaged = _salvage_json_objects(snippet)
+            if salvaged:
+                return salvaged
         raise ValueError("JSON của AI bị cắt giữa chừng")
-    snippet = text[start : end + 1]
+    snippet = _CTRL_CHAR_RE.sub(" ", text[start : end + 1])
     repaired = _repair_latex_backslashes_in_json(snippet)
-    try:
-        return json.loads(repaired)
-    except json.JSONDecodeError:
-        return json.loads(snippet)
+    candidates = [
+        repaired,
+        _TRAILING_COMMA_RE.sub(r"\1", repaired),
+        snippet,
+        _TRAILING_COMMA_RE.sub(r"\1", snippet),
+    ]
+    last_err: Exception | None = None
+    for cand in candidates:
+        try:
+            # strict=False cho phép ký tự xuống dòng/tab thật nằm trong chuỗi JSON (explanation nhiều dòng)
+            return json.loads(cand, strict=False)
+        except json.JSONDecodeError as exc:
+            last_err = exc
+    # Nếu toàn bộ mảng JSON lỗi do 1 object bị hỏng cú pháp (vd: Expecting ':' delimiter), cứu toàn bộ các object hợp lệ còn lại
+    if snippet.lstrip().startswith("["):
+        salvaged = _salvage_json_objects(snippet)
+        if salvaged:
+            return salvaged
+    raise last_err or ValueError("Không thể phân tích JSON từ câu trả lời của AI")

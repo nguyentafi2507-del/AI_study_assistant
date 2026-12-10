@@ -1,0 +1,203 @@
+{
+  "version": "1.0",
+  "profiles": {
+    "safe": {
+      "description": "Hồ sơ mặc định an toàn: mọi cờ tính năng mới đều TẮT, giữ nguyên hành vi gốc và không thay đổi benchmark offline.",
+      "flags": {}
+    },
+    "recommended": {
+      "description": "Hồ sơ khuyến nghị: bật tập cờ đã qua cổng kiểm tra chất lượng, trí nhớ, xử lý tệp đính kèm và bảo vệ rò rỉ nội bộ (không bật song song chưa đo 429 thật).",
+      "flags": {
+        "HISTORY_TOKEN_BUDGET_ENABLED": {
+          "value": true,
+          "reason": "M1: Giữ ngữ cảnh theo ngân sách token thay vì cắt cứng 10 tin nhắn; đạt 12/12 phép tham chiếu T3."
+        },
+        "REPLY_TO_CONTEXT_ENABLED": {
+          "value": true,
+          "reason": "M3: Nối câu xác nhận ngắn ('có, xuất ra pdf đi') với lời đề nghị lượt trước, không hỏi lại."
+        },
+        "EXPORT_BY_MESSAGE_ID_ENABLED": {
+          "value": true,
+          "reason": "M4: Xuất file trực tiếp từ tin nhắn đã lưu theo user_id, không bắt model chép lại nội dung dài."
+        },
+        "AUTO_EXPORT_ON_EXPLICIT_INTENT": {
+          "value": true,
+          "reason": "M4: Tự xuất PDF/Word/Excel tất định khi yêu cầu có ý định xuất tường minh."
+        },
+        "EXTRACT_SYMBOL_FONT_FIX": {
+          "value": true,
+          "reason": "E1: Khôi phục ký hiệu Hy Lạp (π, γ, α...) chỉ trong span font Symbol, không ảnh hưởng chữ Latin thường."
+        },
+        "LECTURE_GLOSSARY_ENABLED": {
+          "value": true,
+          "reason": "E2/L5: Chặn dịch sát nghĩa tên riêng (Crawler, Bridge Grid, Pacman) và cảnh báo nhầm lẫn nền tảng."
+        },
+        "LECTURE_CACHE_ENABLED": {
+          "value": true,
+          "reason": "P2: Đệm kết quả trích trang & phần bài giảng cô lập theo user_id, tiết kiệm >90% token khi chạy lại."
+        },
+        "LECTURE_TOKEN_SAVING_ENABLED": {
+          "value": true,
+          "reason": "P4: Lọc đầu/chân trang lặp (kể cả số trang), tiết kiệm ~21.6% input token không làm giảm nội dung."
+        },
+        "INTENT_ROUTER_ENABLED": {
+          "value": true,
+          "reason": "D1: Định tuyến ý định trước Planner để chỉ dùng khung giải bài khi thực sự có bài toán/đề thi."
+        },
+        "FORCED_STEPS_ENABLED": {
+          "value": true,
+          "reason": "D3: Thực hiện bước đọc tệp/truy xuất tất định ở backend trước khi gọi LLM, tránh model hướng dẫn dùng tool."
+        },
+        "ANSWER_LEAK_FILTER_ENABLED": {
+          "value": true,
+          "reason": "D4: Chặn lộ tên công cụ nội bộ (search_documents...) và ví dụ bịa ('Giả sử đề thi có...')."
+        },
+        "LOAD_CONTROLS_ENABLED": {
+          "value": true,
+          "reason": "F2: Giới hạn SSE đồng thời và idempotency theo client_message_id, tránh sập khi bấm đúp hoặc tải cao."
+        }
+      }
+    },
+    "render_free": {
+      "description": "Hồ sơ tối ưu cho Render Free (512 MB RAM, ~0.1 CPU, không Celery worker riêng, đĩa tạm ephemeral): bật đủ bảo mật, giới hạn bộ nhớ, tác vụ nội tuyến và giới hạn tài nguyên thận trọng.",
+      "flags": {
+        "HISTORY_TOKEN_BUDGET_ENABLED": {
+          "value": true,
+          "reason": "M1: Giữ ngữ cảnh gọn theo ngân sách token, giảm bộ nhớ & chi phí LLM."
+        },
+        "REPLY_TO_CONTEXT_ENABLED": {
+          "value": true,
+          "reason": "M3: Nối câu xác nhận ngắn mà không phải gửi lại ngữ cảnh dài."
+        },
+        "EXPORT_BY_MESSAGE_ID_ENABLED": {
+          "value": true,
+          "reason": "M4: Xuất file trực tiếp từ tin nhắn đã lưu theo user_id."
+        },
+        "AUTO_EXPORT_ON_EXPLICIT_INTENT": {
+          "value": true,
+          "reason": "M4: Xuất file tất định không cần sinh lại nội dung dài."
+        },
+        "EXTRACT_SYMBOL_FONT_FIX": {
+          "value": true,
+          "reason": "E1: Khôi phục ký hiệu toán học chuẩn mà không tốn thêm RAM."
+        },
+        "LECTURE_TOKEN_SAVING_ENABLED": {
+          "value": true,
+          "reason": "P4: Lọc đầu/chân trang lặp để tiết kiệm token và thời gian xử lý."
+        },
+        "INTENT_ROUTER_ENABLED": {
+          "value": true,
+          "reason": "D1: Định tuyến ý định nhẹ, tránh gọi nhầm luồng nặng."
+        },
+        "FORCED_STEPS_ENABLED": {
+          "value": true,
+          "reason": "D3: Thực hiện bước đọc tài liệu tất định ở backend."
+        },
+        "ANSWER_LEAK_FILTER_ENABLED": {
+          "value": true,
+          "reason": "D4: Chặn rò rỉ tên công cụ nội bộ trong câu trả lời."
+        },
+        "SECURITY_HEADERS_ENABLED": {
+          "value": true,
+          "reason": "A4: Bật HSTS, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, X-Frame-Options và CSP."
+        },
+        "TRUST_PROXY_HEADERS": {
+          "value": true,
+          "reason": "A4: Đọc IP thật từ proxy Render (X-Forwarded-For) để rate limit chính xác."
+        },
+        "AUTH_RATE_LIMIT_ENABLED": {
+          "value": true,
+          "reason": "A1: Chống brute-force đăng nhập/đăng ký theo IP và tài khoản."
+        },
+        "UPLOAD_MAGIC_BYTES_CHECK": {
+          "value": true,
+          "reason": "A3: Kiểm tra magic bytes, chống zip bomb và giới hạn trang PDF/pixel ảnh."
+        },
+        "MAX_UPLOAD_SIZE_MB": {
+          "value": 15,
+          "reason": "A3/B1: Giới hạn kích thước tệp tải lên 15 MB phù hợp RAM 512 MB."
+        },
+        "MAX_UPLOAD_PAGES": {
+          "value": 80,
+          "reason": "A3/B1: Tránh PDF quá dài làm nghẽn CPU/RAM trên instance 0.1 CPU."
+        },
+        "MAX_FILES_PER_USER": {
+          "value": 40,
+          "reason": "A3: Chống lạm dụng lưu trữ trên gói miễn phí."
+        },
+        "MAX_TOTAL_UPLOAD_MB_PER_USER": {
+          "value": 100,
+          "reason": "A3: Hạn mức tổng dung lượng tải lên mỗi người dùng."
+        },
+        "DAILY_CHAT_LIMIT_PER_USER": {
+          "value": 60,
+          "reason": "A6: Tránh một người dùng đốt hết hạn mức API key LLM dùng chung."
+        },
+        "MEMORY_GUARD_ENABLED": {
+          "value": true,
+          "reason": "B1: Từ chối yêu cầu mới bằng 503 + Retry-After khi RSS vượt 85% của 512 MB thay vì bị OOM-kill."
+        },
+        "MEMORY_LIMIT_MB": {
+          "value": 512,
+          "reason": "B1: Ngân sách RAM chuẩn của Render Web Service Free."
+        },
+        "MEMORY_REJECT_PERCENT": {
+          "value": 85,
+          "reason": "B1: Ngưỡng an toàn ~435 MB để còn khoảng trống xử lý phản hồi và GC."
+        },
+        "TASKS_INLINE": {
+          "value": true,
+          "reason": "B2: Render Free không có Background Worker riêng → chạy tác vụ nền nội tuyến có giới hạn 1 tác vụ/lúc."
+        },
+        "TASKS_INLINE_MAX_CONCURRENT": {
+          "value": 1,
+          "reason": "B2: Tối đa 1 tác vụ nặng đồng thời để tránh tăng vọt RAM."
+        },
+        "DISABLE_CHROMIUM_PDF": {
+          "value": true,
+          "reason": "B1/B5: Tắt Chromium headless (quá nặng cho 512 MB), dùng PyMuPDF Story."
+        },
+        "DISABLE_LOCAL_MODELS": {
+          "value": true,
+          "reason": "B1: Không nạp Ollama hay cross-encoder local trong 512 MB RAM."
+        },
+        "RERANKER_MODE": {
+          "value": "rule",
+          "reason": "B1: Dùng reranker rule nhẹ thay cho cross-encoder local."
+        },
+        "LOAD_CONTROLS_ENABLED": {
+          "value": true,
+          "reason": "B3: Giới hạn SSE đồng thời và idempotency."
+        },
+        "LOAD_SHEDDING_ENABLED": {
+          "value": true,
+          "reason": "B3: Từ chối lịch sự 503 + Retry-After khi quá tải."
+        },
+        "LLM_RATE_LIMITER_ENABLED": {
+          "value": true,
+          "reason": "B3: Token bucket + circuit breaker bảo vệ nhà cung cấp LLM."
+        },
+        "MAX_CONCURRENT_STREAMS_GLOBAL": {
+          "value": 6,
+          "reason": "B3: Phù hợp 0.1 CPU / 512 MB RAM trên Render Free."
+        },
+        "MAX_CONCURRENT_STREAMS_PER_USER": {
+          "value": 1,
+          "reason": "B3: Mỗi người dùng tối đa 1 luồng SSE đồng thời."
+        },
+        "DB_POOL_SIZE": {
+          "value": 3,
+          "reason": "B4: Pool nhỏ cho Postgres Free (không có connection pooler ngoài)."
+        },
+        "DB_MAX_OVERFLOW": {
+          "value": 2,
+          "reason": "B4: Tổng kết nối tối đa 5 để không cạn kết nối Postgres Free."
+        },
+        "DB_STATEMENT_TIMEOUT_MS": {
+          "value": 15000,
+          "reason": "B4: Ngắt truy vấn treo quá 15 giây."
+        }
+      }
+    }
+  }
+}

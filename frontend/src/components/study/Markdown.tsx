@@ -1,9 +1,29 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
+
+const MindmapCanvas = dynamic(
+  () => import("@/components/study/MindmapCanvas").then((m) => m.MindmapCanvas),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-48 rounded-xl animate-pulse my-2" style={{ background: "rgba(255,255,255,0.05)" }} />
+    ),
+  }
+);
+
+function safeUrlTransform(url: string): string {
+  const trimmed = (url || "").trim();
+  const low = trimmed.toLowerCase();
+  if (low.startsWith("javascript:") || low.startsWith("vbscript:") || low.startsWith("data:text/html")) {
+    return "";
+  }
+  return trimmed;
+}
 
 const BARE_LATEX_ENV_RE =
   /\\begin\{(equation|align|gather|multline|split|cases|pmatrix|bmatrix|vmatrix|matrix)(\*?)\}[\s\S]*?\\end\{\1\2\}/g;
@@ -62,7 +82,41 @@ export function Markdown({ content, className = "", inline = false }: MarkdownPr
     <Wrapper className={`prose-chat ${inline ? "prose-chat-inline" : ""} ${className}`.trim()}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
-        rehypePlugins={[[rehypeKatex, { strict: false, throwOnError: false }]]}
+        rehypePlugins={[[rehypeKatex, { strict: false, throwOnError: false, trust: false }]]}
+        urlTransform={safeUrlTransform}
+        components={{
+          a({ href, children, ...props }) {
+            const isExternal = typeof href === "string" && /^https?:\/\//i.test(href);
+            return (
+              <a
+                href={href}
+                {...(isExternal ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                {...props}
+              >
+                {children}
+              </a>
+            );
+          },
+          table({ children, ...props }) {
+            return (
+              <div className="overflow-x-auto max-w-full my-3">
+                <table {...props}>{children}</table>
+              </div>
+            );
+          },
+          code({ className: codeClass, children, ...props }) {
+            const rawCode = String(children ?? "").replace(/\n$/, "");
+            const isMermaid = /language-mermaid/i.test(codeClass || "");
+            if (isMermaid && rawCode.trim().toLowerCase().startsWith("mindmap")) {
+              return <MindmapCanvas code={rawCode} />;
+            }
+            return (
+              <code className={codeClass} {...props}>
+                {children}
+              </code>
+            );
+          },
+        }}
       >
         {normalized}
       </ReactMarkdown>

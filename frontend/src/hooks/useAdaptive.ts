@@ -35,6 +35,7 @@ export interface KnowledgeGraphData {
 
 export interface StudyPlanTask {
   id: string;
+  goal?: string;
   scheduled_date: string;
   time_slot: string;
   topic: string;
@@ -47,13 +48,45 @@ export interface MockExamData {
   quiz_id: string;
   title: string;
   difficulty: string;
+  exam_type?: "mcq" | "fill_blank" | "essay" | "mixed";
   duration_minutes: number;
   questions: {
     id: string;
+    question_type?: "mcq" | "fill_blank" | "essay";
     question_text: string;
     options: string[];
     correct_answer: string;
     explanation: string | null;
+  }[];
+}
+
+export interface MockExamGradeResponse {
+  score_10: number;
+  percent: number;
+  correct_count: number;
+  total_questions: number;
+  overall_review: string;
+  results: {
+    question_id: string;
+    question_type: "mcq" | "fill_blank" | "essay";
+    score: number;
+    is_correct: boolean;
+    feedback: string;
+    correct_answer: string;
+  }[];
+}
+
+export interface ExerciseBatchGradeResponse {
+  avg_score_10: number;
+  percent: number;
+  correct_count: number;
+  total_exercises: number;
+  results: {
+    exercise_id: string;
+    score: number;
+    is_correct: boolean;
+    feedback: string;
+    model_answer: string;
   }[];
 }
 
@@ -179,9 +212,26 @@ export function useDeletePlanItem(chatId: string) {
   });
 }
 
+export function useDeletePlanByGoal(chatId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (goal: string) =>
+      (await api.delete("/adaptive/planner/by-goal", { params: { conversation_id: chatId, goal } })).data,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["adaptive", "planner", chatId] });
+      toast.success("Đã xóa toàn bộ lịch của mục tiêu này");
+    },
+  });
+}
+
 export function useGenerateMockExam(chatId: string) {
   return useMutation({
-    mutationFn: async (p: { num_questions: number; difficulty: "easy" | "medium" | "hard"; duration_minutes: number }) =>
+    mutationFn: async (p: {
+      num_questions: number;
+      difficulty: "easy" | "medium" | "hard";
+      duration_minutes: number;
+      exam_type: "mcq" | "fill_blank" | "essay" | "mixed";
+    }) =>
       (
         await api.post<MockExamData>(
           "/adaptive/mock-exam/generate",
@@ -190,6 +240,37 @@ export function useGenerateMockExam(chatId: string) {
         )
       ).data,
     onError: (e: any) => toast.error(e?.response?.data?.detail || "Tạo đề thi thử thất bại"),
+  });
+}
+
+export function useGradeMockExam(chatId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: {
+      quiz_id?: string;
+      title: string;
+      duration_seconds: number;
+      items: {
+        question_id: string;
+        question_type: "mcq" | "fill_blank" | "essay";
+        question_text: string;
+        correct_answer: string;
+        explanation?: string | null;
+        user_answer: string;
+      }[];
+    }) =>
+      (
+        await api.post<MockExamGradeResponse>(
+          "/adaptive/mock-exam/grade",
+          { conversation_id: chatId, ...p },
+          { timeout: 180000 }
+        )
+      ).data,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["progress"] });
+      toast.success("AI đã chấm xong bài thi thử!");
+    },
+    onError: (e: any) => toast.error(e?.response?.data?.detail || "Chấm bài thi thất bại"),
   });
 }
 
@@ -209,9 +290,49 @@ export function useGenerateExercises(chatId: string) {
 
 export function useGradeExercise() {
   return useMutation({
-    mutationFn: async (p: { prompt: string; model_answer: string; user_answer: string }) =>
-      (await api.post<{ score: number; is_correct: boolean; feedback: string }>("/adaptive/exercises/grade", p, { timeout: 90000 })).data,
+    mutationFn: async (p: {
+      prompt: string;
+      model_answer: string;
+      user_answer: string;
+      type?: "fill_blank" | "short_answer";
+      conversation_id?: string;
+      exercise_id?: string;
+      concept?: string | null;
+    }) =>
+      (
+        await api.post<{ score: number; is_correct: boolean; feedback: string }>(
+          "/adaptive/exercises/grade",
+          p,
+          { timeout: 90000 }
+        )
+      ).data,
     onError: () => toast.error("Chấm bài thất bại"),
+  });
+}
+
+export function useGradeExercisesBatch(chatId: string) {
+  return useMutation({
+    mutationFn: async (
+      items: {
+        exercise_id: string;
+        type: "fill_blank" | "short_answer";
+        prompt: string;
+        model_answer: string;
+        user_answer: string;
+        concept?: string | null;
+      }[]
+    ) =>
+      (
+        await api.post<ExerciseBatchGradeResponse>(
+          "/adaptive/exercises/grade-batch",
+          { conversation_id: chatId, items },
+          { timeout: 180000 }
+        )
+      ).data,
+    onSuccess: (res) => {
+      toast.success(`Đã chấm xong ${res.total_exercises} bài · Điểm TB: ${res.avg_score_10}/10`);
+    },
+    onError: (e: any) => toast.error(e?.response?.data?.detail || "Chấm toàn bộ bài tập thất bại"),
   });
 }
 
@@ -261,15 +382,37 @@ export function useDeleteNote(chatId: string) {
 export function useNoteAIAssist(chatId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (p: { id: string; action: "expand" | "summarize" | "polish" | "flashcards" }) =>
-      (await api.post(`/adaptive/notes/${p.id}/ai-assist`, { action: p.action }, { timeout: 120000 })).data,
+    mutationFn: async (p: {
+      id: string;
+      action: "generate_from_docs" | "expand" | "summarize" | "polish" | "flashcards";
+      title?: string;
+      content?: string;
+      workspace_id?: string | null;
+    }) =>
+      (
+        await api.post(
+          `/adaptive/notes/${p.id}/ai-assist`,
+          {
+            action: p.action,
+            title: p.title,
+            content: p.content,
+            workspace_id: p.workspace_id || undefined,
+          },
+          { timeout: 120000 }
+        )
+      ).data,
     onSuccess: (res: any) => {
       qc.invalidateQueries({ queryKey: ["adaptive", "notes", chatId] });
       if (res.action === "flashcards") {
         qc.invalidateQueries({ queryKey: ["flashcard-sets", chatId] });
         toast.success(`Đã tạo ${res.cards_count} thẻ Flashcard từ ghi chú!`);
       } else {
-        toast.success("AI đã cập nhật ghi chú!");
+        const srcCount = Array.isArray(res.sources_used) ? res.sources_used.length : 0;
+        toast.success(
+          srcCount > 0
+            ? `AI đã cập nhật ghi chú dựa trên ${srcCount} tài liệu trong Không gian!`
+            : "AI đã cập nhật ghi chú!"
+        );
       }
     },
     onError: (e: any) => toast.error(e?.response?.data?.detail || "AI xử lý ghi chú thất bại"),

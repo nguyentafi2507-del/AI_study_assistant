@@ -341,6 +341,7 @@ export function useGenerateLearningPath(chatId: string) {
       deadline?: string | null;
       document_ids: string[];
       allow_external?: boolean;
+      force_off_topic?: boolean;
     }) =>
       (
         await api.post<LearningPath>(
@@ -353,7 +354,13 @@ export function useGenerateLearningPath(chatId: string) {
       qc.invalidateQueries({ queryKey: learningPathsKey(chatId) });
       toast.success("Đã tạo lộ trình");
     },
-    onError: (e: any) => toast.error(errorMessage(e, "Tạo lộ trình thất bại, thử lại sau.")),
+    onError: (e: any) => {
+      // 409 OFF_TOPIC_WARNING được xử lý bằng hộp cảnh báo mềm (Vẫn tạo / Đổi chủ đề)
+      if (e?.response?.status === 409 && e?.response?.data?.detail?.code === "OFF_TOPIC_WARNING") {
+        return;
+      }
+      toast.error(errorMessage(e, "Tạo lộ trình thất bại, thử lại sau."));
+    },
   });
 }
 

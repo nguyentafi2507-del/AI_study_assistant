@@ -18,7 +18,7 @@
 import asyncio
 import uuid
 import logging
-from typing import List
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -58,6 +58,8 @@ async def generate(
             data.deadline,
             data.document_ids,
             data.allow_external,
+            workspace_id=data.workspace_id,
+            force_off_topic=data.force_off_topic,
         )
     except HTTPException:
         raise
@@ -66,13 +68,16 @@ async def generate(
         raise HTTPException(status_code=502, detail=f"Lỗi khi gọi AI: {str(e)[:200]}")
 
 
-@router.get("", response_model=List[LearningPathSchema], summary="Danh sách lộ trình của đoạn chat")
+@router.get("", response_model=List[LearningPathSchema], summary="Danh sách lộ trình của đoạn chat hoặc không gian học tập")
 async def list_paths(
     conversation_id: str = ConversationQuery,
+    workspace_id: Optional[uuid.UUID] = Query(None),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    return await learning_path_service.list_learning_paths(db, current_user.id, conversation_id)
+    return await learning_path_service.list_learning_paths(
+        db, current_user.id, conversation_id, workspace_id=workspace_id
+    )
 
 
 from pydantic import BaseModel as _BaseModel, Field as _Field
@@ -88,6 +93,7 @@ class _ManualStepIn(_BaseModel):
 
 class _ManualPathCreate(_BaseModel):
     conversation_id: str = _Field(..., min_length=1, max_length=64)
+    workspace_id: _Optional[uuid.UUID] = None
     title: str = _Field(..., min_length=1, max_length=255)
     goal: str = _Field(..., min_length=1)
     steps: List[_ManualStepIn] = _Field(..., min_length=1, max_length=20)
@@ -112,7 +118,7 @@ async def create_manual_path(
     from app.services import workspace_service
 
     ws_id = await workspace_service.validate_conversation_workspace(
-        db, current_user.id, workspace_id=None, conversation_id=data.conversation_id
+        db, current_user.id, workspace_id=data.workspace_id, conversation_id=data.conversation_id
     )
     steps = [
         LearningPathStep(

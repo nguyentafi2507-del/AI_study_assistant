@@ -9,6 +9,7 @@ ConversationId = Field(..., min_length=1, max_length=64, description="ID đoạn
 # --- Quiz Schemas ---
 class QuizGenerateRequest(BaseModel):
     conversation_id: str = ConversationId
+    workspace_id: Optional[uuid.UUID] = None
     # Không gửi = dùng tất cả tài liệu sẵn sàng của đoạn chat
     document_id: Optional[uuid.UUID] = None
     num_questions: int = Field(5, ge=1, le=20, description="Số lượng câu hỏi (từ 1 đến 20)")
@@ -25,6 +26,7 @@ class QuizQuestionInput(BaseModel):
 
 class QuizManualCreateRequest(BaseModel):
     conversation_id: str = ConversationId
+    workspace_id: Optional[uuid.UUID] = None
     title: str = Field(..., min_length=1, max_length=255)
     difficulty: Literal["easy", "medium", "hard"] = "medium"
     questions: List[QuizQuestionInput] = Field(..., min_length=1, max_length=50)
@@ -46,6 +48,7 @@ class QuizSchema(BaseModel):
 
     id: uuid.UUID
     conversation_id: str
+    workspace_id: Optional[uuid.UUID] = None
     document_id: Optional[uuid.UUID] = None
     title: str
     difficulty: str
@@ -56,6 +59,7 @@ class QuizSchema(BaseModel):
 # --- Flashcard Schemas ---
 class FlashcardGenerateRequest(BaseModel):
     conversation_id: str = ConversationId
+    workspace_id: Optional[uuid.UUID] = None
     document_id: Optional[uuid.UUID] = None
     num_cards: Optional[int] = Field(10, ge=5, le=30)
 
@@ -76,6 +80,7 @@ class FlashcardSetSchema(BaseModel):
 
     id: uuid.UUID
     conversation_id: str
+    workspace_id: Optional[uuid.UUID] = None
     document_id: Optional[uuid.UUID] = None
     title: str
     cards: List[FlashcardSchema]
@@ -97,6 +102,7 @@ class FlashcardInput(BaseModel):
 
 class FlashcardManualCreateRequest(BaseModel):
     conversation_id: str = ConversationId
+    workspace_id: Optional[uuid.UUID] = None
     title: str = Field(..., min_length=1, max_length=255)
     cards: List[FlashcardInput] = Field(..., min_length=1, max_length=100)
 

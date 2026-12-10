@@ -287,7 +287,9 @@ def _find_katex_dist_dir() -> Optional[str]:
 
 
 def _render_pdf_via_chromium(body_html: str) -> Optional[bytes]:
-    """Render HTML + KaTeX local sang PDF A4 bằng Chromium/Edge headless (chất lượng chuẩn sách giáo khoa)."""
+    """Render HTML + KaTeX local sang PDF A4 bằng Chromium/Edge headless (tắt ở render_free để tiết kiệm RAM)."""
+    if settings.DISABLE_CHROMIUM_PDF:
+        return None
     import subprocess
     from pathlib import Path
 
@@ -924,6 +926,166 @@ def export_learning_path(path: LearningPath, fmt: str) -> Tuple[bytes, str, str]
     return data, CONTENT_TYPES[fmt], safe_filename(path.title, fmt)
 
 
+def _wrap_svg_label(label: str, max_chars: int = 26) -> List[str]:
+    """Tự ngắt dòng gọn gàng tối đa 2 dòng cho nhãn tiếng Việt để không tràn khỏi khung SVG."""
+    words = label.split()
+    if not words or len(label) <= max_chars:
+        return [label]
+    line1: List[str] = []
+    line2: List[str] = []
+    for w in words:
+        if not line2 and (sum(len(x) for x in line1) + len(line1) + len(w) <= max_chars or not line1):
+            line1.append(w)
+        else:
+            line2.append(w)
+    out = [" ".join(line1)]
+    if line2:
+        l2 = " ".join(line2)
+        if len(l2) > max_chars + 4:
+            l2 = l2[: max_chars + 1].rstrip() + "…"
+        out.append(l2)
+    return out
+
+
+def _render_mindmap_svg(mindmap_text: str) -> Optional[str]:
+    """Vẽ sơ đồ tư duy dạng SVG vector sắc nét (ngắt dòng tiếng Việt thông minh, không tràn khung) để nhúng vào PDF."""
+    if not mindmap_text or not mindmap_text.strip():
+        return None
+    try:
+        raw_lines = [ln for ln in mindmap_text.splitlines() if ln.strip() and not ln.strip().startswith("```")]
+        nodes: List[Dict[str, Any]] = []
+        stack: List[Tuple[int, int]] = []
+        for ln in raw_lines:
+            stripped = ln.strip()
+            if stripped.lower() == "mindmap":
+                continue
+            indent = len(ln) - len(ln.lstrip(" "))
+            label = re.sub(r"^(?:root)?[\(\[\{]+|[\)\]\}]+$", "", stripped).strip()
+            if not label:
+                continue
+            while stack and stack[-1][0] >= indent:
+                stack.pop()
+            parent_idx = stack[-1][1] if stack else -1
+            depth = len(stack)
+            idx = len(nodes)
+            lines = _wrap_svg_label(label[:64], max_chars=26)
+            nodes.append(
+                {
+                    "id": idx,
+                    "label": label[:64],
+                    "lines": lines,
+                    "parent": parent_idx,
+                    "depth": depth,
+                    "children": [],
+                }
+            )
+            if parent_idx >= 0:
+                nodes[parent_idx]["children"].append(idx)
+            stack.append((indent, idx))
+
+        if not nodes:
+            return None
+
+        row_h = 54
+        box_w = 220
+        box_h = 42
+        col_step = 268
+        pad_x = 28
+        pad_y = 28
+        y_cursor = [0.0]
+
+        def _assign_y(n_idx: int) -> float:
+            children = nodes[n_idx]["children"]
+            if not children:
+                y = y_cursor[0]
+                y_cursor[0] += row_h
+                nodes[n_idx]["y"] = y
+                return y
+            ys = [_assign_y(c) for c in children]
+            y = sum(ys) / len(ys)
+            nodes[n_idx]["y"] = y
+            return y
+
+        roots = [n["id"] for n in nodes if n["parent"] == -1]
+        for r in roots:
+            _assign_y(r)
+
+        max_depth = max((n["depth"] for n in nodes), default=0)
+        svg_w = pad_x * 2 + max_depth * col_step + box_w
+        svg_h = int(pad_y * 2 + max(row_h, y_cursor[0]))
+
+        branch_colors = ["#6366f1", "#0284c7", "#059669", "#d97706", "#db2777", "#7c3aed", "#0d9488"]
+        branch_fills = ["#eef2ff", "#e0f2fe", "#d1fae5", "#fef3c7", "#fce7f3", "#ede9fe", "#ccfbf1"]
+
+        for n in nodes:
+            if n["depth"] == 0:
+                n["color_idx"] = -1
+            elif n["depth"] == 1:
+                siblings = nodes[n["parent"]]["children"] if n["parent"] >= 0 else [n["id"]]
+                n["color_idx"] = siblings.index(n["id"]) % len(branch_colors)
+            else:
+                n["color_idx"] = nodes[n["parent"]].get("color_idx", 0)
+
+        svg_parts = [
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {svg_w} {svg_h}" '
+            f'width="100%" style="max-width:100%;height:auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:10px;display:block;margin:0 auto;">',
+            '<style>text{font-family:"DejaVu Sans","Segoe UI",Arial,sans-serif;}</style>',
+        ]
+
+        # Vẽ đường cong Bezier nối cha và con
+        for n in nodes:
+            if n["parent"] < 0:
+                continue
+            p = nodes[n["parent"]]
+            x0 = pad_x + p["depth"] * col_step + box_w
+            y0 = pad_y + p["y"] + box_h / 2
+            x1 = pad_x + n["depth"] * col_step
+            y1 = pad_y + n["y"] + box_h / 2
+            cx = (x0 + x1) / 2
+            c = branch_colors[n["color_idx"] % len(branch_colors)]
+            svg_parts.append(
+                f'<path d="M {x0:.1f} {y0:.1f} C {cx:.1f} {y0:.1f}, {cx:.1f} {y1:.1f}, {x1:.1f} {y1:.1f}" '
+                f'fill="none" stroke="{c}" stroke-width="2" stroke-opacity="0.78" />'
+            )
+
+        # Vẽ các hộp node bo tròn với ngắt dòng 1-2 dòng gọn gàng
+        for n in nodes:
+            x = pad_x + n["depth"] * col_step
+            y = pad_y + n["y"]
+            if n["depth"] == 0:
+                fc, ec, tc, fs, fw = "#4f46e5", "#312e81", "#ffffff", 12, "700"
+            elif n["depth"] == 1:
+                ci = n["color_idx"] % len(branch_colors)
+                fc, ec, tc, fs, fw = branch_fills[ci], branch_colors[ci], "#111827", 11, "600"
+            else:
+                ci = n["color_idx"] % len(branch_colors)
+                fc, ec, tc, fs, fw = "#f8fafc", branch_colors[ci], "#1f2937", 10, "400"
+
+            lines = n["lines"]
+            if len(lines) == 1:
+                text_el = (
+                    f'<text x="{x + box_w / 2:.1f}" y="{y + box_h / 2 + 4:.1f}" text-anchor="middle" '
+                    f'font-size="{fs}" font-weight="{fw}" fill="{tc}">{html.escape(lines[0])}</text>'
+                )
+            else:
+                text_el = (
+                    f'<text x="{x + box_w / 2:.1f}" y="{y + box_h / 2 - 2:.1f}" text-anchor="middle" '
+                    f'font-size="{fs}" font-weight="{fw}" fill="{tc}">{html.escape(lines[0])}</text>'
+                    f'<text x="{x + box_w / 2:.1f}" y="{y + box_h / 2 + 12:.1f}" text-anchor="middle" '
+                    f'font-size="{fs}" font-weight="{fw}" fill="{tc}">{html.escape(lines[1])}</text>'
+                )
+            svg_parts.append(
+                f'<rect x="{x:.1f}" y="{y:.1f}" width="{box_w}" height="{box_h}" rx="8" ry="8" '
+                f'fill="{fc}" stroke="{ec}" stroke-width="1.5" />'
+                f'{text_el}'
+            )
+
+        svg_parts.append("</svg>")
+        return "\n".join(svg_parts)
+    except Exception:
+        return None
+
+
 # ═════════════════════════ 4. SUMMARY EXPORT ═════════════════════════
 def export_summary(summary: Summary, fmt: str) -> Tuple[bytes, str, str]:
     """Xuất bản tóm tắt sang: pdf | docx."""
@@ -932,10 +1094,17 @@ def export_summary(summary: Summary, fmt: str) -> Tuple[bytes, str, str]:
     title = f"Tóm tắt ({style_label})"
 
     if fmt == "pdf":
-        body = (
-            f"<h1>{html.escape(title)}</h1>"
-            f"{'<pre>' + html.escape(summary.content) + '</pre>' if summary.style == 'mindmap' else _md_to_html(summary.content)}"
-        )
+        if summary.style == "mindmap":
+            svg_markup = _render_mindmap_svg(summary.content)
+            mindmap_html = (
+                f'<style>@page {{ size: A4 landscape; margin: 12mm; }}</style>'
+                f'<div style="text-align:center;margin:10px 0;">{svg_markup}</div>'
+                if svg_markup
+                else f"<pre>{html.escape(summary.content)}</pre>"
+            )
+            body = f"<h1>{html.escape(title)}</h1>{mindmap_html}"
+        else:
+            body = f"<h1>{html.escape(title)}</h1>{_md_to_html(summary.content)}"
         data = _html_to_pdf(body)
 
     elif fmt == "docx":
@@ -1022,47 +1191,41 @@ def _generated_dir(user_id: uuid.UUID) -> str:
 
 
 def save_generated_file(user_id: uuid.UUID, data: bytes, filename: str, fmt: str) -> str:
-    """Lưu file do Agent tạo ra vào thư mục riêng theo user_id, trả về file_id (UUID)."""
-    file_id = str(uuid.uuid4())
-    folder = _generated_dir(user_id)
-    bin_path = os.path.join(folder, f"{file_id}.{fmt}")
-    meta_path = os.path.join(folder, f"{file_id}.json")
+    """Lưu file do Agent tạo ra qua lớp lưu trữ (local/S3) theo user_id, trả về file_id (UUID)."""
+    from app.core.storage import get_storage
 
-    with open(bin_path, "wb") as f:
-        f.write(data)
-    with open(meta_path, "w", encoding="utf-8") as f:
-        json.dump(
-            {
-                "filename": filename,
-                "format": fmt,
-                "media_type": CONTENT_TYPES.get(fmt, "application/octet-stream"),
-            },
-            f,
-            ensure_ascii=False,
-        )
+    file_id = str(uuid.uuid4())
+    storage = get_storage()
+    prefix = f"generated/{user_id}"
+    media_type = CONTENT_TYPES.get(fmt, "application/octet-stream")
+    storage.put_bytes(f"{prefix}/{file_id}.{fmt}", data, content_type=media_type)
+    meta_bytes = json.dumps(
+        {"filename": filename, "format": fmt, "media_type": media_type},
+        ensure_ascii=False,
+    ).encode("utf-8")
+    storage.put_bytes(f"{prefix}/{file_id}.json", meta_bytes, content_type="application/json")
     return file_id
 
 
 def load_generated_file(user_id: uuid.UUID, file_id: str) -> Tuple[bytes, str, str]:
-    """Đọc lại file do Agent tạo ra (chỉ đúng chủ sở hữu user_id mới đọc được)."""
+    """Đọc lại file do Agent tạo ra (chỉ đúng chủ sở hữu user_id mới đọc được, chống path traversal)."""
+    from app.core.storage import get_storage
+
     try:
         safe_id = str(uuid.UUID(file_id))
     except ValueError as exc:
         raise FileNotFoundError("ID file không hợp lệ.") from exc
 
-    folder = _generated_dir(user_id)
-    meta_path = os.path.join(folder, f"{safe_id}.json")
-    if not os.path.isfile(meta_path):
+    storage = get_storage()
+    prefix = f"generated/{user_id}"
+    meta_key = f"{prefix}/{safe_id}.json"
+    if not storage.exists(meta_key):
         raise FileNotFoundError("Không tìm thấy file đã tạo.")
 
-    with open(meta_path, "r", encoding="utf-8") as f:
-        meta = json.load(f)
-
+    meta = json.loads(storage.get_bytes(meta_key).decode("utf-8"))
     fmt = meta["format"]
-    bin_path = os.path.join(folder, f"{safe_id}.{fmt}")
-    if not os.path.isfile(bin_path):
+    bin_key = f"{prefix}/{safe_id}.{fmt}"
+    if not storage.exists(bin_key):
         raise FileNotFoundError("File dữ liệu không còn tồn tại.")
 
-    with open(bin_path, "rb") as f:
-        data = f.read()
-    return data, meta["media_type"], meta["filename"]
+    return storage.get_bytes(bin_key), meta["media_type"], meta["filename"]

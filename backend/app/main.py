@@ -3,7 +3,7 @@ import logging
 from contextlib import asynccontextmanager
 
 import redis.asyncio as aioredis
-from fastapi import FastAPI
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from qdrant_client import QdrantClient
@@ -13,8 +13,16 @@ from app.api.router import api_router
 from app.config import settings
 from app.core.database import engine
 from app.core.exceptions import register_exception_handlers
+from app.core.inline_tasks import inline_task_runner
 from app.core.logging import setup_logging
-from app.core.middleware import RateLimitMiddleware, RequestLoggingMiddleware
+from app.core.middleware import (
+    MemoryGuardMiddleware,
+    RateLimitMiddleware,
+    RequestLoggingMiddleware,
+    SecurityHeadersMiddleware,
+    get_process_rss_mb,
+)
+from app.core.security import validate_production_secrets
 
 setup_logging()
 logger = logging.getLogger(__name__)
@@ -22,36 +30,46 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    validate_production_secrets(settings)
     logger.info("=" * 60)
     logger.info("Starting AI Study Assistant Backend")
-    logger.info("Environment : %s", settings.APP_ENV)
+    logger.info("Environment : %s | Profile: %s", settings.APP_ENV, settings.MOON_PROFILE)
     # Không log mật khẩu DB
     logger.info("Database    : %s", settings.DATABASE_URL.split("@")[-1])
-    logger.info("LLM         : %s", settings.LLM_PROVIDER)
+    logger.info("LLM         : %s | Storage: %s | InlineTasks: %s", settings.LLM_PROVIDER, settings.STORAGE_BACKEND, settings.TASKS_INLINE)
     logger.info("Embedding   : %s (%s chiều)", settings.EMBEDDING_PROVIDER, settings.EMBEDDING_DIM)
     logger.info("=" * 60)
     from app.ai.prompt_stats import warn_ollama_default_num_ctx_once
+
     warn_ollama_default_num_ctx_once()
-    # Schema do Alembic quản lý (alembic upgrade head), không create_all ở đây
     yield
+    # B7: Graceful shutdown — chờ tác vụ nội tuyến kết thúc gọn trước khi đóng DB engine
+    await inline_task_runner.shutdown(grace_seconds=8.0)
     await engine.dispose()
 
+
+_is_prod = (settings.APP_ENV or "").lower() == "production"
 
 app = FastAPI(
     title=settings.APP_NAME,
     description="Backend API cho ứng dụng trợ lý học tập AI (AI Study Assistant)",
     version="1.0.0",
-    docs_url="/docs",
-    redoc_url="/redoc",
+    docs_url=None if _is_prod else "/docs",
+    redoc_url=None if _is_prod else "/redoc",
+    openapi_url=None if _is_prod else "/openapi.json",
     lifespan=lifespan,
 )
 
 register_exception_handlers(app)
 app.add_middleware(RequestLoggingMiddleware)
-app.add_middleware(RateLimitMiddleware, requests_per_minute=120)
+app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(MemoryGuardMiddleware)
+app.add_middleware(RateLimitMiddleware, requests_per_minute=settings.RATE_LIMIT_PER_MINUTE)
 
-# CORS thêm SAU CÙNG để nằm ngoài cùng
-origins = ["http://localhost:3000", "http://127.0.0.1:3000"]
+# A4: CORS đọc từ biến môi trường CORS_ORIGINS (không dùng "*" khi allow_credentials=True)
+origins = [o.strip() for o in (settings.CORS_ORIGINS or "").split(",") if o.strip() and o.strip() != "*"]
+if not origins:
+    origins = ["http://localhost:3000", "http://127.0.0.1:3000"]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
@@ -69,6 +87,7 @@ async def root():
         "status": "healthy",
         "app": settings.APP_NAME,
         "environment": settings.APP_ENV,
+        "profile": settings.MOON_PROFILE,
         "llm_provider": settings.LLM_PROVIDER,
     }
 
@@ -79,7 +98,7 @@ async def _check_db() -> None:
 
 
 async def _check_redis() -> None:
-    client = aioredis.from_url(settings.REDIS_URL)
+    client = aioredis.from_url(settings.REDIS_URL, socket_connect_timeout=2, socket_timeout=2)
     try:
         await client.ping()
     finally:
@@ -89,23 +108,45 @@ async def _check_redis() -> None:
 async def _check_qdrant() -> None:
     def _ping():
         QdrantClient(host=settings.QDRANT_HOST, port=settings.QDRANT_PORT, timeout=3).get_collections()
+
     await asyncio.to_thread(_ping)
 
 
 @app.get("/health", tags=["General"])
 async def health():
+    """B7: Liveness probe trả lời ngay (< 5ms), không chạm DB/Redis/Qdrant để Render cold start nhanh."""
+    return {"status": "healthy", "app": settings.APP_NAME, "profile": settings.MOON_PROFILE}
+
+
+@app.get("/ready", tags=["General"])
+async def readiness():
+    """F6/B7: Readiness probe kiểm tra DB, Redis, Qdrant và phân biệt `ready` / `degraded` / `unhealthy`."""
     checks = {"database": _check_db, "redis": _check_redis, "qdrant": _check_qdrant}
     results = {}
     for name, fn in checks.items():
         try:
-            await asyncio.wait_for(fn(), timeout=5)
+            await asyncio.wait_for(fn(), timeout=3)
             results[name] = "ok"
-        except Exception as e:  # noqa: BLE001
-            logger.warning("Health check '%s' failed: %s", name, e)
+        except Exception:
             results[name] = "error"
 
-    healthy = all(v == "ok" for v in results.values())
-    return JSONResponse(
-        status_code=200 if healthy else 503,
-        content={"status": "healthy" if healthy else "unhealthy", "services": results},
-    )
+    if results["database"] != "ok":
+        status_str, code = "unhealthy", 503
+    elif all(v == "ok" for v in results.values()):
+        status_str, code = "ready", 200
+    else:
+        status_str, code = "degraded", 200
+    return JSONResponse(status_code=code, content={"status": status_str, "services": results})
+
+
+@app.get("/metrics/light", tags=["General"])
+async def light_metrics(x_metrics_token: str | None = Header(default=None)):
+    """F6/A4: Số liệu vận hành nhẹ (không lộ nội dung tài liệu hay API key; bảo vệ bằng METRICS_TOKEN nếu đặt)."""
+    if settings.METRICS_TOKEN and x_metrics_token != settings.METRICS_TOKEN:
+        raise HTTPException(status_code=403, detail="Không có quyền truy cập metrics.")
+    from app.core.load_resilience import get_runtime_metrics_snapshot
+
+    snap = get_runtime_metrics_snapshot()
+    snap["rss_mb"] = round(get_process_rss_mb(), 1)
+    snap["inline_tasks"] = inline_task_runner.stats
+    return snap

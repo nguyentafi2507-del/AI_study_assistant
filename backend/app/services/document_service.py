@@ -56,7 +56,23 @@ class DocumentService:
         unique_filename = f"{uuid.uuid4()}{file_ext}"
         dest_path = os.path.join(settings.UPLOAD_DIR, unique_filename)
 
+        # A3: Kiểm tra hạn mức số tệp/người dùng khi bật UPLOAD_MAGIC_BYTES_CHECK
+        if settings.UPLOAD_MAGIC_BYTES_CHECK and settings.MAX_FILES_PER_USER > 0:
+            cur_count = (
+                await db.execute(
+                    select(func.count(Document.id)).where(
+                        Document.user_id == user_id,
+                        Document.deleted_at.is_(None),
+                    )
+                )
+            ).scalar_one()
+            if cur_count >= settings.MAX_FILES_PER_USER:
+                raise BadRequestException(
+                    f"Bạn đã đạt giới hạn tối đa {settings.MAX_FILES_PER_USER} tài liệu. Hãy xóa bớt tài liệu cũ."
+                )
+
         # Ghi theo từng khối để chặn file quá lớn và tính SHA-256 phát hiện tải trùng
+        max_bytes = int(getattr(settings, "MAX_UPLOAD_SIZE_MB", 50)) * 1024 * 1024
         written = 0
         hasher = hashlib.sha256()
         try:
@@ -66,16 +82,33 @@ class DocumentService:
                     if not chunk:
                         break
                     written += len(chunk)
-                    if written > MAX_UPLOAD_BYTES:
+                    if written > max_bytes:
                         raise _TooLarge()
                     hasher.update(chunk)
                     buffer.write(chunk)
         except _TooLarge:
             DocumentService._remove_file(dest_path)
-            raise BadRequestException(f"File vượt quá {MAX_UPLOAD_BYTES // (1024 * 1024)}MB.")
+            raise BadRequestException(f"File vượt quá {max_bytes // (1024 * 1024)}MB.")
         except Exception as e:
             DocumentService._remove_file(dest_path)
             raise BadRequestException(f"Không thể lưu file lên máy chủ: {str(e)}")
+
+        # A3: Kiểm tra magic bytes, chống zip bomb, giới hạn số trang PDF & kích thước ảnh
+        if settings.UPLOAD_MAGIC_BYTES_CHECK:
+            from app.core.upload_guard import validate_uploaded_file_safety
+
+            try:
+                validate_uploaded_file_safety(
+                    dest_path,
+                    file_ext,
+                    max_pages=settings.MAX_UPLOAD_PAGES,
+                    max_pixels=settings.MAX_IMAGE_PIXELS,
+                    max_zip_entries=settings.MAX_ZIP_ENTRIES,
+                    max_zip_uncompressed_mb=settings.MAX_ZIP_UNCOMPRESSED_MB,
+                )
+            except Exception:
+                DocumentService._remove_file(dest_path)
+                raise
 
         checksum = hasher.hexdigest()
 
@@ -132,10 +165,22 @@ class DocumentService:
 
         from app.tasks.document_tasks import classify_document_task, index_document_task
 
-        if needs_classification:
-            classify_document_task.delay(str(new_doc.id), str(resolved_ws_id))
+        if settings.TASKS_INLINE:
+            from app.core.inline_tasks import inline_task_runner
+
+            if needs_classification:
+                inline_task_runner.submit_sync(
+                    f"classify:{new_doc.id}", classify_document_task.run, str(new_doc.id), str(resolved_ws_id)
+                )
+            else:
+                inline_task_runner.submit_sync(
+                    f"index:{new_doc.id}", index_document_task.run, str(new_doc.id)
+                )
         else:
-            index_document_task.delay(str(new_doc.id))
+            if needs_classification:
+                classify_document_task.delay(str(new_doc.id), str(resolved_ws_id))
+            else:
+                index_document_task.delay(str(new_doc.id))
 
         return new_doc
 
@@ -159,7 +204,12 @@ class DocumentService:
         if dispatch_task:
             from app.tasks.document_tasks import index_document_task
 
-            index_document_task.delay(str(doc.id))
+            if settings.TASKS_INLINE:
+                from app.core.inline_tasks import inline_task_runner
+
+                inline_task_runner.submit_sync(f"index:{doc.id}", index_document_task.run, str(doc.id))
+            else:
+                index_document_task.delay(str(doc.id))
         return doc
 
     @staticmethod
