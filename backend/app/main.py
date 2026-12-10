@@ -48,7 +48,7 @@ app = FastAPI(
 
 register_exception_handlers(app)
 app.add_middleware(RequestLoggingMiddleware)
-app.add_middleware(RateLimitMiddleware, requests_per_minute=120)
+app.add_middleware(RateLimitMiddleware, requests_per_minute=300)
 
 # CORS thêm SAU CÙNG để nằm ngoài cùng
 origins = ["http://localhost:3000", "http://127.0.0.1:3000"]

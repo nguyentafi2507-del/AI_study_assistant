@@ -421,11 +421,18 @@ export function KnowledgeGraphViewer({
     setPan({ x: 0, y: 0 });
   };
 
-  const handleWheel = (e: React.WheelEvent<SVGSVGElement>) => {
-    e.preventDefault();
-    const delta = e.deltaY < 0 ? 0.12 : -0.12;
-    setZoom((z) => Math.max(0.45, Math.min(2.2, Number((z + delta).toFixed(2)))));
-  };
+  // Gắn native wheel listener với { passive: false } để preventDefault() không bị cảnh báo passive event
+  useEffect(() => {
+    const el = svgRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.12 : -0.12;
+      setZoom((z) => Math.max(0.45, Math.min(2.2, Number((z + delta).toFixed(2)))));
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [viewMode, graph.id]);
 
   const handleMouseDown = (e: React.MouseEvent<SVGSVGElement>) => {
     if ((e.target as HTMLElement).closest("[data-kg-node]")) return;
@@ -905,7 +912,6 @@ export function KnowledgeGraphViewer({
               viewBox={`0 0 ${canvasW} ${canvasH}`}
               className={`w-full ${dragging || draggingNodeId ? "cursor-grabbing" : "cursor-grab"}`}
               style={{ height: Math.min(780, Math.max(540, Math.round(canvasH * 0.85))) }}
-              onWheel={handleWheel}
               onMouseDown={handleMouseDown}
               onMouseMove={handleMouseMove}
               onMouseUp={handleMouseUp}

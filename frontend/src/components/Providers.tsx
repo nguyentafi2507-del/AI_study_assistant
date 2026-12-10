@@ -10,14 +10,14 @@ export function Providers({ children }: { children: React.ReactNode }) {
     const client = new QueryClient({
       mutationCache: new MutationCache({
         onSuccess: () => {
-          // Tự động làm mới toàn bộ dữ liệu đang hiển thị & đánh dấu stale mọi cache khi có thao tác thêm/sửa/xóa
-          void client.invalidateQueries({ refetchType: "all" });
+          // Chỉ refetch các query đang hiển thị trên màn hình; query nền chỉ đánh dấu stale để tránh gọi API hàng loạt gây 429
+          void client.invalidateQueries({ refetchType: "active" });
         },
       }),
       defaultOptions: {
         queries: {
-          staleTime: 10 * 1000,
-          refetchOnWindowFocus: true,
+          staleTime: 30 * 1000,
+          refetchOnWindowFocus: false,
           retry: 1,
         },
       },
@@ -36,15 +36,21 @@ export function Providers({ children }: { children: React.ReactNode }) {
       {children}
       <Toaster
         position="top-right"
+        containerStyle={{
+          top: "calc(0.75rem + env(safe-area-inset-top))",
+          left: 12,
+          right: 12,
+        }}
         toastOptions={{
           duration: 4500,
           style: {
             background: "#14143a",
             color: "#eeeaff",
             border: "1px solid rgba(150,130,255,0.28)",
-            fontSize: "14px",
-            padding: "10px 14px",
-            maxWidth: "420px",
+            fontSize: "13px",
+            padding: "10px 12px",
+            maxWidth: "min(400px, calc(100vw - 24px))",
+            width: "100%",
           },
           success: { style: { border: "1px solid rgba(34,197,94,0.5)" } },
           error: { style: { border: "1px solid rgba(239,68,68,0.5)" } },
@@ -53,16 +59,16 @@ export function Providers({ children }: { children: React.ReactNode }) {
         {(t) => (
           <ToastBar toast={t}>
             {({ icon, message }) => (
-              <div className="flex items-center gap-2.5 w-full">
-                {icon}
-                <div className="flex-1 text-sm leading-snug">{message}</div>
+              <div className="flex items-center gap-2.5 w-full min-w-0">
+                <div className="flex-shrink-0">{icon}</div>
+                <div className="flex-1 text-xs sm:text-sm leading-snug break-words min-w-0">{message}</div>
                 {t.type !== "loading" && (
                   <button
                     type="button"
                     onClick={() => toast.dismiss(t.id)}
                     title="Đóng thông báo"
                     aria-label="Đóng thông báo"
-                    className="p-1 rounded-md opacity-70 hover:opacity-100 hover:bg-white/10 transition flex-shrink-0 cursor-pointer"
+                    className="w-7 h-7 flex items-center justify-center rounded-lg opacity-75 hover:opacity-100 hover:bg-white/10 transition flex-shrink-0 cursor-pointer"
                     style={{ color: "#c4b5fd" }}
                   >
                     <X size={14} />

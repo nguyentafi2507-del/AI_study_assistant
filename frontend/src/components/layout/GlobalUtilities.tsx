@@ -70,7 +70,7 @@ export function GlobalSearchButton() {
         onClick={() => setOpen(true)}
         title="Tìm kiếm toàn cục (Ctrl + K)"
         aria-label="Tìm kiếm toàn cục"
-        className="inline-flex items-center justify-center gap-2 min-w-[40px] min-h-[40px] px-2.5 md:px-3 py-1.5 rounded-xl text-xs transition hover:brightness-125 cursor-pointer"
+        className="inline-flex items-center justify-center gap-2 w-10 h-10 md:w-auto md:px-3 rounded-xl text-xs transition hover:brightness-125 cursor-pointer flex-shrink-0"
         style={{
           background: "rgba(13, 13, 38, 0.8)",
           border: "1px solid var(--border-default)",
@@ -363,7 +363,7 @@ export function NotificationBell() {
 
       {open && (
         <div
-          className="card-night fixed sm:absolute right-3 sm:right-0 top-14 sm:top-auto sm:mt-2 w-[min(20rem,calc(100vw-1.5rem))] p-3 z-50 animate-fade-in"
+          className="card-night fixed sm:absolute right-3 sm:right-0 top-[calc(3.75rem+env(safe-area-inset-top))] sm:top-auto sm:mt-2 w-[min(20rem,calc(100vw-1.5rem))] p-3 z-50 animate-fade-in"
           style={{ borderColor: "var(--border-strong)" }}
         >
           <div className="flex items-center justify-between gap-2 px-1 mb-2">
@@ -375,7 +375,7 @@ export function NotificationBell() {
                 <button
                   type="button"
                   onClick={dismissAll}
-                  className="text-[11px] px-2 py-0.5 rounded-md hover:bg-white/10 transition cursor-pointer"
+                  className="text-[11px] px-2.5 py-1 rounded-lg hover:bg-white/10 transition cursor-pointer"
                   style={{ color: "var(--text-muted)" }}
                   title="Tắt tất cả thông báo hiện tại"
                 >
@@ -386,7 +386,7 @@ export function NotificationBell() {
                 type="button"
                 onClick={() => setOpen(false)}
                 title="Đóng bảng thông báo"
-                className="p-1 rounded-md hover:bg-white/10 transition cursor-pointer"
+                className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white/10 transition cursor-pointer"
                 style={{ color: "var(--text-secondary)" }}
               >
                 <X size={14} />
@@ -398,7 +398,7 @@ export function NotificationBell() {
               Mọi thứ đều ổn! Chưa có thông báo mới.
             </p>
           ) : (
-            <div className="space-y-1.5 max-h-72 overflow-y-auto">
+            <div className="space-y-1.5 max-h-[60dvh] sm:max-h-72 overflow-y-auto">
               {visibleItems.map((n) => (
                 <div
                   key={n.id}

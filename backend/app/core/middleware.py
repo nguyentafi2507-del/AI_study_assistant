@@ -57,9 +57,11 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         if not self.redis_client or settings.APP_ENV == "test":
             return await call_next(request)
 
-        # Bỏ qua tài liệu API và các file tĩnh để tránh chặn giao diện Swagger
+        # Bỏ qua CORS preflight, healthcheck, tài liệu API và các file tĩnh
+        if request.method == "OPTIONS":
+            return await call_next(request)
         path = request.url.path
-        if path in ["/docs", "/redoc", "/openapi.json", "/favicon.ico"]:
+        if path in ["/docs", "/redoc", "/openapi.json", "/favicon.ico", "/health", "/ready"]:
             return await call_next(request)
 
         client_ip = request.client.host if request.client else "unknown"

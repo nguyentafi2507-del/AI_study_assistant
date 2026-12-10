@@ -197,7 +197,7 @@ export default function ChatListPage() {
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2.5 flex-shrink-0">
             <GlobalSearchButton />
             <NotificationBell />
-            <UserAvatarButton size={40} triggerVariant="header" />
+            <UserAvatarButton size={36} triggerVariant="header" />
           </div>
         </header>
 

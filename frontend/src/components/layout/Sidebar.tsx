@@ -330,18 +330,18 @@ export function Sidebar({ variant = "chat" }: { variant?: "chat" | "home" }) {
 
   return (
     <>
-      {/* Nút mở menu trên màn hình điện thoại & tablet (< lg), đặt gọn ở góc trên trái tránh che ô nhập chat */}
+      {/* Nút mở menu trên màn hình điện thoại & tablet (< lg), đồng kích thước 40x40 với các nút header */}
       <button
         type="button"
         onClick={() => setMobileOpen(true)}
         aria-label="Mở menu điều hướng"
-        className="lg:hidden fixed top-2.5 left-3 z-40 w-10 h-10 min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-white shadow-lg cursor-pointer"
+        className="lg:hidden fixed left-3 z-40 w-10 h-10 rounded-xl flex items-center justify-center text-white shadow-lg cursor-pointer"
         style={{
           background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))",
-          top: "calc(0.5rem + env(safe-area-inset-top))",
+          top: "calc(0.625rem + env(safe-area-inset-top))",
         }}
       >
-        <Menu size={20} />
+        <Menu size={18} />
       </button>
 
       {mobileOpen && (

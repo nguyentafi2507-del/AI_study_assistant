@@ -152,7 +152,7 @@ export function WorkspaceTopbar({ chatId }: { chatId: string }) {
         )}
         <GlobalSearchButton />
         <NotificationBell />
-        <UserAvatarButton size={32} triggerVariant="topbar" />
+        <UserAvatarButton size={36} triggerVariant="topbar" />
       </div>
     </header>
   );
