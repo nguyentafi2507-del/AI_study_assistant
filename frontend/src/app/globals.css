@@ -52,12 +52,53 @@
 html,
 body {
   height: 100%;
+  height: 100dvh;
+  max-width: 100vw;
+  overflow-x: clip;
   background: var(--bg-primary);
   color: var(--text-primary);
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* Vùng an toàn cho tai thỏ & thanh home iOS/Android */
+.safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Lật thẻ 3D tương thích Safari iOS & Chrome Android */
+.card-3d-stage {
+  perspective: 1100px;
+  -webkit-perspective: 1100px;
+}
+.card-3d-inner {
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.card-3d-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.card-3d-back {
+  transform: rotateY(180deg);
+  -webkit-transform: rotateY(180deg);
+}
+
+/* Tôn trọng tùy chọn giảm chuyển động của hệ điều hành */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 ::-webkit-scrollbar {
@@ -208,6 +249,14 @@ body {
 .prose-chat {
   line-height: 1.7;
   color: var(--text-primary);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
+}
+.prose-chat img,
+.prose-chat svg {
+  max-width: 100%;
+  height: auto;
 }
 .prose-chat h1, .prose-chat h2, .prose-chat h3 {
   font-weight: 600;
@@ -279,10 +328,11 @@ body {
 }
 .prose-chat .katex-display {
   margin: 0.9em 0;
-  padding: 0.75em 1em;
+  padding: 0.65em 0.85em;
   max-width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
   border-radius: 12px;
   background: rgba(13, 13, 38, 0.55);
   border: 1px solid var(--border-subtle);
