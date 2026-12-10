@@ -287,7 +287,9 @@ def _find_katex_dist_dir() -> Optional[str]:
 
 
 def _render_pdf_via_chromium(body_html: str) -> Optional[bytes]:
-    """Render HTML + KaTeX local sang PDF A4 bằng Chromium/Edge headless (chất lượng chuẩn sách giáo khoa)."""
+    """Render HTML + KaTeX local sang PDF A4 bằng Chromium/Edge headless (tắt ở render_free để tiết kiệm RAM)."""
+    if settings.DISABLE_CHROMIUM_PDF:
+        return None
     import subprocess
     from pathlib import Path
 
@@ -1189,47 +1191,41 @@ def _generated_dir(user_id: uuid.UUID) -> str:
 
 
 def save_generated_file(user_id: uuid.UUID, data: bytes, filename: str, fmt: str) -> str:
-    """Lưu file do Agent tạo ra vào thư mục riêng theo user_id, trả về file_id (UUID)."""
-    file_id = str(uuid.uuid4())
-    folder = _generated_dir(user_id)
-    bin_path = os.path.join(folder, f"{file_id}.{fmt}")
-    meta_path = os.path.join(folder, f"{file_id}.json")
+    """Lưu file do Agent tạo ra qua lớp lưu trữ (local/S3) theo user_id, trả về file_id (UUID)."""
+    from app.core.storage import get_storage
 
-    with open(bin_path, "wb") as f:
-        f.write(data)
-    with open(meta_path, "w", encoding="utf-8") as f:
-        json.dump(
-            {
-                "filename": filename,
-                "format": fmt,
-                "media_type": CONTENT_TYPES.get(fmt, "application/octet-stream"),
-            },
-            f,
-            ensure_ascii=False,
-        )
+    file_id = str(uuid.uuid4())
+    storage = get_storage()
+    prefix = f"generated/{user_id}"
+    media_type = CONTENT_TYPES.get(fmt, "application/octet-stream")
+    storage.put_bytes(f"{prefix}/{file_id}.{fmt}", data, content_type=media_type)
+    meta_bytes = json.dumps(
+        {"filename": filename, "format": fmt, "media_type": media_type},
+        ensure_ascii=False,
+    ).encode("utf-8")
+    storage.put_bytes(f"{prefix}/{file_id}.json", meta_bytes, content_type="application/json")
     return file_id
 
 
 def load_generated_file(user_id: uuid.UUID, file_id: str) -> Tuple[bytes, str, str]:
-    """Đọc lại file do Agent tạo ra (chỉ đúng chủ sở hữu user_id mới đọc được)."""
+    """Đọc lại file do Agent tạo ra (chỉ đúng chủ sở hữu user_id mới đọc được, chống path traversal)."""
+    from app.core.storage import get_storage
+
     try:
         safe_id = str(uuid.UUID(file_id))
     except ValueError as exc:
         raise FileNotFoundError("ID file không hợp lệ.") from exc
 
-    folder = _generated_dir(user_id)
-    meta_path = os.path.join(folder, f"{safe_id}.json")
-    if not os.path.isfile(meta_path):
+    storage = get_storage()
+    prefix = f"generated/{user_id}"
+    meta_key = f"{prefix}/{safe_id}.json"
+    if not storage.exists(meta_key):
         raise FileNotFoundError("Không tìm thấy file đã tạo.")
 
-    with open(meta_path, "r", encoding="utf-8") as f:
-        meta = json.load(f)
-
+    meta = json.loads(storage.get_bytes(meta_key).decode("utf-8"))
     fmt = meta["format"]
-    bin_path = os.path.join(folder, f"{safe_id}.{fmt}")
-    if not os.path.isfile(bin_path):
+    bin_key = f"{prefix}/{safe_id}.{fmt}"
+    if not storage.exists(bin_key):
         raise FileNotFoundError("File dữ liệu không còn tồn tại.")
 
-    with open(bin_path, "rb") as f:
-        data = f.read()
-    return data, meta["media_type"], meta["filename"]
+    return storage.get_bytes(bin_key), meta["media_type"], meta["filename"]

@@ -15,9 +15,9 @@ def load_profile_definitions() -> Dict[str, Any]:
 
 
 class Settings(BaseSettings):
-    # Profile cấu hình (0.5): safe (mặc định, mọi cờ TẮT) | recommended (bật cờ đã qua cổng).
+    # Profile cấu hình (0.5): safe (mặc định, mọi cờ TẮT) | recommended | render_free
     # Mọi biến đặt tường minh trong .env / environment luôn ghi đè hồ sơ.
-    MOON_PROFILE: Literal["safe", "recommended"] = "safe"
+    MOON_PROFILE: Literal["safe", "recommended", "render_free"] = "safe"
     # App Config
     APP_NAME: str = "AI Study Assistant"
     APP_ENV: str = "development"
@@ -167,6 +167,51 @@ class Settings(BaseSettings):
     DB_POOL_SIZE: int = 10
     DB_MAX_OVERFLOW: int = 20
     DB_POOL_TIMEOUT: int = 30
+    DB_POOL_RECYCLE: int = 300
+    DB_STATEMENT_TIMEOUT_MS: int = 0
+
+    # Security & Render Free Flags (tất cả mặc định TẮT ở safe để giữ nguyên hành vi cũ)
+    CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000"
+    TRUST_PROXY_HEADERS: bool = False
+    SECURITY_HEADERS_ENABLED: bool = False
+    CSP_REPORT_ONLY: bool = True
+    AUTH_RATE_LIMIT_ENABLED: bool = False
+    AUTH_MAX_ATTEMPTS_PER_WINDOW: int = 10
+    AUTH_LOCKOUT_SECONDS: int = 300
+    RATE_LIMIT_PER_MINUTE: int = 300
+    METRICS_TOKEN: Optional[str] = None
+
+    # Upload security & quotas (A3)
+    UPLOAD_MAGIC_BYTES_CHECK: bool = False
+    MAX_UPLOAD_PAGES: int = 200
+    MAX_FILES_PER_USER: int = 200
+    MAX_TOTAL_UPLOAD_MB_PER_USER: int = 500
+    MAX_IMAGE_PIXELS: int = 25_000_000
+    MAX_ZIP_UNCOMPRESSED_MB: int = 100
+    MAX_ZIP_ENTRIES: int = 1000
+
+    # AI usage quota (A6 — 0 = không giới hạn)
+    DAILY_CHAT_LIMIT_PER_USER: int = 0
+
+    # Render Free resilience (B1-B7)
+    MEMORY_GUARD_ENABLED: bool = False
+    MEMORY_LIMIT_MB: int = 512
+    MEMORY_REJECT_PERCENT: int = 85
+    TASKS_INLINE: bool = False
+    TASKS_INLINE_MAX_CONCURRENT: int = 1
+    TASKS_INLINE_MAX_QUEUE: int = 5
+    TASKS_INLINE_TIMEOUT_SECONDS: int = 120
+    DISABLE_CHROMIUM_PDF: bool = False
+    DISABLE_LOCAL_MODELS: bool = False
+
+    # Storage abstraction (B5: local mặc định | s3 cho dịch vụ tương thích S3)
+    STORAGE_BACKEND: Literal["local", "s3"] = "local"
+    S3_BUCKET: Optional[str] = None
+    S3_ENDPOINT_URL: Optional[str] = None
+    S3_REGION: str = "auto"
+    S3_ACCESS_KEY_ID: Optional[str] = None
+    S3_SECRET_ACCESS_KEY: Optional[str] = None
+    S3_PREFIX: str = "moon/"
 
     # BKT Default Parameters (giá trị khởi đầu, chưa hiệu chỉnh theo dữ liệu thật)
     BKT_P_INIT: float = 0.2
