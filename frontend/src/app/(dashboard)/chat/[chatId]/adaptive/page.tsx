@@ -20,9 +20,19 @@ import {
   Trash2,
   Wand2,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { RightPanel } from "@/components/layout/RightPanel";
-import { KnowledgeGraphViewer } from "@/components/study/KnowledgeGraphViewer";
 import { Markdown } from "@/components/study/Markdown";
+
+const KnowledgeGraphViewer = dynamic(
+  () => import("@/components/study/KnowledgeGraphViewer").then((m) => m.KnowledgeGraphViewer),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-80 rounded-2xl animate-pulse" style={{ background: "rgba(255,255,255,0.04)" }} />
+    ),
+  }
+);
 import {
   useAdaptiveRecommendations,
   useConceptMastery,

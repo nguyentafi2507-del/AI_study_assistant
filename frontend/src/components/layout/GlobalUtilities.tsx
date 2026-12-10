@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -22,10 +23,15 @@ import { useChatStore } from "@/store/chatStore";
 export function GlobalSearchButton() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const [q, setQ] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const conversations = useChatStore((s) => s.conversations);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQ(q.trim()), 250);
@@ -87,16 +93,18 @@ export function GlobalSearchButton() {
         </kbd>
       </button>
 
-      {open && (
-        <div
-          className="fixed inset-0 z-50 flex items-stretch sm:items-start justify-center sm:pt-20 sm:px-4"
-          style={{ background: "rgba(4, 3, 18, 0.82)", backdropFilter: "blur(6px)" }}
-          onClick={() => setOpen(false)}
-        >
+      {open &&
+        mounted &&
+        createPortal(
           <div
-            className="card-night w-full h-dvh sm:h-auto sm:max-w-2xl rounded-none sm:rounded-2xl flex flex-col overflow-hidden animate-fade-in safe-top safe-bottom"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[120] flex items-stretch sm:items-start justify-center sm:pt-20 sm:px-4"
+            style={{ background: "rgba(4, 3, 18, 0.82)", backdropFilter: "blur(6px)" }}
+            onClick={() => setOpen(false)}
           >
+            <div
+              className="card-night w-full h-dvh sm:h-auto sm:max-w-2xl rounded-none sm:rounded-2xl flex flex-col overflow-hidden animate-fade-in safe-top safe-bottom"
+              onClick={(e) => e.stopPropagation()}
+            >
             <div
               className="flex items-center gap-3 px-4 py-3.5"
               style={{ borderBottom: "1px solid var(--border-default)" }}
@@ -279,8 +287,9 @@ export function GlobalSearchButton() {
               )}
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </>
   );
 }
@@ -290,6 +299,7 @@ const DISMISSED_NOTIFS_KEY = "moon-dismissed-notifications";
 
 export function NotificationBell() {
   const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const [dismissedIds, setDismissedIds] = useState<string[]>(() => {
     if (typeof window === "undefined") return [];
     try {
@@ -300,7 +310,12 @@ export function NotificationBell() {
     }
   });
   const wrapRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const { data } = useNotifications();
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const visibleItems = (data?.items ?? []).filter((n) => !dismissedIds.includes(n.id));
   const count = visibleItems.length;
@@ -330,10 +345,24 @@ export function NotificationBell() {
   useEffect(() => {
     if (!open) return;
     const onOutside = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node;
+      if (
+        wrapRef.current &&
+        !wrapRef.current.contains(target) &&
+        (!panelRef.current || !panelRef.current.contains(target))
+      ) {
+        setOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
     };
     document.addEventListener("mousedown", onOutside);
-    return () => document.removeEventListener("mousedown", onOutside);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onOutside);
+      window.removeEventListener("keydown", onKey);
+    };
   }, [open]);
 
   return (
@@ -361,11 +390,14 @@ export function NotificationBell() {
         )}
       </button>
 
-      {open && (
-        <div
-          className="card-night fixed sm:absolute right-3 sm:right-0 top-[calc(3.75rem+env(safe-area-inset-top))] sm:top-auto sm:mt-2 w-[min(20rem,calc(100vw-1.5rem))] p-3 z-50 animate-fade-in"
-          style={{ borderColor: "var(--border-strong)" }}
-        >
+      {open &&
+        mounted &&
+        createPortal(
+          <div
+            ref={panelRef}
+            className="card-night fixed right-3 sm:right-6 top-[calc(3.75rem+env(safe-area-inset-top))] w-[min(20rem,calc(100vw-1.5rem))] p-3 z-[120] animate-fade-in shadow-2xl"
+            style={{ borderColor: "var(--border-strong)" }}
+          >
           <div className="flex items-center justify-between gap-2 px-1 mb-2">
             <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: "#c4b5fd" }}>
               Thông báo học tập ({count})
@@ -446,8 +478,9 @@ export function NotificationBell() {
               Xem toàn bộ trên Lịch học tập →
             </Link>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   );
 }

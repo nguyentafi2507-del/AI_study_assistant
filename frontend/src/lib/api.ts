@@ -1,4 +1,5 @@
 import axios from "axios";
+import toast from "react-hot-toast";
 import { authStorage } from "./auth";
 
 const api = axios.create({
@@ -56,6 +57,24 @@ api.interceptors.response.use(
       } else {
         authStorage.clearTokens();
         window.location.href = "/login";
+      }
+    }
+
+    // B3/B7: Xử lý server đang thức dậy trên Render Free (502/503/504/network) cho GET với backoff
+    const status = error.response?.status;
+    const isColdStartOrBusy = !error.response || status === 502 || status === 503 || status === 504;
+    const method = (originalRequest?.method || "get").toLowerCase();
+    if (originalRequest && isColdStartOrBusy && method === "get") {
+      const attempt = Number(originalRequest._coldRetry || 0);
+      if (attempt < 2) {
+        originalRequest._coldRetry = attempt + 1;
+        const retryAfterSec = Number(error.response?.headers?.["retry-after"]) || 3 * (attempt + 1);
+        toast.loading("Máy chủ đang khởi động hoặc tạm bận, vui lòng chờ...", {
+          id: "server-waking",
+          duration: Math.min(12000, retryAfterSec * 1000 + 2000),
+        });
+        await new Promise((r) => setTimeout(r, Math.min(10000, retryAfterSec * 1000)));
+        return api(originalRequest).finally(() => toast.dismiss("server-waking"));
       }
     }
 

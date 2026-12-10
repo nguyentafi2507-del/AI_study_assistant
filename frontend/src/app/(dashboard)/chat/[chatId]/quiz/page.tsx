@@ -21,13 +21,31 @@ import {
   Timer,
   Trash2,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { RightPanel } from "@/components/layout/RightPanel";
 import { CompletionCard, gradeFor, type Suggestion } from "@/components/study/CompletionCard";
 import { CollapsibleCard } from "@/components/study/CollapsibleCard";
 import { ExportMenu } from "@/components/study/ExportMenu";
-import { MockExamSection } from "@/components/study/MockExamSection";
-import { InteractiveExercisesSection } from "@/components/study/InteractiveExercisesSection";
 import { Markdown } from "@/components/study/Markdown";
+
+const MockExamSection = dynamic(
+  () => import("@/components/study/MockExamSection").then((m) => m.MockExamSection),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-64 rounded-2xl animate-pulse" style={{ background: "rgba(255,255,255,0.04)" }} />
+    ),
+  }
+);
+const InteractiveExercisesSection = dynamic(
+  () => import("@/components/study/InteractiveExercisesSection").then((m) => m.InteractiveExercisesSection),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-64 rounded-2xl animate-pulse" style={{ background: "rgba(255,255,255,0.04)" }} />
+    ),
+  }
+);
 import {
   useCreateFlashcardsFromMistakes,
   useCreateManualQuiz,
