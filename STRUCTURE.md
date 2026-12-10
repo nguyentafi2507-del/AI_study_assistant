@@ -8,8 +8,9 @@
 
 ```
 AI_study_assistant/
-├── .env / .env.example          # Biến môi trường & hồ sơ cấu hình MOON_PROFILE (safe | recommended)
-├── docker-compose.yml           # Backend, Celery Worker, Frontend, PostgreSQL 16, Redis, Qdrant
+├── .env / .env.example          # Biến môi trường & hồ sơ cấu hình MOON_PROFILE (safe | recommended | render_free)
+├── docker-compose.yml           # Backend, Celery Worker (queues: celery,ingest,lecture), Frontend, PostgreSQL 16, Redis, Qdrant
+├── render.yaml                  # Render Blueprint triển khai Backend trên Render Free (512 MB RAM)
 ├── README.md                    # Tổng quan dự án, tính năng & khởi động nhanh
 ├── STRUCTURE.md                 # Tài liệu này — bản đồ cấu trúc chi tiết toàn dự án
 ├── WORKFLOW.md                  # Các luồng hoạt động End-to-End
@@ -17,23 +18,25 @@ AI_study_assistant/
 ├── PROGRESS.md                  # Nhật ký tiến độ & quyết định kỹ thuật theo từng đợt
 ├── config/
 │   ├── glossary_vi.json         # Bảng thuật ngữ chuẩn tiếng Việt, tên riêng cấm dịch & luật mâu thuẫn (E2/L5)
-│   └── profiles.json            # Định nghĩa hồ sơ MOON_PROFILE (`safe` | `recommended`) kèm lý do từng cờ
+│   └── profiles.json            # Định nghĩa hồ sơ MOON_PROFILE (`safe` | `recommended` | `render_free`) kèm lý do từng cờ
 ├── scripts/
-│   └── apply_profile.py         # Xem khác biệt & áp dụng MOON_PROFILE vào `.env`
+│   ├── apply_profile.py         # Xem khác biệt & áp dụng MOON_PROFILE vào `.env`
+│   └── seed_demo_accounts.py    # Tạo tài khoản mẫu đầy đủ dữ liệu để kiểm thử toàn bộ tính năng
 ├── tools/                       # Công cụ chẩn đoán chỉ-đọc (ẩn nội dung mặc định)
 │   ├── diagnose_rag.py          # Chẩn đoán 5 tầng RAG
 │   ├── diagnose_history.py      # M0: Chẩn đoán trí nhớ hội thoại & tái hiện kịch bản
-│   └── diagnose_attachment.py   # Phần A: Chẩn đoán 7 bước cho `@tệp` đính kèm
+│   └── diagnose_attachment.py   # Phần A: Chẩn đoán 7 bước cho tệp đính kèm
 ├── benchmarks/                  # Bộ benchmark & báo cáo thực nghiệm
 │   ├── dataset.json             # 199 chunks / 36 câu hỏi RAG offline
 │   ├── run_benchmark.py         # Runner benchmark RAG
 │   ├── run_lecture_perf.py      # P0–P5: Đo hiệu năng bài giảng & phân bổ node chat
 │   ├── run_load_bench.py        # F0/T5: Kiểm tra tải 1→100 đồng thời trên MockLLMServer
 │   ├── mock_llm/server.py       # Máy chủ LLM giả hỗ trợ stream + tiêm 429/5xx/timeout
+│   ├── SECURITY_PERF_BASELINE.md# Baseline bảo mật, RAM & hiệu năng trước tối ưu Render Free
 │   └── *_REPORT.md              # Báo cáo đo đạc qua từng giai đoạn
-├── backend/                     # Python FastAPI · LangGraph · Hybrid RAG · Celery · SymPy
-├── frontend/                    # Next.js 16 (React 19) · Moon Night-Sky · KaTeX · Thinking UI · PWA
-├── docs/                        # Tài liệu kỹ thuật (SETUP.md, API.md, CONTRIBUTING.md)
+├── backend/                     # Python FastAPI · LangGraph · Hybrid RAG · Celery/InlineTasks · SymPy
+├── frontend/                    # Next.js 16 (React 19) · Moon Night-Sky · KaTeX · Thinking UI · Responsive Mobile PWA
+├── docs/                        # Tài liệu kỹ thuật (SETUP.md, DEPLOY_RENDER.md, API.md, CONTRIBUTING.md)
 ├── infra/                       # Cấu hình Nginx reverse proxy
 └── uploads/                     # File upload & file AI sinh (`uploads/generated/<user_id>/`)
 ```
@@ -51,7 +54,7 @@ backend/
 │   ├── k1a8c5d39b07_lecture_jobs.py                # Bảng lecture_jobs (Chế độ Soạn bài giảng)
 │   ├── l2b9d6e40c18_chat_messages_and_memory.py    # Bảng chat_messages, conversation_summaries & depth/cancelled
 │   └── m3c0e7f51d29_vision_consent_scope_feedback_exam.py # vision_consents, scope_feedbacks, exam_jobs & composite index
-├── tests/                       # 16 bộ kiểm thử Pytest (86 test cases)
+├── tests/                       # 19 bộ kiểm thử Pytest (109+ test cases)
 │   ├── test_workspace_architecture.py
 │   ├── test_document_classification.py
 │   ├── test_study_manual_and_srs.py
@@ -67,14 +70,20 @@ backend/
 │   ├── test_output_integrity_and_pdf.py
 │   ├── test_lecture_mode.py
 │   ├── test_memory_lecture_speed.py                # Phần M, E, L, G, P, T & ThinkSplitter
-│   └── test_attach_scope_load.py                   # Phần 0.5, A, B, C, D, E, F & T1–T5
+│   ├── test_attach_scope_load.py                   # Phần 0.5, A, B, C, D, E, F & T1–T5
+│   ├── test_study_center_improvements.py           # Trung tâm học tập P1–P6 & chu kỳ mục tiêu
+│   ├── test_workspace_full_audit.py                # Mock Exam đa định dạng, Exercises & Smart Notes
+│   └── test_security_and_render_free.py            # Bảo mật A1–A7, MemoryGuard, InlineTaskRunner & render_free
 └── app/
-    ├── main.py                  # FastAPI entrypoint, lifespan, CORS, /health, /ready, /metrics/light
-    ├── config.py                # Pydantic Settings + MOON_PROFILE validator (mọi cờ mới mặc định TẮT)
+    ├── main.py                  # FastAPI entrypoint, lifespan (secret check), CORS, /health (<5ms), /ready, /metrics/light
+    ├── config.py                # Pydantic Settings + MOON_PROFILE validator (safe | recommended | render_free)
     ├── core/
-    │   ├── database.py          # Async SQLAlchemy Engine (pool_size, max_overflow, pool_timeout, pre_ping)
+    │   ├── database.py          # Async SQLAlchemy Engine (pool_size, max_overflow, pool_timeout, pool_recycle, statement_timeout)
     │   ├── document_extractor.py# PyMuPDF (+ E1 Symbol fix), OCR Tesseract, DOCX, TXT/MD, EPUB
     │   ├── symbol_font_fix.py   # E1: Khôi phục ký hiệu Hy Lạp chỉ trong span font Symbol/CMMI/CMSY
+    │   ├── upload_guard.py      # A3: Kiểm tra magic bytes, chống zip bomb, giới hạn trang PDF & pixel ảnh
+    │   ├── storage.py           # B5: Lớp trừu tượng lưu trữ (LocalStorage mặc định | S3Storage cho R2/S3/B2)
+    │   ├── inline_tasks.py      # B2: Chạy tác vụ nền nội tuyến có giới hạn (semaphore + queue + timeout) khi không có Celery
     │   ├── load_resilience.py   # F1–F6: TokenBucket, CircuitBreaker, OllamaSemaphore, StreamGuard, Idempotency, LoadShedder
     │   └── security.py / middleware.py / exceptions.py / logging.py / sse.py
     ├── ai/
@@ -115,16 +124,16 @@ frontend/src/
 ├── components/
 │   ├── chat/
 │   │   ├── ChatWindow.tsx       # Khung chat, chọn Model AI, Document Scope, Tutor Mode
-│   │   ├── ChatInput.tsx        # Nhập tin nhắn, `@mention` tài liệu, Voice STT, HITL toggle
+│   │   ├── ChatInput.tsx        # Nhập tin nhắn (AI tự đọc toàn bộ tài liệu Workspace), Voice STT, HITL toggle, safe-area
 │   │   ├── MessageList.tsx      # Danh sách tin nhắn & trạng thái stream (content + thinking)
-│   │   └── MessageBubble.tsx    # Hiển thị khối Quá trình suy nghĩ thu gọn/mở rộng, Markdown/KaTeX, Artifacts & PDF Modal
+│   │   └── MessageBubble.tsx    # Khối Quá trình suy nghĩ, Markdown/KaTeX (XSS safe), Artifacts & PDF Modal fullscreen mobile
 │   ├── workspace/               # 4 tab tinh gọn của Trung tâm học tập (/workspace, lazy load)
-│   │   ├── CalendarGoalsTab.tsx # Lịch học (đầu tuần T2) & Mục tiêu học tập
+│   │   ├── CalendarGoalsTab.tsx # Lịch học 360px-safe (đầu tuần T2) & Mục tiêu học tập 6 chu kỳ tự gắn vào lịch
 │   │   ├── BookmarksTab.tsx     # Đánh dấu (chống trùng, kiểm tra conversation_exists)
-│   │   ├── MemoryTab.tsx        # Bộ nhớ AI & Ngôn ngữ mặc định (đã gỡ AgentEvaluation khỏi UI)
+│   │   ├── MemoryTab.tsx        # Bộ nhớ AI & Ngôn ngữ mặc định
 │   │   └── DataManagementTab.tsx# Thùng rác (xác nhận xóa vĩnh viễn) & Sao lưu/Khôi phục JSON
-│   ├── layout/                  # Sidebar theo ngữ cảnh Workspace, WorkspaceTopbar, RightPanel, GlobalUtilities (search debounce)
-│   └── study/                   # Markdown (KaTeX), KnowledgeGraphViewer, MockExamSection, InteractiveExercisesSection, ExportMenu
+│   ├── layout/                  # Sidebar (drawer mobile 40x40), WorkspaceTopbar, RightPanel (xl sidebar / mobile drawer), GlobalUtilities (Portal z-[120])
+│   └── study/                   # Markdown (KaTeX + table scroll), MindmapCanvas (SVG), KnowledgeGraphViewer (Đồ thị/Danh sách), MockExamSection (đa định dạng), InteractiveExercisesSection, ExportMenu
 ├── hooks/                       # useChat (SSE thinking/token/sources/artifacts), useDocuments, useStudy, useWorkspace...
 └── store/                       # chatStore (lưu thinking/thinkingDurationMs/groundingNote), streamStore, workspaceStore
 ```

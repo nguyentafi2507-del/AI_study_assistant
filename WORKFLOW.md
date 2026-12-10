@@ -9,7 +9,8 @@
 ```
 User Upload (PDF / DOCX / TXT / EPUB / Ảnh scan)
    │
-   ▼ [Giai đoạn 1 — Celery queue: ingest]
+   ├─► [A3: UPLOAD_MAGIC_BYTES_CHECK] Kiểm tra magic bytes, chống zip/ảnh bomb & hạn mức trang/file
+   ▼ [Giai đoạn 1 — Celery queue: ingest | hoặc InlineTaskRunner khi TASKS_INLINE=true]
 Trích xuất văn bản (PyMuPDF + E1 Symbol Font Fix nếu bật | Tesseract OCR nếu trang scan/ảnh)
    │
    ▼
@@ -94,4 +95,5 @@ Tệp ảnh/PDF đề thi (đã duyệt hoặc đồng ý Vision B4)
 ## 5. Hồ sơ cấu hình (`MOON_PROFILE`)
 - **`MOON_PROFILE=safe`** (mặc định): mọi cờ tính năng mới đều TẮT để bảo toàn hành vi gốc.
 - **`MOON_PROFILE=recommended`**: bật nhóm cờ đã qua cổng kiểm tra chất lượng trong [config/profiles.json](config/profiles.json); mọi cờ đặt tường minh trong `.env` luôn ưu tiên ghi đè hồ sơ.
-- Xem khác biệt trước khi áp dụng: `python scripts/apply_profile.py recommended`.
+- **`MOON_PROFILE=render_free`**: tối ưu cho Render Free (512 MB RAM, ~0.1 CPU, không Celery worker riêng): bật đủ bảo mật (`SECURITY_HEADERS_ENABLED`, `AUTH_RATE_LIMIT_ENABLED`, `UPLOAD_MAGIC_BYTES_CHECK`), `MEMORY_GUARD_ENABLED=true`, `TASKS_INLINE=true`, `DISABLE_CHROMIUM_PDF=true`, `DB_POOL_SIZE=3`, `MAX_CONCURRENT_STREAMS_GLOBAL=6`.
+- Xem khác biệt trước khi áp dụng: `python scripts/apply_profile.py render_free`.

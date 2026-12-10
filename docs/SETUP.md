@@ -109,7 +109,12 @@ alembic upgrade head
 uvicorn app.main:app --reload --port 8000
 
 # Celery worker (terminal khác, trong backend/)
-celery -A app.tasks.celery_app worker --loglevel=info --pool=solo   # --pool=solo cần cho Windows
+celery -A app.tasks.celery_app worker -Q celery,ingest,lecture --loglevel=info --pool=solo   # --pool=solo cần cho Windows
+
+# (Tùy chọn) Tạo tài khoản mẫu có sẵn dữ liệu để test nhanh
+python scripts/seed_demo_accounts.py
+
+# Triển khai lên Internet (Render Free): xem thêm docs/DEPLOY_RENDER.md
 
 # Frontend (terminal khác)
 cd frontend
