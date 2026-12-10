@@ -43,7 +43,7 @@ export function WorkspaceTopbar({ chatId }: { chatId: string }) {
 
   return (
     <header
-      className="flex items-center justify-between gap-4 px-6 py-3 flex-shrink-0 z-20"
+      className="flex items-center justify-between gap-2 sm:gap-4 pl-16 lg:pl-6 pr-3 sm:pr-6 py-2.5 sm:py-3 flex-shrink-0 z-20 safe-top min-w-0"
       style={{
         background: "rgba(8, 8, 24, 0.72)",
         backdropFilter: "blur(12px)",
@@ -52,26 +52,27 @@ export function WorkspaceTopbar({ chatId }: { chatId: string }) {
       }}
     >
       {/* Breadcrumb: Trang chủ / Không gian học tập / Tên cuộc trò chuyện */}
-      <div className="flex items-center gap-2 min-w-0">
+      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
         <Link
           href="/chat"
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition hover:bg-white/5 flex-shrink-0"
+          aria-label="Trang chủ"
+          className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition hover:bg-white/5 flex-shrink-0"
           style={{
             color: "var(--text-secondary)",
             border: "1px solid var(--border-subtle)",
           }}
         >
           <Home size={13} style={{ color: "#c4b5fd" }} />
-          <span className="hidden sm:inline">Trang chủ</span>
+          <span className="hidden md:inline">Trang chủ</span>
         </Link>
 
         {activeWorkspace && (
           <>
-            <ChevronRight size={14} className="flex-shrink-0" style={{ color: "var(--text-muted)" }} />
+            <ChevronRight size={14} className="hidden sm:block flex-shrink-0" style={{ color: "var(--text-muted)" }} />
             <Link
               href={`/workspaces/${activeWorkspace.id}`}
               title={`Đang học trong không gian: ${activeWorkspace.name}`}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-90 max-w-[170px] flex-shrink-0"
+              className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition hover:opacity-90 max-w-[170px] flex-shrink-0"
               style={{
                 background: "rgba(109, 94, 252, 0.22)",
                 border: "1px solid rgba(167, 139, 250, 0.45)",
@@ -84,7 +85,7 @@ export function WorkspaceTopbar({ chatId }: { chatId: string }) {
           </>
         )}
 
-        <ChevronRight size={14} className="flex-shrink-0" style={{ color: "var(--text-muted)" }} />
+        <ChevronRight size={14} className="hidden sm:block flex-shrink-0" style={{ color: "var(--text-muted)" }} />
 
         <div className="flex items-center gap-1.5 min-w-0">
           {editing ? (

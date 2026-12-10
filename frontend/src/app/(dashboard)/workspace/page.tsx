@@ -55,12 +55,12 @@ function WorkspaceContent() {
   };
 
   return (
-    <div className="h-full flex night-sky">
+    <div className="h-dvh flex night-sky overflow-hidden">
       <Sidebar variant="home" />
 
-      <main className="flex-1 overflow-y-auto">
+      <main className="flex-1 overflow-y-auto min-w-0">
         <header
-          className="flex items-center justify-between gap-4 px-6 py-3.5 sticky top-0 z-10"
+          className="flex items-center justify-between gap-2 sm:gap-4 pl-16 lg:pl-6 pr-3 sm:pr-6 py-3 sticky top-0 z-10 safe-top"
           style={{
             background: "rgba(8, 8, 24, 0.72)",
             backdropFilter: "blur(12px)",
@@ -87,7 +87,7 @@ function WorkspaceContent() {
 
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
           {/* Thanh chuyển 4 Tab tinh gọn */}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex overflow-x-auto sm:flex-wrap gap-2 pb-1 -mx-1 px-1">
             {TABS.map((t) => {
               const Icon = t.icon;
               const active = tab === t.id;
@@ -96,7 +96,7 @@ function WorkspaceContent() {
                   key={t.id}
                   type="button"
                   onClick={() => handleSelectTab(t.id)}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-all"
+                  className="inline-flex items-center gap-2 px-3.5 sm:px-4 min-h-[44px] py-2 rounded-xl text-xs sm:text-sm font-medium transition-all flex-shrink-0 cursor-pointer"
                   style={
                     active
                       ? {

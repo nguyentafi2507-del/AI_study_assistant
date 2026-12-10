@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Upload, FileText, Trash2, Loader2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Upload, FileText, Trash2, Loader2, X, PanelRightOpen } from "lucide-react";
 import toast from "react-hot-toast";
 import {
   useConversationDocuments,
@@ -29,6 +29,21 @@ function ProgressTrack({ children }: { children: React.ReactNode }) {
 export function RightPanel() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDrawerOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [drawerOpen]);
 
   // Phiên đang mở (null nếu chưa có phiên nào hợp lệ)
   const conversationId = useChatStore((s) =>
@@ -66,24 +81,74 @@ export function RightPanel() {
   };
 
   return (
-    <aside
-      className="flex flex-col h-full flex-shrink-0 overflow-hidden"
-      style={{
-        width: "var(--right-panel-width)",
-        background:
-          "radial-gradient(240px 200px at 50% 108%, rgba(109,94,252,0.16), transparent 70%), linear-gradient(180deg, rgba(13,13,38,0.88) 0%, rgba(10,10,32,0.92) 100%)",
-        borderLeft: "1px solid var(--border-default)",
-        backdropFilter: "blur(10px)",
-      }}
-    >
-      <div className="px-4 py-4" style={{ borderBottom: "1px solid var(--border-subtle)" }}>
-        <h2 className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-          Tài liệu của đoạn chat này
-        </h2>
-        <p className="text-[11px] mt-0.5" style={{ color: "var(--text-muted)" }}>
-          Chỉ đoạn chat này thấy và dùng các tài liệu bên dưới
-        </p>
-      </div>
+    <>
+      {/* Nút mở ngăn kéo tài liệu trên điện thoại & tablet (< xl), mặc định đóng để nhường trọn chiều rộng cho nội dung */}
+      <button
+        type="button"
+        onClick={() => setDrawerOpen(true)}
+        aria-label="Mở bảng tài liệu"
+        title="Tài liệu của đoạn chat"
+        className="xl:hidden fixed bottom-24 right-3 z-30 inline-flex items-center gap-1.5 px-3 min-h-[44px] rounded-full text-xs font-semibold shadow-lg cursor-pointer"
+        style={{
+          background: "rgba(20, 20, 58, 0.94)",
+          border: "1px solid var(--border-strong)",
+          color: "var(--text-primary)",
+          backdropFilter: "blur(8px)",
+        }}
+      >
+        <PanelRightOpen size={15} style={{ color: "#c4b5fd" }} />
+        <span>Tài liệu</span>
+        {documents.length > 0 && (
+          <span
+            className="px-1.5 py-0.5 rounded-full text-[10px] font-bold text-white"
+            style={{ background: "var(--accent-from)" }}
+          >
+            {documents.length}
+          </span>
+        )}
+      </button>
+
+      {drawerOpen && (
+        <div
+          className="xl:hidden fixed inset-0 z-40"
+          style={{ background: "rgba(4,3,18,0.72)", backdropFilter: "blur(4px)" }}
+          onClick={() => setDrawerOpen(false)}
+        />
+      )}
+
+      <aside
+        className={`fixed xl:static inset-y-0 right-0 z-50 flex flex-col h-dvh xl:h-full w-[min(320px,88vw)] xl:w-[var(--right-panel-width)] flex-shrink-0 overflow-hidden transition-transform duration-200 ${
+          drawerOpen ? "translate-x-0" : "translate-x-full xl:translate-x-0"
+        }`}
+        style={{
+          background:
+            "radial-gradient(240px 200px at 50% 108%, rgba(109,94,252,0.16), transparent 70%), linear-gradient(180deg, rgba(13,13,38,0.96) 0%, rgba(10,10,32,0.98) 100%)",
+          borderLeft: "1px solid var(--border-default)",
+          backdropFilter: "blur(10px)",
+        }}
+      >
+        <div
+          className="px-4 py-4 flex items-start justify-between gap-2"
+          style={{ borderBottom: "1px solid var(--border-subtle)" }}
+        >
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
+              Tài liệu của đoạn chat này
+            </h2>
+            <p className="text-[11px] mt-0.5" style={{ color: "var(--text-muted)" }}>
+              Chỉ đoạn chat này thấy và dùng các tài liệu bên dưới
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(false)}
+            aria-label="Đóng bảng tài liệu"
+            className="xl:hidden p-2 rounded-lg hover:bg-white/10 flex-shrink-0 cursor-pointer"
+            style={{ color: "var(--text-secondary)" }}
+          >
+            <X size={16} />
+          </button>
+        </div>
 
       {/* Vùng kéo thả + thanh upload */}
       <div className="p-4">
@@ -212,7 +277,8 @@ export function RightPanel() {
           </div>
         ))}
       </div>
-    </aside>
+      </aside>
+    </>
   );
 }
 

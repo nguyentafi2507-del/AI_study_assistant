@@ -309,19 +309,37 @@ export function Sidebar({ variant = "chat" }: { variant?: "chat" | "home" }) {
     return list.slice(0, 10);
   }, [recentServerConvs, sortedConversations, conversations, convWorkspaceMap]);
 
+  // Khóa cuộn nền & hỗ trợ phím Esc khi mở drawer trên điện thoại
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [mobileOpen]);
+
   const inActiveConvOfWorkspace = Boolean(
     activeWorkspace && currentConv && activeWsConversations.some((c) => c.id === currentConv.id)
   );
 
   return (
     <>
-      {/* Nút mở menu trên màn hình điện thoại (< lg) */}
+      {/* Nút mở menu trên màn hình điện thoại & tablet (< lg), đặt gọn ở góc trên trái tránh che ô nhập chat */}
       <button
         type="button"
         onClick={() => setMobileOpen(true)}
-        aria-label="Mở menu"
-        className="lg:hidden fixed bottom-5 left-4 z-40 w-11 h-11 rounded-full flex items-center justify-center text-white shadow-lg"
-        style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
+        aria-label="Mở menu điều hướng"
+        className="lg:hidden fixed top-2.5 left-3 z-40 w-10 h-10 min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-white shadow-lg cursor-pointer"
+        style={{
+          background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))",
+          top: "calc(0.5rem + env(safe-area-inset-top))",
+        }}
       >
         <Menu size={20} />
       </button>
@@ -329,13 +347,13 @@ export function Sidebar({ variant = "chat" }: { variant?: "chat" | "home" }) {
       {mobileOpen && (
         <div
           className="lg:hidden fixed inset-0 z-40"
-          style={{ background: "rgba(4,3,18,0.7)", backdropFilter: "blur(4px)" }}
+          style={{ background: "rgba(4,3,18,0.72)", backdropFilter: "blur(4px)" }}
           onClick={() => setMobileOpen(false)}
         />
       )}
 
       <aside
-        className={`fixed lg:static inset-y-0 left-0 z-50 flex flex-col h-full flex-shrink-0 transition-transform duration-200 ${
+        className={`fixed lg:static inset-y-0 left-0 z-50 flex flex-col h-dvh lg:h-full max-w-[85vw] flex-shrink-0 transition-transform duration-200 ${
           mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         }`}
         style={SIDEBAR_STYLE}

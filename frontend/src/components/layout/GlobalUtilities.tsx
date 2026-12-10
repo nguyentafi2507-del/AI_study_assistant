@@ -69,14 +69,15 @@ export function GlobalSearchButton() {
         type="button"
         onClick={() => setOpen(true)}
         title="Tìm kiếm toàn cục (Ctrl + K)"
-        className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs transition hover:brightness-125"
+        aria-label="Tìm kiếm toàn cục"
+        className="inline-flex items-center justify-center gap-2 min-w-[40px] min-h-[40px] px-2.5 md:px-3 py-1.5 rounded-xl text-xs transition hover:brightness-125 cursor-pointer"
         style={{
           background: "rgba(13, 13, 38, 0.8)",
           border: "1px solid var(--border-default)",
           color: "var(--text-secondary)",
         }}
       >
-        <Search size={14} style={{ color: "#c4b5fd" }} />
+        <Search size={15} style={{ color: "#c4b5fd" }} />
         <span className="hidden md:inline">Tìm kiếm...</span>
         <kbd
           className="hidden md:inline px-1.5 py-0.5 rounded text-[10px]"
@@ -88,12 +89,12 @@ export function GlobalSearchButton() {
 
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center pt-20 px-4"
-          style={{ background: "rgba(4, 3, 18, 0.78)", backdropFilter: "blur(6px)" }}
+          className="fixed inset-0 z-50 flex items-stretch sm:items-start justify-center sm:pt-20 sm:px-4"
+          style={{ background: "rgba(4, 3, 18, 0.82)", backdropFilter: "blur(6px)" }}
           onClick={() => setOpen(false)}
         >
           <div
-            className="card-night w-full max-w-2xl overflow-hidden animate-fade-in"
+            className="card-night w-full h-dvh sm:h-auto sm:max-w-2xl rounded-none sm:rounded-2xl flex flex-col overflow-hidden animate-fade-in safe-top safe-bottom"
             onClick={(e) => e.stopPropagation()}
           >
             <div
@@ -105,22 +106,23 @@ export function GlobalSearchButton() {
                 ref={inputRef}
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Tìm tài liệu, cuộc trò chuyện, quiz, flashcard, lộ trình, bookmark..."
-                className="flex-1 bg-transparent text-sm focus:outline-none"
+                placeholder="Tìm tài liệu, cuộc trò chuyện, quiz, flashcard..."
+                className="flex-1 bg-transparent text-base sm:text-sm focus:outline-none min-w-0"
                 style={{ color: "var(--text-primary)" }}
               />
               {isFetching && <Loader2 size={15} className="animate-spin" style={{ color: "#c4b5fd" }} />}
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="p-1 rounded-lg hover:bg-white/10"
+                aria-label="Đóng tìm kiếm"
+                className="p-2 rounded-lg hover:bg-white/10 min-w-[40px] min-h-[40px] flex items-center justify-center cursor-pointer"
                 style={{ color: "var(--text-secondary)" }}
               >
-                <X size={16} />
+                <X size={18} />
               </button>
             </div>
 
-            <div className="max-h-[60vh] overflow-y-auto p-3 space-y-4">
+            <div className="flex-1 sm:max-h-[60vh] overflow-y-auto p-3 space-y-4">
               {!q.trim() ? (
                 <p className="text-center text-xs py-8" style={{ color: "var(--text-muted)" }}>
                   Nhập từ khóa để tìm kiếm trên toàn bộ không gian học tập Moon
@@ -340,7 +342,8 @@ export function NotificationBell() {
         type="button"
         onClick={() => setOpen((v) => !v)}
         title="Trung tâm thông báo"
-        className="relative flex items-center justify-center w-9 h-9 rounded-xl transition hover:bg-white/10 cursor-pointer"
+        aria-label="Trung tâm thông báo"
+        className="relative flex items-center justify-center w-10 h-10 rounded-xl transition hover:bg-white/10 cursor-pointer"
         style={{
           background: "rgba(13, 13, 38, 0.8)",
           border: "1px solid var(--border-default)",
@@ -360,7 +363,7 @@ export function NotificationBell() {
 
       {open && (
         <div
-          className="card-night absolute right-0 mt-2 w-80 p-3 z-40 animate-fade-in"
+          className="card-night fixed sm:absolute right-3 sm:right-0 top-14 sm:top-auto sm:mt-2 w-[min(20rem,calc(100vw-1.5rem))] p-3 z-50 animate-fade-in"
           style={{ borderColor: "var(--border-strong)" }}
         >
           <div className="flex items-center justify-between gap-2 px-1 mb-2">

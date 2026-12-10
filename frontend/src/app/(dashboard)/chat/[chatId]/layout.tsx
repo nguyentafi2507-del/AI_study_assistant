@@ -34,11 +34,11 @@ export default function ChatSessionLayout({
   if (!hydrated || !exists) return null;
 
   return (
-    <div className="h-full flex">
+    <div className="h-dvh flex overflow-hidden">
       <Sidebar />
       <div className="flex-1 flex flex-col overflow-hidden min-w-0">
         <WorkspaceTopbar chatId={chatId} />
-        <main className="flex-1 overflow-hidden">{children}</main>
+        <main className="flex-1 overflow-hidden min-h-0">{children}</main>
       </div>
     </div>
   );
