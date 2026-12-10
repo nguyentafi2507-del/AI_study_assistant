@@ -74,6 +74,52 @@ def escape_ilike(term: str) -> str:
 # ═════════════════════════ P0-3: Múi giờ, Chu kỳ & Tiến độ thống nhất ═════════════════════════
 
 
+GoalPeriod = Literal["daily", "every_3_days", "weekly", "biweekly", "monthly", "quarterly"]
+
+
+def period_bounds_local(
+    period: str,
+    *,
+    now_utc: Optional[datetime] = None,
+    tz_offset_minutes: int = DEFAULT_TZ_OFFSET_MINUTES,
+) -> Tuple[datetime, datetime]:
+    """Trả về `(local_start, local_end)` của chu kỳ hiện tại theo múi giờ người dùng (đầu tuần cố định Thứ Hai)."""
+    import calendar as _cal
+
+    now = now_utc or datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    tz_delta = timedelta(minutes=max(-720, min(840, int(tz_offset_minutes))))
+    local_now = now + tz_delta
+    day_start = local_now.replace(hour=0, minute=0, second=0, microsecond=0)
+
+    if period == "every_3_days":
+        local_start = day_start - timedelta(days=2)
+        local_end = day_start
+    elif period == "weekly":
+        # Thứ Hai = weekday() == 0 → Chủ Nhật = +6 ngày
+        local_start = day_start - timedelta(days=local_now.weekday())
+        local_end = local_start + timedelta(days=6)
+    elif period == "biweekly":
+        local_start = day_start - timedelta(days=13)
+        local_end = day_start
+    elif period == "monthly":
+        local_start = day_start.replace(day=1)
+        last_day = _cal.monthrange(local_now.year, local_now.month)[1]
+        local_end = day_start.replace(day=last_day)
+    elif period == "quarterly":
+        q_start_month = ((local_now.month - 1) // 3) * 3 + 1
+        q_end_month = q_start_month + 2
+        local_start = day_start.replace(month=q_start_month, day=1)
+        last_day = _cal.monthrange(local_now.year, q_end_month)[1]
+        local_end = day_start.replace(month=q_end_month, day=last_day)
+    else:
+        local_start = day_start
+        local_end = day_start
+
+    return local_start, local_end
+
+
 def period_window_utc(
     period: str,
     *,
@@ -81,22 +127,8 @@ def period_window_utc(
     tz_offset_minutes: int = DEFAULT_TZ_OFFSET_MINUTES,
 ) -> datetime:
     """Tính mốc bắt đầu kỳ hiện tại (trả về UTC aware) theo múi giờ nhất quán; đầu tuần cố định Thứ Hai."""
-    now = now_utc or datetime.now(timezone.utc)
-    if now.tzinfo is None:
-        now = now.replace(tzinfo=timezone.utc)
     tz_delta = timedelta(minutes=max(-720, min(840, int(tz_offset_minutes))))
-    local_now = now + tz_delta
-
-    if period == "weekly":
-        # Thứ Hai = weekday() == 0
-        local_start = (local_now - timedelta(days=local_now.weekday())).replace(
-            hour=0, minute=0, second=0, microsecond=0
-        )
-    elif period == "monthly":
-        local_start = local_now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    else:
-        local_start = local_now.replace(hour=0, minute=0, second=0, microsecond=0)
-
+    local_start, _ = period_bounds_local(period, now_utc=now_utc, tz_offset_minutes=tz_offset_minutes)
     return local_start - tz_delta
 
 
@@ -237,10 +269,10 @@ class MemoryPayload(BaseModel):
 
 class StudyGoalCreate(BaseModel):
     title: str = Field(..., min_length=1, max_length=200)
-    period: Literal["daily", "weekly", "monthly"] = "daily"
-    target_minutes: int = Field(30, ge=0, le=10000)
-    target_quizzes: int = Field(1, ge=0, le=500)
-    target_cards: int = Field(10, ge=0, le=2000)
+    period: GoalPeriod = "daily"
+    target_minutes: int = Field(30, ge=0, le=50000)
+    target_quizzes: int = Field(1, ge=0, le=1000)
+    target_cards: int = Field(10, ge=0, le=5000)
 
     @model_validator(mode="after")
     def _at_least_one_positive_target(self) -> "StudyGoalCreate":
@@ -276,10 +308,10 @@ class BackupGoalSchema(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     title: str = Field(..., min_length=1, max_length=200)
-    period: Literal["daily", "weekly", "monthly"] = "daily"
-    target_minutes: int = Field(30, ge=0, le=10000)
-    target_quizzes: int = Field(1, ge=0, le=500)
-    target_cards: int = Field(10, ge=0, le=2000)
+    period: GoalPeriod = "daily"
+    target_minutes: int = Field(30, ge=0, le=50000)
+    target_quizzes: int = Field(1, ge=0, le=1000)
+    target_cards: int = Field(10, ge=0, le=5000)
     is_active: bool = True
 
 

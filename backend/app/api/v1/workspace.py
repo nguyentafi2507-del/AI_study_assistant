@@ -433,7 +433,7 @@ async def get_calendar(
 
     def _slot(day: str) -> Dict[str, Any]:
         return events_by_day.setdefault(
-            day, {"date": day, "study_minutes": 0.0, "due_cards": 0, "deadlines": [], "ai_plans": []}
+            day, {"date": day, "study_minutes": 0.0, "due_cards": 0, "deadlines": [], "ai_plans": [], "goals": []}
         )
 
     sessions = (
@@ -514,6 +514,42 @@ async def get_calendar(
                 "url": f"/chat/{pr.conversation_id}/adaptive?tab=planner",
             }
         )
+
+    # Mục tiêu học tập đang hoạt động — tự động gắn lên Lịch (ngày hôm nay & ngày kết thúc chu kỳ)
+    from app.services.workspace_center_service import period_bounds_local
+
+    now_utc = datetime.now(timezone.utc)
+    today_iso = now_local.date().isoformat()
+    goals_with_prog = await compute_goals_with_progress(
+        db, current_user.id, tz_offset_minutes=tz_offset, now_utc=now_utc
+    )
+    for g in goals_with_prog:
+        if not g.get("is_active", True):
+            continue
+        _, local_end = period_bounds_local(g["period"], now_utc=now_utc, tz_offset_minutes=tz_offset)
+        end_iso = local_end.date().isoformat()
+        target_days = []
+        if today_iso.startswith(month_prefix):
+            target_days.append((today_iso, end_iso == today_iso))
+        if end_iso != today_iso and end_iso.startswith(month_prefix):
+            target_days.append((end_iso, True))
+        for day_iso, is_end in target_days:
+            _slot(day_iso)["goals"].append(
+                {
+                    "id": g["id"],
+                    "title": g["title"],
+                    "period": g["period"],
+                    "progress_percent": g["progress_percent"],
+                    "completed": bool(g.get("completed")),
+                    "target_minutes": g["target_minutes"],
+                    "current_minutes": g["current_minutes"],
+                    "target_quizzes": g["target_quizzes"],
+                    "current_quizzes": g["current_quizzes"],
+                    "target_cards": g["target_cards"],
+                    "current_cards": g["current_cards"],
+                    "is_period_end": is_end,
+                }
+            )
 
     return {"year": year, "month": month, "tz_offset": tz_offset, "days": events_by_day}
 

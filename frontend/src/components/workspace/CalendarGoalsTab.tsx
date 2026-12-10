@@ -16,7 +16,7 @@ import {
   Target,
   Trash2,
 } from "lucide-react";
-import { useCreateGoal, useDeleteGoal, useStudyCalendar, useStudyGoals } from "@/hooks/useWorkspace";
+import { type GoalPeriod, useCreateGoal, useDeleteGoal, useStudyCalendar, useStudyGoals } from "@/hooks/useWorkspace";
 
 const inputStyle = {
   background: "var(--bg-elevated)",
@@ -26,8 +26,11 @@ const inputStyle = {
 
 const PERIOD_LABEL: Record<string, string> = {
   daily: "Hôm nay",
+  every_3_days: "3 ngày gần nhất",
   weekly: "Tuần này (từ T2)",
+  biweekly: "2 tuần gần nhất",
   monthly: "Tháng này",
+  quarterly: "Quý này (3 tháng)",
 };
 
 function formatIsoDay(year: number, month: number, day: number): string {
@@ -47,7 +50,7 @@ export function CalendarGoalsTab() {
   const deleteGoal = useDeleteGoal();
 
   const [goalTitle, setGoalTitle] = useState("");
-  const [goalPeriod, setGoalPeriod] = useState<"daily" | "weekly" | "monthly">("daily");
+  const [goalPeriod, setGoalPeriod] = useState<GoalPeriod>("daily");
   const [goalMins, setGoalMins] = useState(30);
   const [goalQuizzes, setGoalQuizzes] = useState(1);
   const [goalCards, setGoalCards] = useState(10);
@@ -134,6 +137,10 @@ export function CalendarGoalsTab() {
               <span className="inline-flex items-center gap-1">
                 <span className="w-2 h-2 rounded-full" style={{ background: "#38bdf8" }} />
                 Lịch AI
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2 h-2 rounded-full" style={{ background: "#f472b6" }} />
+                Mục tiêu
               </span>
             </div>
             <button
@@ -280,6 +287,12 @@ export function CalendarGoalsTab() {
                                 • Lịch AI: {info.ai_plans!.length} buổi
                               </p>
                             )}
+                            {(info.goals?.length ?? 0) > 0 && (
+                              <p className="truncate" style={{ color: "#f472b6" }}>
+                                • Mục tiêu: {info.goals![0].title}
+                                {info.goals!.length > 1 ? ` (+${info.goals!.length - 1})` : ""}
+                              </p>
+                            )}
                           </div>
                         )}
                       </button>
@@ -335,6 +348,31 @@ export function CalendarGoalsTab() {
                               </Link>
                               <span className="text-[10px] flex-shrink-0" style={{ color: "var(--text-muted)" }}>
                                 {p.time_slot} · {p.duration_minutes}p
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </li>
+                    )}
+                    {(selectedInfo.goals?.length ?? 0) > 0 && (
+                      <li className="pt-1 space-y-1">
+                        <span className="font-semibold" style={{ color: "#f472b6" }}>
+                          • Mục tiêu học tập ({selectedInfo.goals!.length}):
+                        </span>
+                        <div className="pl-3 space-y-1">
+                          {selectedInfo.goals!.map((g) => (
+                            <div key={`${g.id}-${g.is_period_end ? "end" : "now"}`} className="flex items-center justify-between gap-2">
+                              <span className="truncate" style={{ color: "var(--text-primary)" }}>
+                                {g.title}{" "}
+                                <span className="text-[10px]" style={{ color: "var(--text-muted)" }}>
+                                  ({PERIOD_LABEL[g.period] ?? g.period}{g.is_period_end ? " · Hạn chu kỳ" : ""})
+                                </span>
+                              </span>
+                              <span
+                                className="text-[11px] font-bold flex-shrink-0"
+                                style={{ color: g.completed ? "#4ade80" : "#f472b6" }}
+                              >
+                                {g.progress_percent}%
                               </span>
                             </div>
                           ))}
@@ -418,13 +456,16 @@ export function CalendarGoalsTab() {
               </span>
               <select
                 value={goalPeriod}
-                onChange={(e) => setGoalPeriod(e.target.value as "daily" | "weekly" | "monthly")}
+                onChange={(e) => setGoalPeriod(e.target.value as GoalPeriod)}
                 className="w-full px-3 py-2 rounded-xl focus:outline-none"
                 style={inputStyle}
               >
                 <option value="daily">Hằng ngày (tính trong hôm nay)</option>
-                <option value="weekly">Hằng tuần (tính từ Thứ Hai tuần này)</option>
-                <option value="monthly">Hằng tháng (tính từ ngày 1 tháng này)</option>
+                <option value="every_3_days">Mỗi 3 ngày (3 ngày gần nhất)</option>
+                <option value="weekly">Hằng tuần (tính từ Thứ Hai đến Chủ Nhật)</option>
+                <option value="biweekly">Mỗi 2 tuần (14 ngày gần nhất)</option>
+                <option value="monthly">Hằng tháng (tính từ ngày 1 đến cuối tháng)</option>
+                <option value="quarterly">Hằng quý (3 tháng của quý hiện tại)</option>
               </select>
               <span className="text-[11px] block" style={{ color: "var(--text-muted)" }}>
                 Khoảng thời gian hệ thống cộng dồn tiến độ thực tế.

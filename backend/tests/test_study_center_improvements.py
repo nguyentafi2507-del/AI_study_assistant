@@ -420,3 +420,49 @@ async def test_p1_6_workspace_isolation_null_items_soft_warning_failopen_and_del
         assert search_after_del["learning_paths"] == []
 
     await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_diverse_goal_periods_and_auto_attach_to_calendar():
+    """Hỗ trợ 6 chu kỳ mục tiêu (daily, every_3_days, weekly, biweekly, monthly, quarterly) và tự gắn lên Lịch học & Ôn tập."""
+    from datetime import date
+    from app.api.v1.workspace import get_calendar
+    from app.models.workspace import StudyGoal
+    from app.services.workspace_center_service import StudyGoalCreate, period_bounds_local
+
+    for p in ("daily", "every_3_days", "weekly", "biweekly", "monthly", "quarterly"):
+        g = StudyGoalCreate(title=f"Mục tiêu {p}", period=p, target_minutes=60, target_quizzes=1, target_cards=5)
+        assert g.period == p
+        s, e = period_bounds_local(p)
+        assert s <= e
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    Session = async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSession)
+
+    async with Session() as db:
+        user = User(email="goal_cal@moon.edu.vn", full_name="Goal Cal", hashed_password="x")
+        db.add(user)
+        await db.flush()
+
+        db.add(
+            StudyGoal(
+                user_id=user.id,
+                title="Ôn CS188 mỗi 3 ngày",
+                period="every_3_days",
+                target_minutes=90,
+                target_quizzes=2,
+                target_cards=15,
+                is_active=True,
+            )
+        )
+        await db.commit()
+
+        today = date.today()
+        cal = await get_calendar(year=today.year, month=today.month, tz_offset=420, db=db, current_user=user)
+        today_slot = cal["days"].get(today.isoformat())
+        assert today_slot is not None
+        assert any(g["title"] == "Ôn CS188 mỗi 3 ngày" and g["period"] == "every_3_days" for g in today_slot["goals"])
+
+    await engine.dispose()

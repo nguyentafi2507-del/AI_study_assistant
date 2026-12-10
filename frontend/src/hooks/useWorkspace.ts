@@ -12,10 +12,12 @@ export interface UserMemoryData {
   updated_at: string | null;
 }
 
+export type GoalPeriod = "daily" | "every_3_days" | "weekly" | "biweekly" | "monthly" | "quarterly";
+
 export interface StudyGoalItem {
   id: string;
   title: string;
-  period: "daily" | "weekly" | "monthly";
+  period: GoalPeriod;
   target_minutes: number;
   target_quizzes: number;
   target_cards: number;
@@ -70,6 +72,20 @@ export interface CalendarDay {
     is_completed: boolean;
     conversation_id: string;
     url: string;
+  }[];
+  goals?: {
+    id: string;
+    title: string;
+    period: GoalPeriod;
+    progress_percent: number;
+    completed: boolean;
+    target_minutes: number;
+    current_minutes: number;
+    target_quizzes: number;
+    current_quizzes: number;
+    target_cards: number;
+    current_cards: number;
+    is_period_end: boolean;
   }[];
 }
 
@@ -151,15 +167,16 @@ export function useCreateGoal() {
   return useMutation({
     mutationFn: async (data: {
       title: string;
-      period: "daily" | "weekly" | "monthly";
+      period: GoalPeriod;
       target_minutes: number;
       target_quizzes: number;
       target_cards: number;
     }) => (await api.post("/workspace/goals", data)).data,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["workspace", "goals"] });
+      qc.invalidateQueries({ queryKey: ["workspace", "calendar"] });
       qc.invalidateQueries({ queryKey: ["workspace", "notifications"] });
-      toast.success("Đã tạo mục tiêu học tập");
+      toast.success("Đã tạo mục tiêu học tập & gắn vào lịch");
     },
     onError: (err: any) => {
       const msg = err?.response?.data?.detail;
@@ -174,6 +191,7 @@ export function useDeleteGoal() {
     mutationFn: async (id: string) => (await api.delete(`/workspace/goals/${id}`)).data,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["workspace", "goals"] });
+      qc.invalidateQueries({ queryKey: ["workspace", "calendar"] });
       qc.invalidateQueries({ queryKey: ["workspace", "notifications"] });
       toast.success("Đã xóa mục tiêu");
     },
