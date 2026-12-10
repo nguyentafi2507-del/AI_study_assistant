@@ -190,13 +190,32 @@ async def generate_quiz(
     return await _load(db, quiz.id)
 
 
-async def list_quizzes(db: AsyncSession, user_id: uuid.UUID, conversation_id: str) -> List[Quiz]:
-    result = await db.execute(
-        select(Quiz)
-        .where(Quiz.user_id == user_id, Quiz.conversation_id == conversation_id, Quiz.deleted_at.is_(None))
-        .options(selectinload(Quiz.questions))
-        .order_by(Quiz.created_at.desc())
-    )
+async def list_quizzes(
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    conversation_id: str,
+    workspace_id: Optional[uuid.UUID] = None,
+) -> List[Quiz]:
+    from app.services import workspace_service
+
+    if workspace_id is not None:
+        resolved_ws = await workspace_service.validate_conversation_workspace(
+            db, user_id, workspace_id=workspace_id, conversation_id=None
+        )
+        stmt = (
+            select(Quiz)
+            .where(Quiz.user_id == user_id, Quiz.workspace_id == resolved_ws, Quiz.deleted_at.is_(None))
+            .options(selectinload(Quiz.questions))
+            .order_by(Quiz.created_at.desc())
+        )
+    else:
+        stmt = (
+            select(Quiz)
+            .where(Quiz.user_id == user_id, Quiz.conversation_id == conversation_id, Quiz.deleted_at.is_(None))
+            .options(selectinload(Quiz.questions))
+            .order_by(Quiz.created_at.desc())
+        )
+    result = await db.execute(stmt)
     return list(result.scalars().all())
 
 

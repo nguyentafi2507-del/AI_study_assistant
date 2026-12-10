@@ -251,3 +251,172 @@ async def test_p1_3_p1_4_p1_5_memory_sanitize_bookmark_dedup_and_ilike_escape():
         assert by_title["Ghi chú cũ"]["conversation_exists"] is False
 
     await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_p1_6_workspace_isolation_null_items_soft_warning_failopen_and_delete():
+    """P1-6: Cô lập user/workspace, mục NULL chỉ ở Trung tâm, cảnh báo mềm 409 + Vẫn tạo, fail-open, gỡ tài liệu & xóa mềm không gian."""
+    from unittest.mock import AsyncMock, patch
+    from app.api.v1.workspace import global_search
+    from app.models.document import Document, DocumentApprovalStatus, DocumentStatus
+    from app.models.learning_path import LearningPath, LearningPathStep
+    from app.models.study_content import Flashcard, FlashcardSet, Quiz, QuizQuestion
+    from app.models.workspace import StudyWorkspace, WorkspaceDocument
+    from app.services import flashcard_service, learning_path_service, quiz_service, workspace_service
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    Session = async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSession)
+    async with Session() as db:
+        u1 = User(email="p16_a@moon.edu.vn", full_name="User A", hashed_password="x")
+        u2 = User(email="p16_b@moon.edu.vn", full_name="User B", hashed_password="x")
+        db.add_all([u1, u2])
+        await db.flush()
+
+        ws1 = StudyWorkspace(user_id=u1.id, name="CS188 RL", subject="Học tăng cường")
+        ws2 = StudyWorkspace(user_id=u1.id, name="Giải tích", subject="Toán cao cấp")
+        ws_u2 = StudyWorkspace(user_id=u2.id, name="Workspace B", subject="Vật lý")
+        db.add_all([ws1, ws2, ws_u2])
+        await db.flush()
+
+        # Tài liệu: 1 APPROVED+READY, 1 PENDING, 1 đã xóa mềm trong ws1
+        doc_ok = Document(
+            user_id=u1.id,
+            conversation_id="c-ws1",
+            title="RL_Approved.pdf",
+            filename="RL_Approved.pdf",
+            file_path="/tmp/rl_ok.pdf",
+            status=DocumentStatus.READY.value,
+            approval_status=DocumentApprovalStatus.APPROVED.value,
+        )
+        doc_pending = Document(
+            user_id=u1.id,
+            conversation_id="c-ws1",
+            title="RL_Pending.pdf",
+            filename="RL_Pending.pdf",
+            file_path="/tmp/rl_pending.pdf",
+            status=DocumentStatus.READY.value,
+            approval_status=DocumentApprovalStatus.PENDING.value,
+        )
+        doc_deleted = Document(
+            user_id=u1.id,
+            conversation_id="c-ws1",
+            title="RL_Deleted.pdf",
+            filename="RL_Deleted.pdf",
+            file_path="/tmp/rl_del.pdf",
+            status=DocumentStatus.READY.value,
+            approval_status=DocumentApprovalStatus.APPROVED.value,
+            deleted_at=datetime.now(timezone.utc),
+        )
+        db.add_all([doc_ok, doc_pending, doc_deleted])
+        await db.flush()
+        for d in (doc_ok, doc_pending, doc_deleted):
+            db.add(WorkspaceDocument(workspace_id=ws1.id, document_id=d.id, added_by=u1.id))
+
+        # Tạo Quiz / Flashcards / LearningPath ở ws1, ws2, và NULL (mục cũ)
+        q_ws1 = Quiz(
+            user_id=u1.id, workspace_id=ws1.id, conversation_id="c-ws1", document_id=doc_ok.id,
+            title="Quiz RL WS1", difficulty="medium",
+            questions=[QuizQuestion(question_text="Q?", options=["A", "B"], correct_answer="A")],
+        )
+        q_ws2 = Quiz(
+            user_id=u1.id, workspace_id=ws2.id, conversation_id="c-ws2",
+            title="Quiz Giải tích WS2", difficulty="medium",
+            questions=[QuizQuestion(question_text="Q2?", options=["A", "B"], correct_answer="A")],
+        )
+        q_null = Quiz(
+            user_id=u1.id, workspace_id=None, conversation_id="c-legacy",
+            title="Quiz Cũ Không Gian NULL", difficulty="easy",
+            questions=[QuizQuestion(question_text="Q3?", options=["A", "B"], correct_answer="A")],
+        )
+        fc_ws1 = FlashcardSet(
+            user_id=u1.id, workspace_id=ws1.id, conversation_id="c-ws1", document_id=doc_ok.id,
+            title="Flashcards RL WS1", cards=[Flashcard(front="MDP", back="Markov Decision Process")],
+        )
+        lp_ws1 = LearningPath(
+            user_id=u1.id, workspace_id=ws1.id, conversation_id="c-ws1",
+            title="Roadmap RL WS1", goal="Học RL",
+            steps=[LearningPathStep(step_index=0, topic="MDP")],
+        )
+        db.add_all([q_ws1, q_ws2, q_null, fc_ws1, lp_ws1])
+        await db.commit()
+
+        # 1. Mục của ws1 không hiện ở ws2; mục NULL không hiện ở ws1 hay ws2
+        ws1_quizzes = await quiz_service.list_quizzes(db, u1.id, "any", workspace_id=ws1.id)
+        ws2_quizzes = await quiz_service.list_quizzes(db, u1.id, "any", workspace_id=ws2.id)
+        assert [q.title for q in ws1_quizzes] == ["Quiz RL WS1"]
+        assert [q.title for q in ws2_quizzes] == ["Quiz Giải tích WS2"]
+
+        # 2. Mục NULL chỉ hiện ở Trung tâm học tập với nhãn "Chưa thuộc không gian"
+        search_center = await global_search(q="Quiz", workspace_id=None, db=db, current_user=u1)
+        by_t = {x["title"]: x["workspace_name"] for x in search_center["quizzes"]}
+        assert by_t["Quiz RL WS1"] == "CS188 RL"
+        assert by_t["Quiz Cũ Không Gian NULL"] == "Chưa thuộc không gian"
+
+        # 3. User B không thể truy cập hoặc tạo mục trong workspace của User A
+        from app.core.exceptions import ForbiddenException
+
+        with pytest.raises((HTTPException, ForbiddenException)):
+            await quiz_service.list_quizzes(db, u2.id, "c-ws1", workspace_id=ws1.id)
+
+        with pytest.raises((HTTPException, ForbiddenException)):
+            await flashcard_service.create_manual_flashcard_set(
+                db, u2.id, "c-u2", "Hack", [{"front": "a", "back": "b"}], workspace_id=ws1.id
+            )
+
+        # 4. AI chỉ dùng tài liệu APPROVED và chưa xóa mềm của đúng không gian
+        auth_ids = await workspace_service.resolve_authorized_document_ids(
+            db, user_id=u1.id, workspace_id=ws1.id, document_scope="workspace", only_ready=True
+        )
+        assert auth_ids == [doc_ok.id]
+
+        # 5. P1-6B/C: Chủ đề lệch → cảnh báo mềm 409 OFF_TOPIC_WARNING; chọn force_off_topic=True → vẫn tạo & gắn nhãn [Ngoài tài liệu]
+        class _OffTopicProvider:
+            async def generate(self, prompt: str) -> str:
+                if "phù hợp của mục tiêu" in prompt:
+                    return '{"relevant": false, "reason": "Nấu ăn không liên quan đến Học tăng cường"}'
+                return '{"title": "Học nấu phở", "steps": [{"topic": "Ninh xương", "description": "Bước 1", "objectives": ["Hiểu"], "estimated_duration_minutes": 30}]}'
+
+        with patch.object(learning_path_service.AIService, "provider", new=_OffTopicProvider(), create=True), \
+             patch.object(learning_path_service.AIService, "__init__", return_value=None), \
+             patch.object(learning_path_service.AIService, "generate_with_context", new=AsyncMock(return_value='{"title": "Học nấu phở", "steps": [{"topic": "Ninh xương", "description": "Bước 1", "objectives": ["Hiểu"], "estimated_duration_minutes": 30}]}')):
+            with pytest.raises(HTTPException) as exc_warn:
+                await learning_path_service.generate_learning_path(
+                    db, u1.id, "c-ws1", "Học nấu phở bò", None, [], workspace_id=ws1.id, force_off_topic=False
+                )
+            assert exc_warn.value.status_code == 409
+            assert exc_warn.value.detail["code"] == "OFF_TOPIC_WARNING"
+
+            forced = await learning_path_service.generate_learning_path(
+                db, u1.id, "c-ws1", "Học nấu phở bò", None, [], workspace_id=ws1.id, force_off_topic=True
+            )
+            assert forced.workspace_id == ws1.id
+            assert forced.title.startswith("[Ngoài tài liệu]")
+
+        # 6. P1-6C: Classifier lỗi → fail-open (vẫn tạo được)
+        class _BrokenProvider:
+            async def generate(self, prompt: str) -> str:
+                raise RuntimeError("LLM timeout")
+
+        with patch.object(learning_path_service.AIService, "provider", new=_BrokenProvider(), create=True), \
+             patch.object(learning_path_service.AIService, "__init__", return_value=None), \
+             patch.object(learning_path_service.AIService, "generate_with_context", new=AsyncMock(return_value='{"title": "Lộ trình mở", "steps": [{"topic": "Chặng 1", "description": "D", "objectives": ["O"], "estimated_duration_minutes": 30}]}')):
+            fail_open_lp = await learning_path_service.generate_learning_path(
+                db, u1.id, "c-ws1", "Chủ đề ngẫu nhiên bất kỳ", None, [], workspace_id=ws1.id
+            )
+            assert fail_open_lp.workspace_id == ws1.id
+
+        # 7. P1-6D: Gỡ tài liệu khỏi không gian → Quiz/Flashcards cũ vẫn giữ nguyên
+        await workspace_service.unlink_document_from_workspace(db, ws1.id, doc_ok.id, u1.id)
+        still_there = await quiz_service.list_quizzes(db, u1.id, "c-ws1", workspace_id=ws1.id)
+        assert any(q.id == q_ws1.id for q in still_there)
+
+        # 8. P1-6D: Xóa mềm không gian → Quiz/Flashcards/LearningPath thuộc không gian đi theo vào Thùng rác
+        await workspace_service.delete_workspace(db, ws1.id, u1.id)
+        search_after_del = await global_search(q="RL WS1", workspace_id=None, db=db, current_user=u1)
+        assert search_after_del["quizzes"] == []
+        assert search_after_del["flashcards"] == []
+        assert search_after_del["learning_paths"] == []
+
+    await engine.dispose()

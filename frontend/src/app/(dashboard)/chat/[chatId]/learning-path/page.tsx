@@ -103,6 +103,7 @@ export default function LearningPathPage({ params }: { params: Promise<{ chatId:
   const [deadline, setDeadline] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const [allowExternal, setAllowExternal] = useState(false);
+  const [offTopicWarning, setOffTopicWarning] = useState<string | null>(null);
 
   const [activePathId, setActivePathId] = useState<string | null>(null);
   const [openStepId, setOpenStepId] = useState<string | null>(null);
@@ -159,14 +160,16 @@ export default function LearningPathPage({ params }: { params: Promise<{ chatId:
   const allPicked = readyDocs.length > 0 && picked.length === readyDocs.length;
   const canCreate = goal.trim().length >= 3;
 
-  const handleGenerate = () => {
+  const handleGenerate = (forceOffTopic = false) => {
     if (!canCreate) return;
+    setOffTopicWarning(null);
     generate.mutate(
       {
         goal: goal.trim(),
         deadline: deadline ? new Date(deadline).toISOString() : null,
         document_ids: picked,
         allow_external: picked.length > 0 && allowExternal,
+        force_off_topic: forceOffTopic,
       },
       {
         onSuccess: (created) => {
@@ -175,8 +178,15 @@ export default function LearningPathPage({ params }: { params: Promise<{ chatId:
           setDeadline("");
           setPicked([]);
           setAllowExternal(false);
+          setOffTopicWarning(null);
           setActivePathId(created.id);
           setOpenStepId(null);
+        },
+        onError: (err: any) => {
+          const detail = err?.response?.data?.detail;
+          if (err?.response?.status === 409 && detail?.code === "OFF_TOPIC_WARNING") {
+            setOffTopicWarning(detail.message || "Chủ đề này chưa có trong tài liệu của không gian.");
+          }
         },
       }
     );
@@ -775,13 +785,48 @@ export default function LearningPathPage({ params }: { params: Promise<{ chatId:
               Mục tiêu học tập / chủ đề
               <textarea
                 value={goal}
-                onChange={(e) => setGoal(e.target.value)}
+                onChange={(e) => {
+                  setGoal(e.target.value);
+                  if (offTopicWarning) setOffTopicWarning(null);
+                }}
                 rows={3}
                 placeholder="Ví dụ: Nắm vững chương 1–3 để thi giữa kỳ, hoặc: Học cơ bản về mạng máy tính"
                 className="mt-1 w-full px-3 py-2 rounded-xl text-sm resize-none"
                 style={inputStyle}
               />
             </label>
+
+            {offTopicWarning && (
+              <div
+                className="p-3.5 rounded-xl text-xs space-y-2.5"
+                style={{
+                  background: "rgba(245, 158, 11, 0.12)",
+                  border: "1px solid rgba(251, 191, 36, 0.4)",
+                  color: "#fde68a",
+                }}
+              >
+                <p className="leading-relaxed">{offTopicWarning}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={generate.isPending}
+                    onClick={() => handleGenerate(true)}
+                    className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer disabled:opacity-60"
+                    style={{ background: "linear-gradient(135deg, #f59e0b, #d97706)" }}
+                  >
+                    Vẫn tạo (gắn nhãn ngoài tài liệu)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setOffTopicWarning(null)}
+                    className="px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-white/10 transition cursor-pointer"
+                    style={{ border: "1px solid rgba(251,191,36,0.4)", color: "#fef3c7" }}
+                  >
+                    Đổi chủ đề
+                  </button>
+                </div>
+              </div>
+            )}
 
             <label className="block text-sm" style={{ color: "var(--text-secondary)" }}>
               Hạn hoàn thành (không bắt buộc)
@@ -869,7 +914,7 @@ export default function LearningPathPage({ params }: { params: Promise<{ chatId:
             </div>
 
             <button
-              onClick={handleGenerate}
+              onClick={() => handleGenerate(false)}
               disabled={generate.isPending || !canCreate}
               className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-60"
               style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}

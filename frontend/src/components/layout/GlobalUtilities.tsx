@@ -181,7 +181,12 @@ export function GlobalSearchButton() {
                           style={{ color: "var(--text-primary)" }}
                         >
                           <FileQuestion size={15} color="#fbbf24" />
-                          <span className="truncate">{x.title}</span>
+                          <span className="truncate flex-1">{x.title}</span>
+                          {x.workspace_name && (
+                            <span className="text-[10px] px-2 py-0.5 rounded-full flex-shrink-0" style={{ background: "rgba(255,255,255,0.06)", color: "var(--text-muted)" }}>
+                              {x.workspace_name}
+                            </span>
+                          )}
                         </button>
                       ))}
                     </div>
@@ -201,7 +206,12 @@ export function GlobalSearchButton() {
                           style={{ color: "var(--text-primary)" }}
                         >
                           <Brain size={15} color="#4ade80" />
-                          <span className="truncate">{x.title}</span>
+                          <span className="truncate flex-1">{x.title}</span>
+                          {x.workspace_name && (
+                            <span className="text-[10px] px-2 py-0.5 rounded-full flex-shrink-0" style={{ background: "rgba(255,255,255,0.06)", color: "var(--text-muted)" }}>
+                              {x.workspace_name}
+                            </span>
+                          )}
                         </button>
                       ))}
                     </div>
@@ -221,7 +231,12 @@ export function GlobalSearchButton() {
                           style={{ color: "var(--text-primary)" }}
                         >
                           <Map size={15} color="#60a5fa" />
-                          <span className="truncate">{x.title}</span>
+                          <span className="truncate flex-1">{x.title}</span>
+                          {x.workspace_name && (
+                            <span className="text-[10px] px-2 py-0.5 rounded-full flex-shrink-0" style={{ background: "rgba(255,255,255,0.06)", color: "var(--text-muted)" }}>
+                              {x.workspace_name}
+                            </span>
+                          )}
                         </button>
                       ))}
                     </div>

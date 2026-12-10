@@ -127,17 +127,40 @@ async def generate_flashcards(
     return await _load(db, card_set.id)
 
 
-async def list_flashcard_sets(db: AsyncSession, user_id: uuid.UUID, conversation_id: str) -> List[FlashcardSet]:
-    result = await db.execute(
-        select(FlashcardSet)
-        .where(
-            FlashcardSet.user_id == user_id,
-            FlashcardSet.conversation_id == conversation_id,
-            FlashcardSet.deleted_at.is_(None),
+async def list_flashcard_sets(
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    conversation_id: str,
+    workspace_id: Optional[uuid.UUID] = None,
+) -> List[FlashcardSet]:
+    from app.services import workspace_service
+
+    if workspace_id is not None:
+        resolved_ws = await workspace_service.validate_conversation_workspace(
+            db, user_id, workspace_id=workspace_id, conversation_id=None
         )
-        .options(selectinload(FlashcardSet.cards))
-        .order_by(FlashcardSet.created_at.desc())
-    )
+        stmt = (
+            select(FlashcardSet)
+            .where(
+                FlashcardSet.user_id == user_id,
+                FlashcardSet.workspace_id == resolved_ws,
+                FlashcardSet.deleted_at.is_(None),
+            )
+            .options(selectinload(FlashcardSet.cards))
+            .order_by(FlashcardSet.created_at.desc())
+        )
+    else:
+        stmt = (
+            select(FlashcardSet)
+            .where(
+                FlashcardSet.user_id == user_id,
+                FlashcardSet.conversation_id == conversation_id,
+                FlashcardSet.deleted_at.is_(None),
+            )
+            .options(selectinload(FlashcardSet.cards))
+            .order_by(FlashcardSet.created_at.desc())
+        )
+    result = await db.execute(stmt)
     return list(result.scalars().all())
 
 
@@ -256,11 +279,12 @@ async def create_manual_flashcard_set(
     conversation_id: str,
     title: str,
     cards_in: List[dict],
+    workspace_id: Optional[uuid.UUID] = None,
 ) -> FlashcardSet:
     from app.services import workspace_service
 
     ws_id = await workspace_service.validate_conversation_workspace(
-        db, user_id, workspace_id=None, conversation_id=conversation_id
+        db, user_id, workspace_id=workspace_id, conversation_id=conversation_id
     )
     cards = [
         Flashcard(

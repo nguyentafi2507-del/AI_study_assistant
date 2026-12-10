@@ -114,58 +114,67 @@ async def update_memory(
 @router.get("/search", summary="Tìm kiếm toàn cục (Tài liệu, Quiz, Flashcards, Lộ trình, Bookmarks)")
 async def global_search(
     q: str = Query(..., min_length=2, max_length=200),
+    workspace_id: Optional[uuid.UUID] = Query(None, description="Lọc theo không gian học tập (tùy chọn)"),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
+    from app.models.workspace import StudyWorkspace, WorkspaceDocument
+
     term = q.strip()
     if len(term) < 2:
         return {"documents": [], "quizzes": [], "flashcards": [], "learning_paths": [], "bookmarks": []}
 
+    ws_rows = (
+        await db.execute(
+            select(StudyWorkspace.id, StudyWorkspace.name).where(
+                StudyWorkspace.user_id == current_user.id,
+                StudyWorkspace.deleted_at.is_(None),
+            )
+        )
+    ).all()
+    ws_name_map = {ws_id: ws_name for ws_id, ws_name in ws_rows}
+    if workspace_id is not None and workspace_id not in ws_name_map:
+        raise HTTPException(status_code=404, detail="Không tìm thấy không gian học tập.")
+
     pattern = f"%{escape_ilike(term)}%"
-    docs = (
-        await db.execute(
-            select(Document)
-            .where(
-                Document.user_id == current_user.id,
-                Document.deleted_at.is_(None),
-                Document.title.ilike(pattern, escape="\\"),
-            )
-            .limit(6)
+    doc_stmt = select(Document).where(
+        Document.user_id == current_user.id,
+        Document.deleted_at.is_(None),
+        Document.title.ilike(pattern, escape="\\"),
+    )
+    if workspace_id is not None:
+        doc_stmt = doc_stmt.join(WorkspaceDocument, WorkspaceDocument.document_id == Document.id).where(
+            WorkspaceDocument.workspace_id == workspace_id
         )
-    ).scalars().all()
-    quizzes = (
-        await db.execute(
-            select(Quiz)
-            .where(
-                Quiz.user_id == current_user.id,
-                Quiz.deleted_at.is_(None),
-                Quiz.title.ilike(pattern, escape="\\"),
-            )
-            .limit(6)
-        )
-    ).scalars().all()
-    sets = (
-        await db.execute(
-            select(FlashcardSet)
-            .where(
-                FlashcardSet.user_id == current_user.id,
-                FlashcardSet.deleted_at.is_(None),
-                FlashcardSet.title.ilike(pattern, escape="\\"),
-            )
-            .limit(6)
-        )
-    ).scalars().all()
-    paths = (
-        await db.execute(
-            select(LearningPath)
-            .where(
-                LearningPath.user_id == current_user.id,
-                LearningPath.deleted_at.is_(None),
-                LearningPath.title.ilike(pattern, escape="\\"),
-            )
-            .limit(6)
-        )
-    ).scalars().all()
+    docs = (await db.execute(doc_stmt.limit(6))).scalars().all()
+
+    quiz_conds = [
+        Quiz.user_id == current_user.id,
+        Quiz.deleted_at.is_(None),
+        Quiz.title.ilike(pattern, escape="\\"),
+    ]
+    if workspace_id is not None:
+        quiz_conds.append(Quiz.workspace_id == workspace_id)
+    quizzes = (await db.execute(select(Quiz).where(*quiz_conds).limit(6))).scalars().all()
+
+    set_conds = [
+        FlashcardSet.user_id == current_user.id,
+        FlashcardSet.deleted_at.is_(None),
+        FlashcardSet.title.ilike(pattern, escape="\\"),
+    ]
+    if workspace_id is not None:
+        set_conds.append(FlashcardSet.workspace_id == workspace_id)
+    sets = (await db.execute(select(FlashcardSet).where(*set_conds).limit(6))).scalars().all()
+
+    path_conds = [
+        LearningPath.user_id == current_user.id,
+        LearningPath.deleted_at.is_(None),
+        LearningPath.title.ilike(pattern, escape="\\"),
+    ]
+    if workspace_id is not None:
+        path_conds.append(LearningPath.workspace_id == workspace_id)
+    paths = (await db.execute(select(LearningPath).where(*path_conds).limit(6))).scalars().all()
+
     bookmarks = (
         await db.execute(
             select(Bookmark)
@@ -176,6 +185,11 @@ async def global_search(
             .limit(6)
         )
     ).scalars().all()
+
+    def _ws_label(wid: Optional[uuid.UUID]) -> str:
+        if wid is None:
+            return "Chưa thuộc không gian"
+        return ws_name_map.get(wid, "Chưa thuộc không gian")
 
     return {
         "documents": [
@@ -193,6 +207,8 @@ async def global_search(
                 "id": str(x.id),
                 "title": x.title,
                 "conversation_id": x.conversation_id,
+                "workspace_id": str(x.workspace_id) if x.workspace_id else None,
+                "workspace_name": _ws_label(x.workspace_id),
                 "url": f"/chat/{x.conversation_id}/quiz" if x.conversation_id else "/workspaces",
             }
             for x in quizzes
@@ -202,6 +218,8 @@ async def global_search(
                 "id": str(x.id),
                 "title": x.title,
                 "conversation_id": x.conversation_id,
+                "workspace_id": str(x.workspace_id) if x.workspace_id else None,
+                "workspace_name": _ws_label(x.workspace_id),
                 "url": f"/chat/{x.conversation_id}/flashcards" if x.conversation_id else "/workspaces",
             }
             for x in sets
@@ -211,6 +229,8 @@ async def global_search(
                 "id": str(x.id),
                 "title": x.title,
                 "conversation_id": x.conversation_id,
+                "workspace_id": str(x.workspace_id) if x.workspace_id else None,
+                "workspace_name": _ws_label(x.workspace_id),
                 "url": f"/chat/{x.conversation_id}/learning-path" if x.conversation_id else "/workspaces",
             }
             for x in paths

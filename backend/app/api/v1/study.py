@@ -722,7 +722,13 @@ async def create_quiz(
 ):
     try:
         return await quiz_service.generate_quiz(
-            db, current_user.id, data.conversation_id, data.document_id, data.num_questions, data.difficulty
+            db,
+            current_user.id,
+            data.conversation_id,
+            data.document_id,
+            data.num_questions,
+            data.difficulty,
+            workspace_id=data.workspace_id,
         )
     except HTTPException:
         raise
@@ -731,13 +737,14 @@ async def create_quiz(
         raise HTTPException(status_code=502, detail=f"Lỗi khi gọi AI: {str(e)[:200]}")
 
 
-@router.get("/quizzes", response_model=List[QuizSchema], summary="Danh sách quiz của đoạn chat")
+@router.get("/quizzes", response_model=List[QuizSchema], summary="Danh sách quiz của đoạn chat hoặc không gian học tập")
 async def list_quizzes(
     conversation_id: str = ConversationQuery,
+    workspace_id: Optional[uuid.UUID] = Query(None),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    return await quiz_service.list_quizzes(db, current_user.id, conversation_id)
+    return await quiz_service.list_quizzes(db, current_user.id, conversation_id, workspace_id=workspace_id)
 
 
 @router.get("/quiz/{quiz_id}", response_model=QuizSchema, summary="Chi tiết quiz")
@@ -759,7 +766,12 @@ async def create_flashcards(
 ):
     try:
         return await flashcard_service.generate_flashcards(
-            db, current_user.id, data.conversation_id, data.document_id, data.num_cards or 10
+            db,
+            current_user.id,
+            data.conversation_id,
+            data.document_id,
+            data.num_cards or 10,
+            workspace_id=data.workspace_id,
         )
     except HTTPException:
         raise
@@ -768,13 +780,14 @@ async def create_flashcards(
         raise HTTPException(status_code=502, detail=f"Lỗi khi gọi AI: {str(e)[:200]}")
 
 
-@router.get("/flashcard-sets", response_model=List[FlashcardSetSchema], summary="Danh sách bộ thẻ của đoạn chat")
+@router.get("/flashcard-sets", response_model=List[FlashcardSetSchema], summary="Danh sách bộ thẻ của đoạn chat hoặc không gian học tập")
 async def list_flashcard_sets(
     conversation_id: str = ConversationQuery,
+    workspace_id: Optional[uuid.UUID] = Query(None),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    return await flashcard_service.list_flashcard_sets(db, current_user.id, conversation_id)
+    return await flashcard_service.list_flashcard_sets(db, current_user.id, conversation_id, workspace_id=workspace_id)
 
 
 @router.get("/flashcard-sets/{set_id}", response_model=FlashcardSetSchema, summary="Chi tiết bộ thẻ")
@@ -798,7 +811,7 @@ async def create_manual_quiz(
     from app.services import workspace_service
 
     ws_id = await workspace_service.validate_conversation_workspace(
-        db, current_user.id, workspace_id=None, conversation_id=data.conversation_id
+        db, current_user.id, workspace_id=data.workspace_id, conversation_id=data.conversation_id
     )
     questions = []
     for q in data.questions:
@@ -843,6 +856,7 @@ async def create_manual_flashcards(
         data.conversation_id,
         data.title,
         [c.model_dump() for c in data.cards],
+        workspace_id=data.workspace_id,
     )
 
 

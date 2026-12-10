@@ -6,12 +6,15 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class LearningPathGenerateRequest(BaseModel):
     conversation_id: str = Field(..., min_length=1, max_length=64)
+    workspace_id: Optional[uuid.UUID] = None
     goal: str = Field(..., min_length=3, description="Mục tiêu học tập")
     deadline: Optional[datetime] = None
     # Rỗng = không gắn tài liệu, AI dùng kiến thức của nó
     document_ids: List[uuid.UUID] = []
     # Chỉ có nghĩa khi có gắn tài liệu: cho phép bổ sung kiến thức ngoài tài liệu
     allow_external: bool = False
+    # P1-6C: True khi người học chọn "Vẫn tạo" sau cảnh báo mềm chủ đề lệch
+    force_off_topic: bool = False
 
 
 class LearningPathUpdate(BaseModel):
@@ -40,6 +43,7 @@ class LearningPathSchema(BaseModel):
 
     id: uuid.UUID
     conversation_id: str
+    workspace_id: Optional[uuid.UUID] = None
     title: str
     goal: str
     deadline: Optional[datetime] = None
