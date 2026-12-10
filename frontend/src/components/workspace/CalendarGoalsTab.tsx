@@ -108,7 +108,7 @@ export function CalendarGoalsTab() {
   return (
     <div className="space-y-6">
       {/* ─── Khối 1: Lịch học & Ôn tập theo tháng ─── */}
-      <section className="card-night p-5 space-y-4">
+      <section className="card-night p-3.5 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-semibold flex items-center gap-2" style={{ color: "var(--text-primary)" }}>
@@ -120,7 +120,7 @@ export function CalendarGoalsTab() {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            {/* Chú thích màu trên lịch */}
+            {/* Chú thích màu trên lịch (desktop) */}
             <div className="hidden sm:flex items-center gap-3 text-[11px] mr-2" style={{ color: "var(--text-muted)" }}>
               <span className="inline-flex items-center gap-1">
                 <span className="w-2 h-2 rounded-full" style={{ background: "#4ade80" }} />
@@ -147,7 +147,7 @@ export function CalendarGoalsTab() {
               type="button"
               onClick={() => shiftMonth(-1)}
               aria-label="Tháng trước"
-              className="p-2 rounded-lg hover:bg-white/10 transition"
+              className="w-10 h-10 sm:w-auto sm:h-auto sm:p-2 flex items-center justify-center rounded-lg hover:bg-white/10 transition cursor-pointer"
               style={{ border: "1px solid var(--border-default)", color: "var(--text-secondary)" }}
             >
               <ChevronLeft size={15} />
@@ -156,12 +156,36 @@ export function CalendarGoalsTab() {
               type="button"
               onClick={() => shiftMonth(1)}
               aria-label="Tháng sau"
-              className="p-2 rounded-lg hover:bg-white/10 transition"
+              className="w-10 h-10 sm:w-auto sm:h-auto sm:p-2 flex items-center justify-center rounded-lg hover:bg-white/10 transition cursor-pointer"
               style={{ border: "1px solid var(--border-default)", color: "var(--text-secondary)" }}
             >
               <ChevronRight size={15} />
             </button>
           </div>
+        </div>
+
+        {/* Chú thích màu gọn cho mobile */}
+        <div className="flex sm:hidden flex-wrap items-center gap-x-3 gap-y-1 text-[10px]" style={{ color: "var(--text-muted)" }}>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full" style={{ background: "#4ade80" }} />
+            Phút học
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full" style={{ background: "#fbbf24" }} />
+            Thẻ hạn
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full" style={{ background: "#c4b5fd" }} />
+            Lộ trình
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full" style={{ background: "#38bdf8" }} />
+            Lịch AI
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full" style={{ background: "#f472b6" }} />
+            Mục tiêu
+          </span>
         </div>
 
         {/* Tóm tắt nhanh tháng hiện tại: Phút học · Thẻ đến hạn · Hạn lộ trình */}
@@ -220,56 +244,65 @@ export function CalendarGoalsTab() {
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <div className="min-w-[540px]">
-                <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-medium mb-1.5" style={{ color: "var(--text-muted)" }}>
-                  {["T2", "T3", "T4", "T5", "T6", "T7", "CN"].map((d) => (
-                    <div key={d} className="py-1">{d}</div>
-                  ))}
-                </div>
-                <div className="grid grid-cols-7 gap-1.5">
-                  {Array.from({ length: firstWeekday }).map((_, i) => (
-                    <div key={`pad-${i}`} className="h-20 rounded-xl opacity-25" style={{ background: "var(--bg-secondary)" }} />
-                  ))}
-                  {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((dayNum) => {
-                    const key = formatIsoDay(year, month, dayNum);
-                    const info = calDays[key];
-                    const isToday = key === todayKey;
-                    const isSelected = key === selectedDay;
-                    return (
-                      <button
-                        type="button"
-                        key={key}
-                        onClick={() => setSelectedDay(key)}
-                        className="min-h-[82px] rounded-xl p-2 flex flex-col justify-between text-left text-[11px] transition hover:brightness-115"
-                        style={{
-                          background: isSelected
-                            ? "rgba(109,94,252,0.22)"
+            <div className="w-full">
+              <div className="grid grid-cols-7 gap-1 sm:gap-1.5 text-center text-[11px] font-medium mb-1.5" style={{ color: "var(--text-muted)" }}>
+                {["T2", "T3", "T4", "T5", "T6", "T7", "CN"].map((d) => (
+                  <div key={d} className="py-1">{d}</div>
+                ))}
+              </div>
+              <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+                {Array.from({ length: firstWeekday }).map((_, i) => (
+                  <div key={`pad-${i}`} className="min-h-[52px] sm:min-h-[82px] rounded-lg sm:rounded-xl opacity-25" style={{ background: "var(--bg-secondary)" }} />
+                ))}
+                {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((dayNum) => {
+                  const key = formatIsoDay(year, month, dayNum);
+                  const info = calDays[key];
+                  const isToday = key === todayKey;
+                  const isSelected = key === selectedDay;
+                  return (
+                    <button
+                      type="button"
+                      key={key}
+                      onClick={() => setSelectedDay(key)}
+                      className="min-h-[52px] sm:min-h-[82px] rounded-lg sm:rounded-xl p-1 sm:p-2 flex flex-col justify-between text-left text-[11px] transition hover:brightness-115 min-w-0 cursor-pointer"
+                      style={{
+                        background: isSelected
+                          ? "rgba(109,94,252,0.22)"
+                          : info
+                            ? "rgba(109,94,252,0.09)"
+                            : "var(--bg-secondary)",
+                        border: isSelected
+                          ? "1.5px solid #a78bfa"
+                          : isToday
+                            ? "1px solid rgba(74,222,128,0.65)"
                             : info
-                              ? "rgba(109,94,252,0.09)"
-                              : "var(--bg-secondary)",
-                          border: isSelected
-                            ? "1.5px solid #a78bfa"
-                            : isToday
-                              ? "1px solid rgba(74,222,128,0.65)"
-                              : info
-                                ? "1px solid rgba(160,140,255,0.32)"
-                                : "1px solid var(--border-subtle)",
-                        }}
-                      >
-                        <div className="flex items-center justify-between w-full">
-                          <span className="font-semibold" style={{ color: "var(--text-primary)" }}>{dayNum}</span>
-                          {isToday && (
-                            <span
-                              className="text-[9px] px-1.5 py-0.2 rounded-full font-semibold"
-                              style={{ background: "rgba(74,222,128,0.18)", color: "#4ade80" }}
-                            >
-                              Nay
-                            </span>
-                          )}
-                        </div>
-                        {info && (
-                          <div className="space-y-0.5 text-[10px] w-full">
+                              ? "1px solid rgba(160,140,255,0.32)"
+                              : "1px solid var(--border-subtle)",
+                      }}
+                    >
+                      <div className="flex items-center justify-between w-full gap-0.5">
+                        <span className="font-semibold text-[11px] sm:text-xs" style={{ color: isToday ? "#4ade80" : "var(--text-primary)" }}>{dayNum}</span>
+                        {isToday && (
+                          <span
+                            className="hidden sm:inline text-[9px] px-1.5 py-0.2 rounded-full font-semibold"
+                            style={{ background: "rgba(74,222,128,0.18)", color: "#4ade80" }}
+                          >
+                            Nay
+                          </span>
+                        )}
+                      </div>
+                      {info && (
+                        <>
+                          {/* Chấm màu gọn cho màn hình di động (< sm) */}
+                          <div className="flex sm:hidden flex-wrap items-center gap-1 pt-1">
+                            {info.study_minutes > 0 && <span className="w-1.5 h-1.5 rounded-full" style={{ background: "#4ade80" }} />}
+                            {info.due_cards > 0 && <span className="w-1.5 h-1.5 rounded-full" style={{ background: "#fbbf24" }} />}
+                            {info.deadlines.length > 0 && <span className="w-1.5 h-1.5 rounded-full" style={{ background: "#c4b5fd" }} />}
+                            {(info.ai_plans?.length ?? 0) > 0 && <span className="w-1.5 h-1.5 rounded-full" style={{ background: "#38bdf8" }} />}
+                            {(info.goals?.length ?? 0) > 0 && <span className="w-1.5 h-1.5 rounded-full" style={{ background: "#f472b6" }} />}
+                          </div>
+                          {/* Nhãn chữ chi tiết cho màn hình >= sm */}
+                          <div className="hidden sm:block space-y-0.5 text-[10px] w-full">
                             {info.study_minutes > 0 && (
                               <p className="truncate" style={{ color: "#4ade80" }}>• {info.study_minutes} phút</p>
                             )}
@@ -294,11 +327,11 @@ export function CalendarGoalsTab() {
                               </p>
                             )}
                           </div>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
+                        </>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -415,7 +448,7 @@ export function CalendarGoalsTab() {
       </section>
 
       {/* ─── Khối 2: Mục tiêu học tập ─── */}
-      <section id="goals-section" className="card-night p-5 space-y-4">
+      <section id="goals-section" className="card-night p-3.5 sm:p-5 space-y-4">
         <div>
           <h2 className="text-sm font-semibold flex items-center gap-2" style={{ color: "var(--text-primary)" }}>
             <Target size={16} color="#4ade80" />

@@ -117,7 +117,7 @@ export default function ProgressPage({
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="max-w-6xl mx-auto px-6 md:px-8 py-7 space-y-7">
+      <div className="max-w-6xl mx-auto px-3 sm:px-6 md:px-8 py-5 sm:py-7 space-y-5 sm:space-y-7">
         {/* ─── Header + Chọn khoảng ngày + Lối tắt điều hướng ─── */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5">

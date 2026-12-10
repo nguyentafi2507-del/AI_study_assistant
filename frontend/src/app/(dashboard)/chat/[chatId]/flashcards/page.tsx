@@ -287,8 +287,8 @@ export default function FlashcardPage({ params }: { params: Promise<{ chatId: st
   };
 
   return (
-    <div className="flex h-full">
-      <div className="flex-1 overflow-y-auto px-8 py-8 animate-fade-in">
+    <div className="flex h-full min-h-0">
+      <div className="flex-1 overflow-y-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 min-w-0 animate-fade-in">
         {/* ═════════ CHẾ ĐỘ ÔN TẬP ═════════ */}
         {studying && activeSet && (
           <>
@@ -530,51 +530,47 @@ export default function FlashcardPage({ params }: { params: Promise<{ chatId: st
 
                   <div
                     onClick={() => setIsFlipped(!isFlipped)}
-                    className="relative cursor-pointer select-none mx-auto"
-                    style={{ width: "100%", maxWidth: "600px", height: "280px", perspective: "1000px" }}
+                    className="relative cursor-pointer select-none mx-auto card-3d-stage min-h-[250px] sm:min-h-[280px]"
+                    style={{ width: "100%", maxWidth: "600px", height: "280px" }}
                   >
                     <div
-                      className="absolute inset-0 transition-all duration-500"
+                      className="absolute inset-0 transition-transform duration-500 card-3d-inner"
                       style={{
-                        transformStyle: "preserve-3d",
                         transform: isFlipped ? "rotateY(180deg)" : "rotateY(0deg)",
                       }}
                     >
                       <div
-                        className="absolute inset-0 flex flex-col items-center justify-center p-8 rounded-3xl"
+                        className="absolute inset-0 flex flex-col items-center justify-center p-5 sm:p-8 rounded-3xl card-3d-face overflow-y-auto"
                         style={{
-                          backfaceVisibility: "hidden",
                           background: "linear-gradient(135deg, var(--bg-secondary), var(--bg-tertiary))",
                           border: "1px solid var(--border-default)",
                           boxShadow: "0 8px 32px rgba(0,0,0,0.3)",
                         }}
                       >
-                        <p className="text-xs uppercase tracking-widest mb-4" style={{ color: "var(--accent-from)" }}>
-                          Câu hỏi — Click để lật
+                        <p className="text-xs uppercase tracking-widest mb-3 sm:mb-4 text-center" style={{ color: "var(--accent-from)" }}>
+                          Câu hỏi — Chạm để lật
                         </p>
-                        <h3 className="text-xl font-bold text-center" style={{ color: "var(--text-primary)" }}>
+                        <h3 className="text-lg sm:text-xl font-bold text-center break-words max-w-full" style={{ color: "var(--text-primary)" }}>
                           <Markdown inline content={card.front} />
                         </h3>
                       </div>
 
                       <div
-                        className="absolute inset-0 flex flex-col items-center justify-center p-8 rounded-3xl overflow-y-auto"
+                        className="absolute inset-0 flex flex-col items-center justify-center p-5 sm:p-8 rounded-3xl overflow-y-auto card-3d-face card-3d-back"
                         style={{
-                          backfaceVisibility: "hidden",
-                          transform: "rotateY(180deg)",
                           background: "linear-gradient(135deg, rgba(99,102,241,0.15), rgba(139,92,246,0.10))",
                           border: "1px solid rgba(99,102,241,0.3)",
                           boxShadow: "0 8px 32px rgba(99,102,241,0.15)",
                         }}
                       >
-                        <p className="text-xs uppercase tracking-widest mb-4" style={{ color: "var(--accent-to)" }}>
+                        <p className="text-xs uppercase tracking-widest mb-3 sm:mb-4" style={{ color: "var(--accent-to)" }}>
                           Đáp án
                         </p>
-                        <div className="text-base text-center leading-relaxed" style={{ color: "var(--text-primary)" }}>
+                        <div className="text-sm sm:text-base text-center leading-relaxed break-words max-w-full" style={{ color: "var(--text-primary)" }}>
                           <Markdown inline content={card.back} />
                         </div>
                         {card.mnemonic_hint && (
-                          <div className="text-sm text-center mt-4 italic" style={{ color: "var(--text-secondary)" }}>
+                          <div className="text-xs sm:text-sm text-center mt-3 sm:mt-4 italic" style={{ color: "var(--text-secondary)" }}>
                             <span>Mẹo nhớ: </span>
                             <Markdown inline content={card.mnemonic_hint} />
                           </div>
@@ -583,84 +579,86 @@ export default function FlashcardPage({ params }: { params: Promise<{ chatId: st
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-center gap-3 mt-6">
+                  {isFlipped && (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 max-w-[600px] mx-auto mt-5">
+                      <button
+                        type="button"
+                        onClick={() => markCard("forgot")}
+                        className="min-h-[44px] px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer"
+                        style={{
+                          background: "rgba(239, 68, 68, 0.16)",
+                          border: "1px solid rgba(248, 113, 113, 0.45)",
+                          color: "#fecaca",
+                        }}
+                      >
+                        Không nhớ (Hộp 1)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => markCard("hard")}
+                        className="min-h-[44px] px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer"
+                        style={{
+                          background: "rgba(245, 158, 11, 0.16)",
+                          border: "1px solid rgba(251, 191, 36, 0.45)",
+                          color: "#fde68a",
+                        }}
+                      >
+                        Khó nhớ
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => markCard("good")}
+                        className="min-h-[44px] px-3 py-2.5 rounded-xl text-xs font-semibold text-white cursor-pointer"
+                        style={{
+                          background: "linear-gradient(135deg, #22c55e, #16a34a)",
+                        }}
+                      >
+                        Nhớ được (+1)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => markCard("easy")}
+                        className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-white cursor-pointer"
+                        style={{
+                          background: "linear-gradient(135deg, #3b82f6, #6d5efc)",
+                        }}
+                      >
+                        <Star size={12} />
+                        Rất tốt (+2)
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-center gap-3 mt-4 sm:mt-5">
                     <button
                       onClick={() => goTo(currentIndex - 1)}
-                      className="p-3 rounded-xl"
+                      aria-label="Thẻ trước"
+                      className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl cursor-pointer"
                       style={{ background: "var(--bg-secondary)", border: "1px solid var(--border-default)" }}
                     >
                       <ChevronLeft size={18} style={{ color: "var(--text-secondary)" }} />
                     </button>
                     <button
                       onClick={resetRun}
-                      className="p-3 rounded-xl"
+                      aria-label="Ôn lại từ đầu"
+                      className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl cursor-pointer"
                       style={{ background: "var(--bg-secondary)", border: "1px solid var(--border-default)" }}
                       title="Ôn lại từ đầu"
                     >
                       <RotateCcw size={16} style={{ color: "var(--text-secondary)" }} />
                     </button>
-
-                    {isFlipped && (
-                      <div className="flex flex-wrap items-center justify-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => markCard("forgot")}
-                          className="px-3.5 py-2.5 rounded-xl text-xs font-semibold cursor-pointer"
-                          style={{
-                            background: "rgba(239, 68, 68, 0.16)",
-                            border: "1px solid rgba(248, 113, 113, 0.45)",
-                            color: "#fecaca",
-                          }}
-                        >
-                          Không nhớ (Hộp 1)
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => markCard("hard")}
-                          className="px-3.5 py-2.5 rounded-xl text-xs font-semibold cursor-pointer"
-                          style={{
-                            background: "rgba(245, 158, 11, 0.16)",
-                            border: "1px solid rgba(251, 191, 36, 0.45)",
-                            color: "#fde68a",
-                          }}
-                        >
-                          Khó nhớ
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => markCard("good")}
-                          className="px-4 py-2.5 rounded-xl text-xs font-semibold text-white cursor-pointer"
-                          style={{
-                            background: "linear-gradient(135deg, #22c55e, #16a34a)",
-                          }}
-                        >
-                          Nhớ được (+1 Hộp)
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => markCard("easy")}
-                          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-semibold text-white cursor-pointer"
-                          style={{
-                            background: "linear-gradient(135deg, #3b82f6, #6d5efc)",
-                          }}
-                        >
-                          <Star size={12} />
-                          Nhớ rất tốt (+2)
-                        </button>
-                      </div>
-                    )}
-
                     <button
                       onClick={() => goTo(currentIndex + 1)}
-                      className="p-3 rounded-xl"
+                      aria-label="Thẻ tiếp theo"
+                      className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl cursor-pointer"
                       style={{ background: "var(--bg-secondary)", border: "1px solid var(--border-default)" }}
                     >
                       <ChevronRight size={18} style={{ color: "var(--text-secondary)" }} />
                     </button>
                   </div>
 
-                  <div className="mt-4 text-center text-sm" style={{ color: "var(--text-secondary)" }}>
-                    Click hoặc Space để lật thẻ · Phím ← → để chuyển thẻ
+                  <div className="mt-4 text-center text-xs sm:text-sm" style={{ color: "var(--text-secondary)" }}>
+                    Chạm hoặc nhấn Space để lật thẻ · Phím ← → để chuyển thẻ
                   </div>
                 </>
               )
@@ -672,7 +670,7 @@ export default function FlashcardPage({ params }: { params: Promise<{ chatId: st
         {!studying && (
           <>
             <div
-              className="rounded-3xl px-6 py-5 mb-6 flex items-center justify-between gap-4 flex-wrap"
+              className="rounded-3xl px-4 sm:px-6 py-4 sm:py-5 mb-6 flex items-center justify-between gap-4 flex-wrap"
               style={{
                 background:
                   "radial-gradient(360px 200px at 90% 30%, rgba(192,132,252,0.22), transparent 70%), linear-gradient(135deg, rgba(28,27,74,0.75), rgba(13,13,38,0.88))",
@@ -681,13 +679,13 @@ export default function FlashcardPage({ params }: { params: Promise<{ chatId: st
             >
               <div className="flex items-center gap-3.5">
                 <div
-                  className="flex items-center justify-center w-12 h-12 rounded-2xl flex-shrink-0"
+                  className="flex items-center justify-center w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex-shrink-0"
                   style={{ background: "rgba(192,132,252,0.16)", border: "1px solid rgba(192,132,252,0.35)" }}
                 >
                   <Brain size={22} color="#c084fc" />
                 </div>
                 <div>
-                  <h1 className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>
+                  <h1 className="text-xl sm:text-2xl font-bold" style={{ color: "var(--text-primary)" }}>
                     Flashcards
                   </h1>
                   <p className="text-sm mt-0.5" style={{ color: "var(--text-secondary)" }}>

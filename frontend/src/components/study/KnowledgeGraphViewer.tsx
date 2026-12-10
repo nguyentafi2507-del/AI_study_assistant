@@ -210,6 +210,7 @@ export function KnowledgeGraphViewer({
   const [searchQuery, setSearchQuery] = useState("");
   const [showPrereqs, setShowPrereqs] = useState(true);
   const [showRelated, setShowRelated] = useState(true);
+  const [viewMode, setViewMode] = useState<"graph" | "list">("graph");
 
   // 3. Zoom & Pan + Kéo thả từng khung node + Mở rộng khung đồ thị khi nhiều khái niệm
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -631,8 +632,37 @@ export function KnowledgeGraphViewer({
           })}
         </div>
 
-        {/* Highlight Prerequisites & Related toggles */}
-        <div className="flex items-center gap-1.5">
+        {/* Highlight Prerequisites & Related toggles + View mode toggle */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div
+            className="inline-flex rounded-lg p-0.5 mr-1"
+            style={{ background: "rgba(8, 8, 24, 0.7)", border: "1px solid var(--border-subtle)" }}
+          >
+            <button
+              type="button"
+              onClick={() => setViewMode("graph")}
+              className="px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer"
+              style={
+                viewMode === "graph"
+                  ? { background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))", color: "#fff" }
+                  : { color: "var(--text-secondary)" }
+              }
+            >
+              Đồ thị
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("list")}
+              className="px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer"
+              style={
+                viewMode === "list"
+                  ? { background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))", color: "#fff" }
+                  : { color: "var(--text-secondary)" }
+              }
+            >
+              Danh sách
+            </button>
+          </div>
           <button
             type="button"
             onClick={() => setShowPrereqs((v) => !v)}
@@ -706,7 +736,104 @@ export function KnowledgeGraphViewer({
         </div>
       )}
 
-      {/* ─── Bố cục chính: Mở rộng toàn chiều rộng khi nhiều khái niệm (hoặc bấm Mở rộng) ─── */}
+      {/* ─── Bố cục chính: Danh sách gọn cho mobile hoặc Đồ thị SVG ─── */}
+      {viewMode === "list" ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {graph.nodes
+            .filter((n) => isNodeVisibleByFilter(n.id))
+            .map((n) => {
+              const st = statuses[n.id] ?? "learning";
+              const stMeta = STATUS_META[st];
+              const gMeta = GROUP_META[n.group] ?? GROUP_META.concept;
+              const prereqs = prereqMap[n.id] || [];
+              const rels = relatedMap[n.id] || [];
+              return (
+                <div key={n.id} className="card-night p-4 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
+                        {n.label}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                        <span
+                          className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                          style={{ background: gMeta.bg, color: gMeta.color }}
+                        >
+                          {gMeta.label}
+                        </span>
+                        <span
+                          className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                          style={{ background: stMeta.bg, color: stMeta.color, border: `1px solid ${stMeta.border}` }}
+                        >
+                          {stMeta.label}
+                        </span>
+                      </div>
+                    </div>
+                    <Link
+                      href={`/chat/${chatId}?prompt=${encodeURIComponent(`Giải thích chi tiết khái niệm "${n.label}" và cho ví dụ minh họa dễ hiểu.`)}`}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold flex-shrink-0"
+                      style={{ background: "rgba(109,94,252,0.18)", color: "#c4b5fd" }}
+                    >
+                      <MessageSquare size={12} /> Hỏi AI
+                    </Link>
+                  </div>
+                  {n.summary && (
+                    <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+                      {n.summary}
+                    </p>
+                  )}
+                  {(prereqs.length > 0 || rels.length > 0) && (
+                    <div className="text-[11px] space-y-1 pt-1" style={{ color: "var(--text-muted)" }}>
+                      {prereqs.length > 0 && (
+                        <p>
+                          <strong style={{ color: "#fde68a" }}>Tiên quyết:</strong>{" "}
+                          {prereqs
+                            .map((p) => graph.nodes.find((x) => x.id === p.id)?.label)
+                            .filter(Boolean)
+                            .join(", ")}
+                        </p>
+                      )}
+                      {rels.length > 0 && (
+                        <p>
+                          <strong style={{ color: "#bae6fd" }}>Liên quan:</strong>{" "}
+                          {rels
+                            .map((r) => graph.nodes.find((x) => x.id === r.id)?.label)
+                            .filter(Boolean)
+                            .join(", ")}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {(["weak", "learning", "mastered"] as MasteryStatus[]).map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => updateNodeStatus(n.id, s)}
+                        className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer"
+                        style={
+                          st === s
+                            ? {
+                                background: STATUS_META[s].bg,
+                                color: STATUS_META[s].color,
+                                border: `1px solid ${STATUS_META[s].border}`,
+                              }
+                            : {
+                                background: "rgba(8,8,24,0.5)",
+                                color: "var(--text-muted)",
+                                border: "1px solid var(--border-subtle)",
+                              }
+                        }
+                      >
+                        {STATUS_META[s].label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+        </div>
+      ) : (
       <div className={expanded ? "space-y-5" : "grid grid-cols-1 xl:grid-cols-3 gap-5"}>
         {/* Canvas Đồ thị */}
         <div
@@ -765,7 +892,7 @@ export function KnowledgeGraphViewer({
 
           {/* Vùng vẽ SVG có nền lưới chấm, chiều cao giãn tự động theo số lượng khái niệm */}
           <div
-            className="relative flex-1 select-none"
+            className="relative flex-1 select-none touch-none"
             style={{
               backgroundColor: "#09091d",
               backgroundImage:
@@ -1366,6 +1493,7 @@ export function KnowledgeGraphViewer({
           )}
         </div>
       </div>
+      )}
     </div>
   );
 }

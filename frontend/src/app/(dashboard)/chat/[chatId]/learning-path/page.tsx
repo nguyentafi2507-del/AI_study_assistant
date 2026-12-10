@@ -605,12 +605,12 @@ export default function LearningPathPage({ params }: { params: Promise<{ chatId:
   };
 
   return (
-    <div className="flex h-full">
-      <div className="flex-1 overflow-y-auto px-8 py-8 animate-fade-in">
+    <div className="flex h-full min-h-0">
+      <div className="flex-1 overflow-y-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 min-w-0 animate-fade-in">
         <div ref={topRef} />
 
         <div
-          className="rounded-3xl px-6 py-5 mb-6 flex items-center justify-between gap-4 flex-wrap"
+          className="rounded-3xl px-4 sm:px-6 py-4 sm:py-5 mb-6 flex items-center justify-between gap-4 flex-wrap"
           style={{
             background:
               "radial-gradient(360px 200px at 90% 30%, rgba(96,165,250,0.22), transparent 70%), linear-gradient(135deg, rgba(28,27,74,0.75), rgba(13,13,38,0.88))",

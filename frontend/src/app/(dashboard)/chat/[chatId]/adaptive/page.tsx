@@ -129,11 +129,11 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
   };
 
   return (
-    <div className="flex h-full">
-      <div className="flex-1 overflow-y-auto px-6 py-6 animate-fade-in">
+    <div className="flex h-full min-h-0">
+      <div className="flex-1 overflow-y-auto px-3 sm:px-6 py-4 sm:py-6 min-w-0 animate-fade-in">
         {/* Hero */}
         <div
-          className="rounded-3xl px-6 py-5 mb-5 flex items-center gap-4"
+          className="rounded-3xl px-4 sm:px-6 py-4 sm:py-5 mb-5 flex items-center gap-3.5 sm:gap-4"
           style={{
             background:
               "radial-gradient(360px 200px at 90% 30%, rgba(168,85,247,0.22), transparent 70%), linear-gradient(135deg, rgba(28,27,74,0.75), rgba(13,13,38,0.88))",
@@ -141,23 +141,23 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
           }}
         >
           <div
-            className="w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0"
+            className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center flex-shrink-0"
             style={{ background: "rgba(168,85,247,0.18)", border: "1px solid rgba(192,132,252,0.4)" }}
           >
             <Sparkles size={22} color="#c084fc" />
           </div>
-          <div>
-            <h1 className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold" style={{ color: "var(--text-primary)" }}>
               Ôn tập thông minh
             </h1>
-            <p className="text-sm mt-0.5" style={{ color: "var(--text-secondary)" }}>
+            <p className="text-xs sm:text-sm mt-0.5" style={{ color: "var(--text-secondary)" }}>
               Gợi ý ôn tập theo điểm yếu · Đồ thị kiến thức · Lập lịch học AI · Ghi chú thông minh
             </p>
           </div>
         </div>
 
         {/* Tabs */}
-        <div className="flex flex-wrap gap-2 mb-6">
+        <div className="flex gap-2 mb-6 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
           {TABS.map((t) => {
             const Icon = t.icon;
             const active = tab === t.id;
@@ -166,7 +166,7 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium transition-all"
+                className="inline-flex items-center gap-2 px-3.5 py-2.5 sm:py-2 rounded-xl text-xs font-medium transition-all flex-shrink-0 cursor-pointer"
                 style={
                   active
                     ? {

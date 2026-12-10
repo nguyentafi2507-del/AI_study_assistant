@@ -61,7 +61,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
 
   return (
     <div
-      className="min-h-screen flex items-center justify-center px-6 py-12 transition-colors duration-300"
+      className="min-h-dvh flex items-center justify-center px-4 sm:px-6 py-8 sm:py-12 transition-colors duration-300"
       style={{
         ...(THEMES[mode] as React.CSSProperties),
         background: BACKGROUNDS[mode],
@@ -73,7 +73,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         onClick={toggle}
         aria-label={mode === "dark" ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"}
         title={mode === "dark" ? "Giao diện sáng" : "Giao diện tối"}
-        className="fixed top-5 right-5 z-50 w-12 h-12 rounded-full flex items-center justify-center transition-all hover:brightness-110"
+        className="fixed top-4 right-4 sm:top-5 sm:right-5 z-50 w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center transition-all hover:brightness-110"
         style={{
           background: "var(--bg-secondary)",
           border: "1px solid var(--border-default)",
