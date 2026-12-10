@@ -101,11 +101,11 @@ export function ChatInput({
   const documentCount = documents.length;
 
   return (
-    <div className="px-6 pb-6 pt-3">
+    <div className="px-3 sm:px-6 pt-2.5 sm:pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-6 flex-shrink-0">
       {documentCount > 0 && (
         <div className="flex items-center gap-1.5 mb-2 px-1">
-          <Paperclip size={11} style={{ color: "var(--accent-from)" }} />
-          <span className="text-xs" style={{ color: "var(--text-muted)" }}>
+          <Paperclip size={11} className="flex-shrink-0" style={{ color: "var(--accent-from)" }} />
+          <span className="text-xs truncate" style={{ color: "var(--text-muted)" }}>
             {readyDocCount > 0
               ? `AI tự động đọc toàn bộ ${readyDocCount} tài liệu sẵn sàng trong không gian này`
               : `${documentCount} tài liệu trong không gian này (chưa có tài liệu nào ở trạng thái sẵn sàng)`}
@@ -116,7 +116,7 @@ export function ChatInput({
       <div className="relative">
         {/* Ô nhập */}
         <div
-          className="card-night px-4 py-3 transition-all duration-200"
+          className="card-night px-2.5 sm:px-4 py-2 sm:py-3 transition-all duration-200"
           style={{
             borderColor: listening ? "rgba(248, 113, 113, 0.78)" : "var(--border-default)",
             boxShadow: listening
@@ -152,14 +152,14 @@ export function ChatInput({
             </div>
           )}
 
-          <div className="flex items-end gap-3">
+          <div className="flex items-end gap-1.5 sm:gap-3">
             <button
               type="button"
               onClick={toggleVoice}
               disabled={disabled}
               aria-pressed={listening}
               title={listening ? "Micro đang BẬT — Nhấn để dừng ghi âm" : "Bật nhập bằng giọng nói (Voice)"}
-              className="inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl text-xs font-semibold flex-shrink-0 transition-all hover:brightness-110 disabled:opacity-40 cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:h-9 px-2.5 rounded-xl text-xs font-semibold flex-shrink-0 transition-all hover:brightness-110 disabled:opacity-40 cursor-pointer"
               style={
                 listening
                   ? {
@@ -177,12 +177,12 @@ export function ChatInput({
             >
               {listening ? (
                 <>
-                  <MicOff size={14} className="animate-pulse" />
-                  <span>Đang nghe</span>
+                  <MicOff size={15} className="animate-pulse" />
+                  <span className="hidden sm:inline">Đang nghe</span>
                 </>
               ) : (
                 <>
-                  <Mic size={14} />
+                  <Mic size={15} />
                   <span className="hidden sm:inline">Voice</span>
                 </>
               )}
@@ -196,13 +196,13 @@ export function ChatInput({
                   ? "Đang bật duyệt hành động (Human-in-the-loop)"
                   : "Bật duyệt hành động quan trọng của Agent (HITL)"
               }
-              className="flex items-center justify-center w-9 h-9 rounded-xl flex-shrink-0 transition-colors hover:bg-white/5"
+              className="flex items-center justify-center w-11 h-11 sm:w-9 sm:h-9 rounded-xl flex-shrink-0 transition-colors hover:bg-white/5"
               style={{
                 color: requireApproval ? "#4ade80" : "var(--text-muted)",
                 background: requireApproval ? "rgba(74,222,128,0.14)" : "transparent",
               }}
             >
-              <ShieldCheck size={16} />
+              <ShieldCheck size={17} />
             </button>
 
             <textarea
@@ -216,11 +216,11 @@ export function ChatInput({
               onKeyDown={handleKeyDown}
               placeholder={
                 readyDocCount > 0
-                  ? "Hỏi AI về toàn bộ tài liệu trong không gian này..."
-                  : "Nhập câu hỏi (Shift+Enter để xuống dòng)..."
+                  ? "Hỏi AI về tài liệu trong không gian này..."
+                  : "Nhập câu hỏi (Shift+Enter xuống dòng)..."
               }
               rows={1}
-              className="flex-1 resize-none bg-transparent text-sm focus:outline-none leading-relaxed py-2"
+              className="flex-1 min-w-0 resize-none bg-transparent text-base sm:text-sm focus:outline-none leading-relaxed py-2"
               style={{ color: "var(--text-primary)", maxHeight: "160px", minHeight: "24px" }}
               disabled={disabled}
             />
@@ -229,7 +229,7 @@ export function ChatInput({
               id="send-message-btn"
               onClick={handleSend}
               disabled={!canSend}
-              className="flex items-center justify-center w-9 h-9 rounded-xl transition-all duration-200 flex-shrink-0"
+              className="flex items-center justify-center w-11 h-11 sm:w-9 sm:h-9 rounded-xl transition-all duration-200 flex-shrink-0"
               style={{
                 background: canSend
                   ? "linear-gradient(135deg, var(--accent-from), var(--accent-to))"
@@ -238,7 +238,7 @@ export function ChatInput({
                 boxShadow: canSend ? "0 2px 12px rgba(99,102,241,0.4)" : "none",
               }}
             >
-              <Send size={15} style={{ color: canSend ? "white" : "var(--text-muted)" }} />
+              <Send size={16} style={{ color: canSend ? "white" : "var(--text-muted)" }} />
             </button>
           </div>
         </div>

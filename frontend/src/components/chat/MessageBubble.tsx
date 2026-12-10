@@ -155,27 +155,27 @@ export function MessageBubble({
   return (
     <div
       className={cn(
-        "flex gap-3 animate-fade-in",
+        "flex gap-2 sm:gap-3 animate-fade-in",
         isUser ? "flex-row-reverse" : "flex-row"
       )}
     >
       {/* Avatar */}
       {isUser ? (
         <div
-          className="flex items-center justify-center w-8 h-8 rounded-full flex-shrink-0 mt-1"
+          className="flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 rounded-full flex-shrink-0 mt-1"
           style={{
             background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))",
             border: "1px solid var(--border-default)",
           }}
         >
-          <User size={14} color="white" />
+          <User size={13} color="white" />
         </div>
       ) : (
-        <MoonLogo size={34} className="mt-0.5" />
+        <MoonLogo size={30} className="mt-0.5 flex-shrink-0" />
       )}
 
       {/* Bubble */}
-      <div className={cn("flex flex-col gap-1.5 max-w-[78%]", isUser ? "items-end" : "items-start")}>
+      <div className={cn("flex flex-col gap-1.5 max-w-[88%] sm:max-w-[82%] md:max-w-[78%] min-w-0", isUser ? "items-end" : "items-start")}>
         {/* Quá trình suy nghĩ kiểu GPT / Claude / Gemini (có thể mở rộng / thu gọn) */}
         {thinkingText.length > 0 && (
           <div
@@ -214,7 +214,7 @@ export function MessageBubble({
 
             {(thinkingOpen || isActivelyThinking) && (
               <div
-                className="px-3.5 pb-2.5 pt-0.5 text-[12px] leading-relaxed whitespace-pre-wrap"
+                className="px-3.5 pb-2.5 pt-0.5 text-[12px] leading-relaxed whitespace-pre-wrap max-h-64 overflow-y-auto"
                 style={{ color: "var(--text-muted)" }}
               >
                 <div
@@ -230,7 +230,7 @@ export function MessageBubble({
 
         {(displayContent || isUser || (streaming && !isActivelyThinking)) && (
           <div
-            className={cn("rounded-2xl px-4 py-3 text-sm shadow-sm")}
+            className={cn("rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 text-sm shadow-sm max-w-full min-w-0 overflow-hidden")}
             style={{
               background: isUser
                 ? "linear-gradient(135deg, rgba(99,102,241,0.25), rgba(139,92,246,0.20))"
@@ -242,9 +242,9 @@ export function MessageBubble({
             }}
           >
             {isUser ? (
-              <p className="whitespace-pre-wrap leading-relaxed">{displayContent}</p>
+              <p className="whitespace-pre-wrap break-words leading-relaxed">{displayContent}</p>
             ) : (
-              <div>
+              <div className="min-w-0">
                 <Markdown content={displayContent} />
                 {streaming && (
                   <span
@@ -366,7 +366,7 @@ export function MessageBubble({
                         if (isPdf) void openPdfPreview(a);
                       }
                     }}
-                    className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl transition-all hover:brightness-115 cursor-pointer"
+                    className="w-full flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-3 px-3 sm:px-3.5 py-2.5 rounded-xl transition-all hover:brightness-115 cursor-pointer"
                     style={{
                       background: "var(--bg-secondary)",
                       border: "1px solid var(--border-strong)",
@@ -553,31 +553,31 @@ export function MessageBubble({
       {/* Modal xem trước PDF trực tiếp ngay trong ứng dụng */}
       {pdfPreview && (
         <div
-          className={`fixed inset-0 z-50 flex items-center justify-center ${pdfFullscreen ? "p-1.5" : "p-4 md:p-8"}`}
+          className={`fixed inset-0 z-50 flex items-center justify-center ${pdfFullscreen ? "p-0 sm:p-1.5" : "p-0 sm:p-4 md:p-8"}`}
           style={{ background: "rgba(4, 3, 18, 0.85)", backdropFilter: "blur(6px)" }}
           onClick={closePreview}
         >
           <div
-            className={`card-night w-full flex flex-col overflow-hidden transition-all ${
-              pdfFullscreen ? "max-w-[98vw] h-[96vh]" : "max-w-5xl h-[88vh]"
+            className={`card-night w-full flex flex-col overflow-hidden transition-all h-dvh rounded-none sm:rounded-2xl ${
+              pdfFullscreen ? "sm:max-w-[98vw] sm:h-[96vh]" : "sm:max-w-5xl sm:h-[88vh]"
             }`}
             onClick={(e) => e.stopPropagation()}
           >
             <div
-              className="flex items-center justify-between gap-3 px-5 py-3.5 flex-shrink-0"
+              className="flex items-center justify-between gap-2 sm:gap-3 px-3 sm:px-5 py-2.5 sm:py-3.5 flex-shrink-0 safe-top"
               style={{ borderBottom: "1px solid var(--border-default)" }}
             >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <FileText size={18} color="#f87171" className="flex-shrink-0" />
-                <p className="text-sm font-semibold truncate" style={{ color: "var(--text-primary)" }}>
+              <div className="flex items-center gap-2 min-w-0">
+                <FileText size={17} color="#f87171" className="flex-shrink-0" />
+                <p className="text-xs sm:text-sm font-semibold truncate" style={{ color: "var(--text-primary)" }}>
                   {pdfPreview.filename}
                 </p>
               </div>
-              <div className="flex items-center gap-2 flex-shrink-0">
+              <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
                 <button
                   type="button"
                   onClick={() => setPdfFullscreen((v) => !v)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium hover:brightness-125 transition cursor-pointer"
+                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium hover:brightness-125 transition cursor-pointer"
                   style={{
                     background: "var(--bg-elevated)",
                     border: "1px solid var(--border-default)",
@@ -590,7 +590,7 @@ export function MessageBubble({
                   href={pdfPreview.blobUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium hover:brightness-125 transition"
+                  className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-lg text-xs font-medium hover:brightness-125 transition"
                   style={{
                     background: "var(--bg-elevated)",
                     border: "1px solid var(--border-default)",
@@ -598,27 +598,37 @@ export function MessageBubble({
                   }}
                 >
                   <ExternalLink size={13} />
-                  Mở tab mới
+                  <span className="hidden xs:inline sm:inline">Mở tab mới</span>
                 </a>
                 <button
                   type="button"
                   onClick={() => void downloadExportFile(pdfPreview.url, pdfPreview.filename)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white hover:brightness-110 transition cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-lg text-xs font-semibold text-white hover:brightness-110 transition cursor-pointer"
                   style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
                 >
                   <Download size={13} />
-                  Tải PDF
+                  <span>Tải PDF</span>
                 </button>
                 <button
                   type="button"
                   onClick={closePreview}
                   title="Đóng (Esc)"
-                  className="p-1.5 rounded-lg hover:bg-white/10 transition cursor-pointer"
+                  className="w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center rounded-lg hover:bg-white/10 transition cursor-pointer"
                   style={{ color: "var(--text-secondary)" }}
                 >
                   <X size={16} />
                 </button>
               </div>
+            </div>
+            <div
+              className="sm:hidden px-3 py-1.5 text-[11px] flex-shrink-0"
+              style={{
+                background: "rgba(109, 94, 252, 0.12)",
+                borderBottom: "1px solid var(--border-subtle)",
+                color: "var(--text-secondary)",
+              }}
+            >
+              Nếu trình duyệt di động không hiển thị PDF trực tiếp, nhấn <strong>Mở tab mới</strong> hoặc <strong>Tải PDF</strong> ở trên.
             </div>
             <iframe
               src={`${pdfPreview.blobUrl}#view=FitH`}

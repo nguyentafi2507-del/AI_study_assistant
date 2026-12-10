@@ -65,6 +65,13 @@ export function Markdown({ content, className = "", inline = false }: MarkdownPr
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[[rehypeKatex, { strict: false, throwOnError: false }]]}
         components={{
+          table({ children, ...props }) {
+            return (
+              <div className="overflow-x-auto max-w-full my-3">
+                <table {...props}>{children}</table>
+              </div>
+            );
+          },
           code({ className: codeClass, children, ...props }) {
             const rawCode = String(children ?? "").replace(/\n$/, "");
             const isMermaid = /language-mermaid/i.test(codeClass || "");

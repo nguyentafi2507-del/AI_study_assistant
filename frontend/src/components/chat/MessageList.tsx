@@ -71,7 +71,7 @@ export function MessageList({
   const showTyping = (isTyping || !!streaming) && !hasStreamActivity;
 
   return (
-    <div ref={containerRef} onScroll={onScroll} className="flex-1 overflow-y-auto px-6 py-6 space-y-5">
+    <div ref={containerRef} onScroll={onScroll} className="flex-1 overflow-y-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-5 min-h-0">
       {messages.map((msg) => (
         <MessageBubble
           key={msg.id}

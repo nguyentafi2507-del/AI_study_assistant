@@ -145,13 +145,13 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
   const isEmpty = activeSession.messages.length === 0 && !streaming && !isTyping;
 
   return (
-    <div className="flex h-full">
+    <div className="flex h-full min-h-0">
       {/* ─── Chat area ─── */}
-      <div className="flex-1 flex flex-col overflow-hidden">
+      <div className="flex-1 flex flex-col overflow-hidden min-w-0 min-h-0">
         {/* Thanh trạng thái phiên chat gọn nhẹ */}
         {activeModelObj?.rate_limited && activeModelObj.rate_limit_message && (
           <div
-            className="px-6 py-2 text-xs font-medium flex items-center justify-between gap-3 flex-shrink-0"
+            className="px-3 sm:px-6 py-2 text-xs font-medium flex items-center justify-between gap-3 flex-shrink-0"
             style={{
               background: "rgba(245, 158, 11, 0.14)",
               borderBottom: "1px solid rgba(251, 191, 36, 0.35)",
@@ -162,21 +162,21 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
           </div>
         )}
         <div
-          className="flex items-center justify-between gap-3 px-6 py-2.5 flex-shrink-0"
+          className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 px-3 sm:px-6 py-2 flex-shrink-0"
           style={{
             background: "rgba(13, 13, 38, 0.45)",
             borderBottom: "1px solid var(--border-subtle)",
           }}
         >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <MoonLogo size={28} />
+          <div className="flex items-center gap-2 min-w-0">
+            <MoonLogo size={26} />
             <div className="min-w-0">
               <p className="text-sm font-medium truncate" style={{ color: "var(--text-primary)" }}>
                 {activeSession.title}
               </p>
             </div>
             <span
-              className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium"
+              className="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium flex-shrink-0"
               style={{
                 background: "rgba(109, 94, 252, 0.16)",
                 border: "1px solid rgba(160, 140, 255, 0.3)",
@@ -188,13 +188,13 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
             </span>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap justify-end flex-shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto sm:overflow-visible sm:flex-wrap sm:justify-end flex-shrink-0 max-w-full pb-0.5 sm:pb-0">
             {visibleModels.length > 0 && (
               <select
                 value={selectedModelId}
                 onChange={(e) => handleModelChange(e.target.value)}
                 title="Chọn Model AI sử dụng cho lượt trò chuyện"
-                className="px-2.5 py-1 rounded-lg text-xs font-medium focus:outline-none max-w-[230px]"
+                className="px-2 sm:px-2.5 py-1.5 sm:py-1 rounded-lg text-xs font-medium focus:outline-none max-w-[165px] sm:max-w-[230px] flex-shrink-0"
                 style={{
                   background: "rgba(13, 13, 38, 0.85)",
                   border: "1px solid rgba(56, 189, 248, 0.4)",
@@ -221,7 +221,7 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
               value={documentScope}
               onChange={(e) => setDocumentScope(e.target.value as "workspace" | "all_allowed")}
               title="Phạm vi tài liệu Agent được phép truy xuất"
-              className="px-2.5 py-1 rounded-lg text-xs font-medium focus:outline-none"
+              className="px-2 sm:px-2.5 py-1.5 sm:py-1 rounded-lg text-xs font-medium focus:outline-none flex-shrink-0"
               style={{
                 background: "rgba(13, 13, 38, 0.85)",
                 border: "1px solid var(--border-default)",
@@ -238,7 +238,7 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
               value={tutorMode}
               onChange={(e) => setTutorMode(e.target.value)}
               title="Chế độ Gia sư AI (AI Tutor Mode)"
-              className="px-2.5 py-1 rounded-lg text-xs font-medium focus:outline-none"
+              className="px-2 sm:px-2.5 py-1.5 sm:py-1 rounded-lg text-xs font-medium focus:outline-none flex-shrink-0"
               style={{
                 background: "rgba(109, 94, 252, 0.16)",
                 border: "1px solid rgba(160, 140, 255, 0.35)",
@@ -256,26 +256,26 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
 
         {/* Nội dung chat hoặc màn hình chào Moon khi phiên mới */}
         {isEmpty ? (
-          <div className="flex-1 overflow-y-auto flex items-center justify-center px-6 py-10">
+          <div className="flex-1 overflow-y-auto flex items-center justify-center px-4 sm:px-6 py-6 sm:py-10">
             <div className="max-w-xl w-full text-center animate-fade-in">
-              <div className="inline-block mb-5 animate-floaty">
-                <MoonLogo size={88} />
+              <div className="inline-block mb-4 sm:mb-5 animate-floaty">
+                <MoonLogo size={76} />
               </div>
-              <h2 className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>
+              <h2 className="text-xl sm:text-2xl font-bold" style={{ color: "var(--text-primary)" }}>
                 Hỏi <span className="gradient-text">Moon AI Agent</span> bất kỳ điều gì
               </h2>
-              <p className="text-sm mt-2 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+              <p className="text-xs sm:text-sm mt-2 leading-relaxed" style={{ color: "var(--text-secondary)" }}>
                 Moon có thể tra cứu tài liệu, tạo Quiz, Flashcards, lập Lộ trình học, xem Tiến độ và xuất file
                 PDF / Word / Excel ngay tại đây.
               </p>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-6 text-left">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-5 sm:mt-6 text-left">
                 {QUICK_PROMPTS.map((q) => (
                   <button
                     key={q}
                     type="button"
                     onClick={() => handleSend(q, [])}
-                    className="card-night card-night-hover px-4 py-3 text-xs font-medium flex items-center gap-2.5"
+                    className="card-night card-night-hover px-4 py-3 min-h-[44px] text-xs font-medium flex items-center gap-2.5"
                     style={{ color: "var(--text-primary)" }}
                   >
                     <Sparkles size={13} className="flex-shrink-0" style={{ color: "#c4b5fd" }} />
