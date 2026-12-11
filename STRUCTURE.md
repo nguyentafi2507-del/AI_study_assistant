@@ -14,8 +14,7 @@ AI_study_assistant/
 ├── README.md                    # Tổng quan dự án, tính năng & khởi động nhanh
 ├── STRUCTURE.md                 # Tài liệu này — bản đồ cấu trúc chi tiết toàn dự án
 ├── WORKFLOW.md                  # Các luồng hoạt động End-to-End
-├── ROADMAP.md                   # Lộ trình phát triển & đề xuất tối ưu có số đo
-├── PROGRESS.md                  # Nhật ký tiến độ & quyết định kỹ thuật theo từng đợt
+├── ROADMAP.md                   # Lộ trình bảo trì, sửa lỗi & tối ưu Free-Tier
 ├── config/
 │   ├── glossary_vi.json         # Bảng thuật ngữ chuẩn tiếng Việt, tên riêng cấm dịch & luật mâu thuẫn (E2/L5)
 │   └── profiles.json            # Định nghĩa hồ sơ MOON_PROFILE (`safe` | `recommended` | `render_free`) kèm lý do từng cờ

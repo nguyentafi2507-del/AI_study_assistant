@@ -119,8 +119,7 @@ python tools/diagnose_attachment.py --reproduce-scenarios
 
 - [STRUCTURE.md](STRUCTURE.md) — Cấu trúc thư mục chi tiết toàn dự án
 - [WORKFLOW.md](WORKFLOW.md) — Các luồng hoạt động End-to-End
-- [ROADMAP.md](ROADMAP.md) — Lộ trình phát triển & đề xuất tối ưu có số đo
-- [PROGRESS.md](PROGRESS.md) — Tiến độ và quyết định kỹ thuật theo từng đợt
+- [ROADMAP.md](ROADMAP.md) — Lộ trình bảo trì, sửa lỗi & tối ưu Free-Tier
 - [docs/SETUP.md](docs/SETUP.md) — Hướng dẫn cài đặt local & Docker Compose
 - [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md) — Hướng dẫn triển khai lên Render Free (`render.yaml`) & chuyển đổi DB sau 30 ngày
 - [docs/API.md](docs/API.md) — Tài liệu REST API & SSE endpoints
