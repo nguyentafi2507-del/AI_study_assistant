@@ -159,6 +159,16 @@ class Settings(BaseSettings):
     LOAD_CONTROLS_ENABLED: bool = False
     LOAD_SHEDDING_ENABLED: bool = False
 
+    # Chat Quality & Source Filtering Flags (F1–F6, tất cả mặc định TẮT ở safe)
+    SOURCES_FILTER_ENABLED: bool = False
+    SOURCES_MIN_SCORE: float = 0.65
+    SOURCES_MIN_TOKEN_OVERLAP: int = 2
+    DELETED_DOC_CHECK_ENABLED: bool = False
+    STRICT_DOC_SEPARATION_ENABLED: bool = False
+    CONCISE_AND_FORMAT_CONTRACT_ENABLED: bool = False
+    FAST_SUMMARY_ROUTING_ENABLED: bool = False
+    FORMAT_QUALITY_FILTER_ENABLED: bool = False
+
     # Load & resource resilience limits (F1-F5)
     MAX_CONCURRENT_STREAMS_GLOBAL: int = 40
     MAX_CONCURRENT_STREAMS_PER_USER: int = 3

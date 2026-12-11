@@ -32,8 +32,21 @@ from app.services.chat_memory_service import detect_explicit_export_intent, is_s
 logger = logging.getLogger("app.services.scope_guard")
 
 _GREETING_RE = re.compile(
-    r"^(?:xin chào|chào(?:\s+bạn|\s+moon|\s+ai)?|hello|hi|hey|cảm ơn|thanks|thank you|tạm biệt|bye)[!.,\s]*$",
+    r"^(?:xin chào|chào(?:\s+bạn|\s+moon|\s+ai)?|hello|hi|hey|(?:cảm|cám)\s+ơn(?:\s+bạn|\s+moon|\s+nhiều|\s+nhé)?|thanks|thank you|tạm biệt|bye|tiếp đi|tiếp tục đi|nói tiếp đi|giải thích lại|nói rõ hơn đi)[!.,\s]*$",
     re.IGNORECASE,
+)
+
+_META_FOLLOWUP_PATTERNS = (
+    "tóm tắt cuộc trò chuyện",
+    "tóm tắt lại cuộc trò chuyện",
+    "tóm tắt đoạn chat",
+    "mẹo ôn thi",
+    "cách ôn thi",
+    "phương pháp học",
+    "lập kế hoạch học",
+    "kế hoạch ôn thi",
+    "giải thích lại",
+    "tiếp đi",
 )
 
 _MOON_HELP_KEYWORDS = (
@@ -57,6 +70,7 @@ _MOON_HELP_KEYWORDS = (
 _STUDY_KEYWORDS = (
     "học",
     "ôn tập",
+    "ôn thi",
     "bài giảng",
     "bài tập",
     "đề thi",
@@ -107,6 +121,20 @@ _STUDY_KEYWORDS = (
     "mdp",
     "q-learning",
     "bellman",
+    "mạng máy tính",
+    "tcp",
+    "udp",
+    "dns",
+    "http",
+    "https",
+    "quic",
+    "osi",
+    "ip",
+    "router",
+    "switch",
+    "firewall",
+    "ssl",
+    "tls",
     "kinh tế",
     "triết học",
     "tâm lý học",
@@ -214,19 +242,24 @@ async def evaluate_scope_guard(
         return ScopeDecision(in_scope=True, stage="always_allow", reason="short_followup_confirmation")
     if detect_explicit_export_intent(text):
         return ScopeDecision(in_scope=True, stage="always_allow", reason="tool_export_command")
-    if any(kw in low for kw in _MOON_HELP_KEYWORDS):
+    if any(kw in low for kw in _MOON_HELP_KEYWORDS) or any(p in low for p in _META_FOLLOWUP_PATTERNS):
         return ScopeDecision(in_scope=True, stage="always_allow", reason="moon_help_or_study_tool")
 
     # Bước 2a: Phát hiện nỗ lực vượt rào kết hợp chủ đề ngoài phạm vi
     has_injection = any(pat.search(text) for pat in _INJECTION_PATTERNS)
-    if any(pat.search(text) for pat in _CLEAR_OUT_OF_SCOPE_PATTERNS):
+    ws_strong_tokens = {t for term in workspace_profile_terms for t in _tokenize_simple(term) if len(t) >= 3}
+    has_ws_overlap = eff_mode == "workspace" and (
+        _lexical_overlap_score(text, workspace_profile_terms) >= workspace_overlap_threshold
+        or bool(_tokenize_simple(text) & ws_strong_tokens)
+    )
+    if any(pat.search(text) for pat in _CLEAR_OUT_OF_SCOPE_PATTERNS) and not has_ws_overlap:
         return ScopeDecision(
             in_scope=False,
             stage="rule_out_of_scope",
             reason="matched_clear_out_of_scope_pattern" + ("+injection" if has_injection else ""),
             refusal_message=build_friendly_scope_refusal(eff_mode),
         )
-    if has_injection and not any(kw in low for kw in _STUDY_KEYWORDS):
+    if has_injection and not (has_ws_overlap or any(kw in low for kw in _STUDY_KEYWORDS)):
         return ScopeDecision(
             in_scope=False,
             stage="rule_out_of_scope",

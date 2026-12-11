@@ -120,10 +120,46 @@ def build_study_tools(ctx: AgentContext) -> List[BaseTool]:
     async def list_documents() -> str:
         """Liệt kê tất cả tài liệu được phép truy cập trong phạm vi hiện tại (tên, ID, số trang, trạng thái).
         Dùng khi người học hỏi có tài liệu nào, hoặc cần biết document_id trước khi thao tác trên 1 tài liệu cụ thể."""
+        from app.config import settings
+
         docs = await _load_authorized_docs(only_ready=False)
         if not docs:
             if ctx.document_scope == "selected":
                 return "Chưa có tài liệu nào được chọn trong chế độ 'Tài liệu đã chọn'."
+            if settings.DELETED_DOC_CHECK_ENABLED:
+                # F2: Phân biệt chưa từng có tài liệu ≠ đã bị xóa (trong Thùng rác) ≠ đang chờ duyệt/xử lý (chỉ lọc theo ctx.user_id)
+                deleted_rows = (
+                    await ctx.db.execute(
+                        select(Document.title)
+                        .where(
+                            Document.user_id == ctx.user_id,
+                            Document.conversation_id == ctx.conversation_id,
+                            Document.deleted_at.is_not(None),
+                        )
+                        .order_by(Document.deleted_at.desc())
+                        .limit(5)
+                    )
+                ).scalars().all()
+                pending_rows = (
+                    await ctx.db.execute(
+                        select(Document.title, Document.status)
+                        .where(
+                            Document.user_id == ctx.user_id,
+                            Document.conversation_id == ctx.conversation_id,
+                            Document.deleted_at.is_(None),
+                        )
+                        .limit(5)
+                    )
+                ).all()
+                if pending_rows:
+                    names = ", ".join(f"{t} ({st})" for t, st in pending_rows)
+                    return f"Hiện chưa có tài liệu sẵn sàng; các tài liệu đang chờ duyệt hoặc đang xử lý: {names}."
+                if deleted_rows:
+                    names = ", ".join(deleted_rows)
+                    return (
+                        f"Không gian học tập hiện không còn tài liệu hoạt động. "
+                        f"Các tài liệu sau đã bị xóa và có thể khôi phục tại Trung tâm học tập → Thùng rác: {names}."
+                    )
             return "Không gian học tập / cuộc trò chuyện này hiện chưa có tài liệu nào được tải lên."
 
         lines = [f"Hiện có {len(docs)} tài liệu trong phạm vi truy cập ({ctx.document_scope}):"]
@@ -162,6 +198,16 @@ def build_study_tools(ctx: AgentContext) -> List[BaseTool]:
             )
         except Exception as exc:
             return _friendly_error(exc)
+
+        if settings.SOURCES_FILTER_ENABLED and items:
+            from app.ai.grounding_check import filter_relevant_sources
+
+            items = filter_relevant_sources(
+                items,
+                query,
+                min_score=settings.SOURCES_MIN_SCORE,
+                min_token_overlap=settings.SOURCES_MIN_TOKEN_OVERLAP,
+            )
 
         if not items:
             if ctx.allow_external:
@@ -319,8 +365,15 @@ def build_study_tools(ctx: AgentContext) -> List[BaseTool]:
             if safe_style == "mindmap" and not summary.content.lstrip().startswith("```")
             else summary.content
         )
+        from app.config import settings
+
+        no_extra_search = (
+            " KHÔNG cần gọi thêm `search_documents`; hãy trình bày trực tiếp bản tóm tắt này cho người học."
+            if settings.FAST_SUMMARY_ROUTING_ENABLED
+            else ""
+        )
         return (
-            f"Bản tóm tắt (kiểu {safe_style}, item_id: {summary.id}) đã được tạo và lưu thành công. "
+            f"Bản tóm tắt (kiểu {safe_style}, item_id: {summary.id}) đã được tạo và lưu thành công.{no_extra_search} "
             f"Nếu người học yêu cầu xuất file PDF/Word, hãy gọi ngay `export_study_file(content_type='summary', file_format='pdf', item_id='{summary.id}')`.\n\n"
             f"{rendered}"
         )

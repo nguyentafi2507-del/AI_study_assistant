@@ -91,8 +91,207 @@ def classify_intent(
     return intent
 
 
-def build_intent_contract_instruction(intent: IntentType) -> str:
-    """D1 + D4b: Mẫu trả lời riêng cho từng ý định — kết quả trước, giải thích sau, không nhắc tên tool nội bộ."""
+_CONCISE_PATTERNS = (
+    "ngắn gọn",
+    "ngắn thôi",
+    "súc tích",
+    "vắn tắt",
+    "tóm tắt nhanh",
+    "1-2 câu",
+    "1–2 câu",
+    "2-3 câu",
+    "vài dòng",
+    "nhanh gọn",
+    "briefly",
+    "concise",
+    "in short",
+)
+
+_DOC_GROUNDED_PATTERNS = (
+    "theo tài liệu",
+    "trong tài liệu",
+    "dựa trên tài liệu",
+    "dựa vào tài liệu",
+    "trong slide",
+    "theo slide",
+    "trong file",
+    "tài liệu vừa rồi",
+    "tài liệu của tôi",
+    "tài liệu này",
+)
+
+_SIMPLE_RECALL_PATTERNS = (
+    "gồm những gì",
+    "gồm những gói tin nào",
+    "gồm mấy bước",
+    "là gì",
+    "kể tên",
+    "liệt kê",
+    "định nghĩa",
+    "khác nhau cơ bản",
+    "what is",
+    "list ",
+)
+
+_SOLVE_MARKERS = (
+    "giải phương trình",
+    "giải hệ phương trình",
+    "giải bất phương trình",
+    "rút gọn biểu thức",
+    "tính tích phân",
+    "chứng minh",
+    "tính đạo hàm",
+    "giải bài tập",
+    "tìm x",
+    "tìm m",
+)
+
+_FILENAME_RE = re.compile(
+    r"([A-Za-z0-9À-ỹ_\-\.]+\.(?:pdf|docx|doc|txt|md|markdown|epub|png|jpg|jpeg))",
+    re.IGNORECASE,
+)
+
+_EVERYDAY_LATEX_UNIT_RE = re.compile(
+    r"\$\s*(\d+(?:[.,]\d+)?)\s*(?:\\text\{|\s*)\s*(kg|g|gam|ml|lít|lit|l|muỗng|thìa|phút|giờ|cm|mm|quả|củ|nhánh|lát|bát|chén)\s*\}?\s*\$",
+    re.IGNORECASE,
+)
+
+
+def is_concise_request(user_message: str) -> bool:
+    """F4: Nhận diện yêu cầu trả lời ngắn gọn."""
+    low = (user_message or "").strip().lower()
+    return any(p in low for p in _CONCISE_PATTERNS)
+
+
+def is_doc_grounded_request(user_message: str) -> bool:
+    """F3: Nhận diện câu hỏi yêu cầu bám sát tài liệu ('theo tài liệu', 'trong slide'...)."""
+    low = (user_message or "").strip().lower()
+    return any(p in low for p in _DOC_GROUNDED_PATTERNS)
+
+
+def is_simple_recall_question(user_message: str) -> bool:
+    """F4: Nhận diện câu hỏi nhớ / liệt kê / định nghĩa đơn giản (không dùng khuôn giải bài toán)."""
+    low = (user_message or "").strip().lower()
+    if any(k in low for k in _SOLVE_MARKERS):
+        return False
+    return any(p in low for p in _SIMPLE_RECALL_PATTERNS)
+
+
+def extract_referenced_filenames(user_message: str) -> List[str]:
+    """F2: Trích xuất tên tệp người dùng nhắc tới trong câu hỏi."""
+    return list(dict.fromkeys(_FILENAME_RE.findall(user_message or "")))
+
+
+def sanitize_everyday_latex(text: str, *, is_math_or_tech: bool = False) -> str:
+    """F6: Gỡ LaTeX bọc đơn vị đời sống/nấu ăn (VD: $1,5\\text{ kg}$ -> 1,5 kg) và câu hứa tự động sai."""
+    out = text or ""
+    if not is_math_or_tech:
+        out = _EVERYDAY_LATEX_UNIT_RE.sub(r"\1 \2", out)
+    # F6: Không hứa hệ thống sẽ "tự động tóm tắt ngay sau khi tải lên"
+    out = re.sub(
+        r"(?:ngay sau khi bạn tải(?: tài liệu)? lên,\s*)?(?:tôi|mình)\s+sẽ\s+tự\s+động\s+tóm\s+tắt",
+        "sau khi bạn tải tài liệu lên, hãy nhắn lại để mình tóm tắt",
+        out,
+        flags=re.IGNORECASE,
+    )
+    return out
+
+
+async def inspect_referenced_document_status(
+    db: Any,
+    *,
+    user_id: Any,
+    user_message: str,
+    authorized_document_ids: Sequence[Any],
+) -> Optional[Dict[str, Any]]:
+    """F2: Kiểm tra trạng thái tên file người dùng nhắc tới (chỉ trong dữ liệu của đúng user_id, không lộ user khác).
+
+    Trả về dict `{status: 'deleted'|'pending'|'not_found', filename, instruction}` hoặc `None` nếu không nhắc file
+    hoặc file đang nằm trong `authorized_document_ids`.
+    """
+    names = extract_referenced_filenames(user_message)
+    if not names:
+        return None
+
+    from sqlalchemy import func, select
+    from app.models.document import Document, DocumentApprovalStatus, DocumentStatus
+
+    auth_set = {str(x) for x in (authorized_document_ids or [])}
+    for fname in names:
+        low_name = fname.strip().lower()
+        # Kiểm tra chỉ trong tài liệu của chính user_id
+        rows = (
+            await db.execute(
+                select(Document)
+                .where(
+                    Document.user_id == user_id,
+                    func.lower(Document.title) == low_name,
+                )
+                .order_by(Document.created_at.desc())
+                .limit(3)
+            )
+        ).scalars().all()
+
+        if any(str(r.id) in auth_set and r.deleted_at is None for r in rows):
+            continue
+
+        deleted_row = next((r for r in rows if r.deleted_at is not None), None)
+        if deleted_row is not None:
+            return {
+                "status": "deleted",
+                "filename": fname,
+                "instruction": (
+                    f"[TRẠNG THÁI TÀI LIỆU — F2]\n"
+                    f"- Tài liệu `{fname}` **đã bị xóa** khỏi không gian học tập (người dùng có thể khôi phục tại **Trung tâm học tập → Thùng rác**).\n"
+                    f"- TUYỆT ĐỐI KHÔNG nói 'chưa từng tải lên', KHÔNG bịa 'Chương N của file {fname}', và KHÔNG dùng nội dung file đã xóa.\n"
+                    f"- Nếu giải thích bằng kiến thức chung, hãy gắn nhãn rõ **Kiến thức chung (không phải nội dung tài liệu của bạn)** và trình bày ngắn gọn, gợi ý người dùng khôi phục file nếu cần đọc đúng nội dung gốc."
+                ),
+            }
+
+        pending_row = next(
+            (
+                r
+                for r in rows
+                if r.deleted_at is None
+                and (
+                    r.approval_status == DocumentApprovalStatus.PENDING.value
+                    or r.status in (DocumentStatus.PENDING.value, DocumentStatus.PROCESSING.value)
+                )
+            ),
+            None,
+        )
+        if pending_row is not None:
+            return {
+                "status": "pending",
+                "filename": fname,
+                "instruction": (
+                    f"[TRẠNG THÁI TÀI LIỆU — F2]\n"
+                    f"- Tài liệu `{fname}` hiện đang **chờ duyệt hoặc đang xử lý** nên chưa thể đọc nội dung.\n"
+                    f"- Hãy thông báo rõ tình trạng này và hướng dẫn người dùng duyệt/chờ tài liệu chuyển sang trạng thái 'Sẵn sàng'."
+                ),
+            }
+
+        return {
+            "status": "not_found",
+            "filename": fname,
+            "instruction": (
+                f"[TRẠNG THÁI TÀI LIỆU — F2]\n"
+                f"- Không tìm thấy tài liệu tên `{fname}` trong không gian học tập hiện tại của người dùng.\n"
+                f"- Hãy báo rõ không tìm thấy file tên đó; TUYỆT ĐỐI KHÔNG bịa 'Chương N của file {fname}'."
+            ),
+        }
+    return None
+
+
+def build_intent_contract_instruction(
+    intent: IntentType,
+    *,
+    user_message: str = "",
+    concise_and_format_enabled: bool = False,
+    strict_doc_separation_enabled: bool = False,
+    format_quality_enabled: bool = False,
+) -> str:
+    """D1 + D4b + F3/F4/F6: Mẫu trả lời riêng cho từng ý định — kết quả trước, giải thích sau, không nhắc tên tool nội bộ."""
     base_rules = (
         "[HỢP ĐỒNG CÂU TRẢ LỜI — D1/D4b]\n"
         "- Trình bày kết quả/đáp án chính TRƯỚC, giải thích chi tiết sau; KHÔNG lặp lại câu hỏi của người học.\n"
@@ -100,25 +299,56 @@ def build_intent_contract_instruction(intent: IntentType) -> str:
         "KHÔNG hướng dẫn người dùng tự dùng công cụ, KHÔNG tự bịa ví dụ thay cho đề thi thật.\n"
         "- KHÔNG kết thúc bằng câu hỏi đề nghị thừa ('Bạn có muốn tôi...?') trừ khi thật sự thiếu thông tin bắt buộc."
     )
+    extra_lines: List[str] = []
+
+    if strict_doc_separation_enabled and is_doc_grounded_request(user_message):
+        extra_lines.append(
+            "- [F3 Bám tài liệu]: Người học đang hỏi **theo tài liệu**. Chỉ đưa những ý thực sự có trong đoạn trích "
+            "vào phần trả lời từ tài liệu; nếu có kiến thức bổ sung KHÔNG có trong đoạn trích, PHẢI tách riêng dưới "
+            "mục **`### Bổ sung ngoài tài liệu`** (hoặc lược bỏ)."
+        )
+
+    if concise_and_format_enabled:
+        if is_concise_request(user_message):
+            extra_lines.append(
+                "- [F4 Ngắn gọn]: Người học yêu cầu **ngắn gọn**. Giữ câu trả lời súc tích (tối đa 3–5 câu hoặc 3–4 gạch đầu dòng, "
+                "dưới ~120 từ); KHÔNG vẽ bảng dài, KHÔNG thêm ví dụ dài hay mục phân tích thừa."
+            )
+        if is_simple_recall_question(user_message):
+            extra_lines.append(
+                "- [F4 Câu hỏi nhớ/liệt kê]: KHÔNG dùng khuôn giải bài toán ('Phân tích giả thiết', 'Kiến thức áp dụng', 'Bước 1-3'); "
+                "đi thẳng vào câu trả lời rõ ràng, đúng trọng tâm."
+            )
+
+    if format_quality_enabled:
+        extra_lines.append(
+            "- [F6 Định dạng & Ngôn ngữ]: KHÔNG bọc đơn vị đời sống/nấu ăn bằng LaTeX (viết `1,5 kg`, không viết `$1,5\\text{ kg}$`). "
+            "Giữ nguyên thuật ngữ AI/ML/Mạng gốc tiếng Anh kèm giải nghĩa (VD: *Off-policy*, *On-policy*) thay vì dịch gượng. "
+            "KHÔNG hứa 'tự động tóm tắt ngay khi tải lên' (viết 'bạn tải lên rồi nhắn lại để mình tóm tắt'). "
+            "Khi trình bày bảng so sánh kèm ví dụ minh họa, kiểm tra kỹ để nội dung giữa bảng và ví dụ nhất quán, không tự mâu thuẫn."
+        )
+
+    extra_block = ("\n" + "\n".join(extra_lines)) if extra_lines else ""
+
     if intent in ("solve_problem", "solve_exam_from_attachment"):
         return (
-            f"{base_rules}\n"
+            f"{base_rules}{extra_block}\n"
             "- Ý định: GIẢI BÀI TOÁN / ĐỀ THI. Chỉ dùng khung từng bước (Công thức áp dụng → Các bước giải → Đáp số) "
             "trên ĐÚNG đề bài thật đã có; dùng LaTeX chuẩn `$...$` và `$$...$$`."
         )
     if intent == "lecture":
         return (
-            f"{base_rules}\n"
+            f"{base_rules}{extra_block}\n"
             "- Ý định: GIẢNG BÀI. Trình bày mạch lạc theo khái niệm, trực giác, công thức (giải thích ký hiệu), ví dụ số và tự kiểm tra; "
             "KHÔNG dùng khung giải bài tập ('Phân tích yêu cầu / Giả thiết')."
         )
     if intent == "meta_help":
         return (
-            f"{base_rules}\n"
+            f"{base_rules}{extra_block}\n"
             "- Ý định: HƯỚNG DẪN DÙNG MOON. Trả lời trực tiếp, ngắn gọn, thân thiện; KHÔNG dùng khung giải bài tập."
         )
     return (
-        f"{base_rules}\n"
+        f"{base_rules}{extra_block}\n"
         f"- Ý định: `{intent}`. Trả lời tự nhiên, đi thẳng vào trọng tâm, súc tích và đúng ngôn ngữ người học; "
         "KHÔNG ép khung 'Phân tích yêu cầu / Giả thiết / Bước 1-3' cho câu hỏi trò chuyện thông thường."
     )

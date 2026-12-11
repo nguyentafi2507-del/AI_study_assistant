@@ -533,8 +533,20 @@ async def _agent_event_stream(data: ChatRequest, db: AsyncSession, current_user:
                     if settings.SELF_RAG_GROUNDING_CHECK:
                         collected_tokens.append(str(evt.get("text") or ""))
                 if kind == "sources_raw":
-                    sources = _build_sources(evt["items"])
-                    yield _sse({"type": "sources", "sources": [s.model_dump() for s in sources]})
+                    raw_items = evt["items"]
+                    if settings.SOURCES_FILTER_ENABLED:
+                        from app.ai.grounding_check import filter_relevant_sources
+
+                        raw_items = filter_relevant_sources(
+                            raw_items,
+                            data.message,
+                            "".join(collected_tokens),
+                            min_score=settings.SOURCES_MIN_SCORE,
+                            min_token_overlap=settings.SOURCES_MIN_TOKEN_OVERLAP,
+                        )
+                    sources = _build_sources(raw_items)
+                    if sources or not settings.SOURCES_FILTER_ENABLED:
+                        yield _sse({"type": "sources", "sources": [s.model_dump() for s in sources]})
                 else:
                     yield _sse(evt)
             if (settings.RAG_LOG_PROMPT_STATS or settings.RAG_WARN_PROMPT_TRUNCATION) and ctx.collected_sources:

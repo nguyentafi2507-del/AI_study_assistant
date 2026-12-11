@@ -82,6 +82,41 @@ def _content_tokens(text: str) -> List[str]:
     return [t for t in toks if len(t) >= 2 and t not in _STOPWORDS_ASCII]
 
 
+def filter_relevant_sources(
+    items: Sequence[Dict[str, Any]],
+    query: str,
+    answer_text: str = "",
+    *,
+    min_score: float = 0.65,
+    min_token_overlap: int = 2,
+) -> List[Dict[str, Any]]:
+    """F1: Lọc bỏ nguồn trích dẫn sai ngữ cảnh (0 LLM call).
+
+    Chỉ giữ chunk khi:
+      (a) score >= min_score, VÀ
+      (b) nội dung chunk trùng >= `min_token_overlap` token nội dung với (câu hỏi + câu trả lời),
+          HOẶC trùng ít nhất 1 thuật ngữ đặc trưng dài >= 4 ký tự (tránh trùng ngẫu nhiên từ 2 chữ bỏ dấu như 'bỏ'/'bò').
+    """
+    if not items:
+        return []
+    ref_tokens = set(_content_tokens(f"{query or ''} {answer_text or ''}"))
+    kept: List[Dict[str, Any]] = []
+    for it in items:
+        try:
+            score = float(it.get("score", 0.0))
+        except (TypeError, ValueError):
+            score = 0.0
+        if score < min_score:
+            continue
+        chunk_text = str(it.get("content") or it.get("snippet") or "")
+        chunk_tokens = set(_content_tokens(chunk_text))
+        shared = ref_tokens & chunk_tokens
+        has_strong_term = any(len(t) >= 4 for t in shared)
+        if len(shared) >= max(2, int(min_token_overlap)) or (has_strong_term and len(shared) >= 1):
+            kept.append(dict(it))
+    return kept
+
+
 def _extract_formulas(text: str) -> List[str]:
     return [m.group(0) for m in _LATEX_BLOCK_RE.finditer(text or "")]
 

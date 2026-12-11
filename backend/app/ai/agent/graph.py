@@ -36,6 +36,10 @@ from app.services.answer_contract import (
     build_intent_contract_instruction,
     check_and_filter_answer_leaks,
     classify_intent,
+    inspect_referenced_document_status,
+    is_concise_request,
+    is_simple_recall_question,
+    sanitize_everyday_latex,
 )
 from app.services.chat_memory_service import (
     build_reply_to_context_block,
@@ -621,6 +625,7 @@ def _initial_state(
     reply_context_block: Optional[str] = None,
     recent_message_id_hint: Optional[str] = None,
     attachment_context_block: str = "",
+    deleted_doc_instruction: str = "",
 ) -> AgentState:
     msgs = _build_initial_messages(
         user_message,
@@ -633,21 +638,64 @@ def _initial_state(
     has_attachments = bool(attachment_context_block.strip())
     if has_attachments:
         msgs.insert(0, SystemMessage(content=attachment_context_block.strip()))
+    if deleted_doc_instruction.strip():
+        msgs.insert(0, SystemMessage(content=deleted_doc_instruction.strip()))
 
     enable_magicore = _needs_magicore(user_message)
-    if settings.INTENT_ROUTER_ENABLED:
+    enable_planning = _needs_planning(user_message)
+    need_contract = (
+        settings.INTENT_ROUTER_ENABLED
+        or settings.CONCISE_AND_FORMAT_CONTRACT_ENABLED
+        or settings.STRICT_DOC_SEPARATION_ENABLED
+        or settings.FORMAT_QUALITY_FILTER_ENABLED
+    )
+    if need_contract:
         intent = classify_intent(
             user_message,
             has_attachments=has_attachments,
             has_history=bool(history),
         )
-        msgs.insert(0, SystemMessage(content=build_intent_contract_instruction(intent)))
-        enable_magicore = enable_magicore and intent in ("solve_problem", "solve_exam_from_attachment")
+        msgs.insert(
+            0,
+            SystemMessage(
+                content=build_intent_contract_instruction(
+                    intent,
+                    user_message=user_message,
+                    concise_and_format_enabled=settings.CONCISE_AND_FORMAT_CONTRACT_ENABLED,
+                    strict_doc_separation_enabled=settings.STRICT_DOC_SEPARATION_ENABLED,
+                    format_quality_enabled=settings.FORMAT_QUALITY_FILTER_ENABLED,
+                )
+            ),
+        )
+        if settings.INTENT_ROUTER_ENABLED:
+            enable_magicore = enable_magicore and intent in ("solve_problem", "solve_exam_from_attachment")
+
+    # F5: Bỏ qua Planner (tiết kiệm 1 vòng gọi LLM) cho yêu cầu tóm tắt đơn bước hoặc câu hỏi ngắn gọn/nhớ đơn giản
+    if settings.FAST_SUMMARY_ROUTING_ENABLED:
+        low_msg = (user_message or "").strip().lower()
+        is_multi_step = any(
+            k in low_msg
+            for k in (
+                "rồi xuất",
+                "rồi tạo",
+                "sau đó xuất",
+                "sau đó tạo",
+                "và xuất",
+                "xuất file",
+                "xuất pdf",
+                "và tạo",
+                "lập lộ trình",
+            )
+        )
+        is_summary_only = any(k in low_msg for k in ("tóm tắt", "ý chính", "summary")) and not is_multi_step
+        if is_summary_only or is_concise_request(user_message) or (is_simple_recall_question(user_message) and not is_multi_step):
+            enable_planning = False
+            enable_magicore = False
 
     return {
         "messages": msgs,
         "user_query": user_message,
-        "enable_planning": _needs_planning(user_message),
+        "enable_planning": enable_planning,
         "enable_magicore": enable_magicore,
         "require_approval": require_approval,
         "plan_steps": [],
@@ -842,6 +890,17 @@ async def run_study_agent(
         model_name=model_name,
         api_key=api_key,
     )
+    deleted_doc_instr = ""
+    if settings.DELETED_DOC_CHECK_ENABLED:
+        ref_status = await inspect_referenced_document_status(
+            ctx.db,
+            user_id=ctx.user_id,
+            user_message=user_message,
+            authorized_document_ids=ctx.authorized_document_ids,
+        )
+        if ref_status:
+            deleted_doc_instr = ref_status["instruction"]
+
     state = _initial_state(
         user_message,
         history=eff_history,
@@ -851,6 +910,7 @@ async def run_study_agent(
         reply_context_block=reply_block,
         recent_message_id_hint=msg_id_hint,
         attachment_context_block=attachment_context_block,
+        deleted_doc_instruction=deleted_doc_instr,
     )
 
     result = await graph.ainvoke(state, config={"recursion_limit": MAX_RECURSION_LIMIT})
@@ -936,6 +996,17 @@ async def stream_study_agent(
         model_name=model_name,
         api_key=api_key,
     )
+    deleted_doc_instr = ""
+    if settings.DELETED_DOC_CHECK_ENABLED:
+        ref_status = await inspect_referenced_document_status(
+            ctx.db,
+            user_id=ctx.user_id,
+            user_message=user_message,
+            authorized_document_ids=ctx.authorized_document_ids,
+        )
+        if ref_status:
+            deleted_doc_instr = ref_status["instruction"]
+
     state = _initial_state(
         user_message,
         history=eff_history,
@@ -945,6 +1016,7 @@ async def stream_study_agent(
         reply_context_block=reply_block,
         recent_message_id_hint=msg_id_hint,
         attachment_context_block=attachment_context_block,
+        deleted_doc_instruction=deleted_doc_instr,
     )
     use_magicore = state["enable_magicore"]
 

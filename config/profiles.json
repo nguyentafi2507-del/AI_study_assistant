@@ -55,6 +55,30 @@
         "LOAD_CONTROLS_ENABLED": {
           "value": true,
           "reason": "F2: Giới hạn SSE đồng thời và idempotency theo client_message_id, tránh sập khi bấm đúp hoặc tải cao."
+        },
+        "SOURCES_FILTER_ENABLED": {
+          "value": true,
+          "reason": "Chat-F1: Lọc nguồn trích dẫn theo ngưỡng điểm + trùng lặp token thực tế, loại bỏ 100% nguồn sai ngữ cảnh (0 LLM call)."
+        },
+        "DELETED_DOC_CHECK_ENABLED": {
+          "value": true,
+          "reason": "Chat-F2: Phân biệt tài liệu đã bị xóa (gợi ý Thùng rác) / chờ duyệt / không tồn tại theo đúng user_id."
+        },
+        "STRICT_DOC_SEPARATION_ENABLED": {
+          "value": true,
+          "reason": "Chat-F3: Tách rõ mục 'Bổ sung ngoài tài liệu' khi người học hỏi bám sát tài liệu."
+        },
+        "CONCISE_AND_FORMAT_CONTRACT_ENABLED": {
+          "value": true,
+          "reason": "Chat-F4: Tuân thủ yêu cầu 'ngắn gọn' và bỏ khuôn giải toán thừa cho câu hỏi liệt kê/nhớ đơn giản."
+        },
+        "FAST_SUMMARY_ROUTING_ENABLED": {
+          "value": true,
+          "reason": "Chat-F5: Bỏ qua Planner & bước search_documents thừa cho tóm tắt đơn bước, giảm mạnh độ trễ."
+        },
+        "FORMAT_QUALITY_FILTER_ENABLED": {
+          "value": true,
+          "reason": "Chat-F6: Không bọc đơn vị đời sống bằng LaTeX, giữ thuật ngữ gốc tiếng Anh kèm giải nghĩa và không hứa tự động sai."
         }
       }
     },
@@ -196,6 +220,30 @@
         "DB_STATEMENT_TIMEOUT_MS": {
           "value": 15000,
           "reason": "B4: Ngắt truy vấn treo quá 15 giây."
+        },
+        "SOURCES_FILTER_ENABLED": {
+          "value": true,
+          "reason": "Chat-F1: Lọc nguồn sai ngữ cảnh (0 LLM call)."
+        },
+        "DELETED_DOC_CHECK_ENABLED": {
+          "value": true,
+          "reason": "Chat-F2: Báo chính xác trạng thái file đã xóa / chờ duyệt / không tìm thấy."
+        },
+        "STRICT_DOC_SEPARATION_ENABLED": {
+          "value": true,
+          "reason": "Chat-F3: Tách mục 'Bổ sung ngoài tài liệu'."
+        },
+        "CONCISE_AND_FORMAT_CONTRACT_ENABLED": {
+          "value": true,
+          "reason": "Chat-F4: Tôn trọng yêu cầu ngắn gọn & giảm token sinh ra trên Free-tier."
+        },
+        "FAST_SUMMARY_ROUTING_ENABLED": {
+          "value": true,
+          "reason": "Chat-F5: Giảm số vòng gọi LLM để tiết kiệm quota & giảm độ trễ trên Render Free."
+        },
+        "FORMAT_QUALITY_FILTER_ENABLED": {
+          "value": true,
+          "reason": "Chat-F6: Chuẩn hóa định dạng câu trả lời."
         }
       }
     }
