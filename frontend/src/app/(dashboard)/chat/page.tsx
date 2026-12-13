@@ -5,8 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
+  Bell,
   BookOpen,
   Brain,
+  CalendarClock,
   FileQuestion,
   FileText,
   FolderKanban,
@@ -27,6 +29,7 @@ import { GlobalSearchButton, NotificationBell } from "@/components/layout/Global
 import { UserAvatarButton } from "@/components/layout/UserAvatarButton";
 import { useAuth } from "@/hooks/useAuth";
 import { useChat } from "@/hooks/useChat";
+import { useNotifications, type NotificationItem } from "@/hooks/useWorkspace";
 import {
   useCreateWorkspaceConversation,
   useStudyWorkspaces,
@@ -85,6 +88,7 @@ export default function ChatListPage() {
   const { user } = useAuth();
   const { sendMessage } = useChat();
   const { data: workspaces = [], isLoading } = useStudyWorkspaces();
+  const { data: notifData } = useNotifications();
   const { activeWorkspaceId, setActiveWorkspaceId } = useWorkspaceStore();
   const activeWorkspace = workspaces.find((w) => w.id === activeWorkspaceId) ?? null;
   const { data: activeWsConvs = [] } = useWorkspaceConversations(activeWorkspace?.id ?? "");
@@ -168,6 +172,20 @@ export default function ChatListPage() {
     router.push(`/chat/${convId}`);
   };
 
+  const todayNotifications = useMemo(() => {
+    const all = notifData?.items ?? [];
+    // Ưu tiên thông báo đến hạn hôm nay / quá hạn, giữ nguyên thứ tự ưu tiên từ backend
+    const dueToday = all.filter((n) => n.is_today !== false);
+    return dueToday.length > 0 ? dueToday : all;
+  }, [notifData]);
+
+  const handleOpenNotification = (n: NotificationItem) => {
+    if (n.workspace_id) {
+      setActiveWorkspaceId(n.workspace_id);
+    }
+    router.push(n.url);
+  };
+
   const displayName = user?.full_name ?? "bạn";
 
   return (
@@ -226,6 +244,117 @@ export default function ChatListPage() {
               <MoonLogo size={150} />
             </div>
           </section>
+
+          {/* ─── Thông báo & Lịch học đến hạn hôm nay (nhấn để vào thẳng Không gian học tập & trang tương ứng) ─── */}
+          {todayNotifications.length > 0 && (
+            <section
+              className="card-night p-4 sm:p-5"
+              style={{ borderColor: "rgba(251, 191, 36, 0.35)" }}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+                <p className="flex items-center gap-2 text-base font-semibold" style={{ color: "var(--text-primary)" }}>
+                  <Bell size={16} style={{ color: "#fbbf24" }} />
+                  Thông báo &amp; Lịch học hôm nay
+                  <span
+                    className="px-2 py-0.5 rounded-full text-xs font-bold"
+                    style={{ background: "rgba(251, 191, 36, 0.18)", color: "#fcd34d" }}
+                  >
+                    {todayNotifications.length}
+                  </span>
+                </p>
+                <Link
+                  href="/workspace?tab=calendar"
+                  className="text-xs font-semibold inline-flex items-center gap-1 hover:underline"
+                  style={{ color: "#c4b5fd" }}
+                >
+                  Xem toàn bộ lịch <ArrowRight size={13} />
+                </Link>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {todayNotifications.map((n) => {
+                  const isWarn = n.level === "warning";
+                  const TypeIcon =
+                    n.type === "ai_plan"
+                      ? CalendarClock
+                      : n.type === "flashcards"
+                        ? Brain
+                        : n.type === "deadline"
+                          ? Map
+                          : Target;
+                  const accent =
+                    n.type === "ai_plan"
+                      ? "#60a5fa"
+                      : n.type === "flashcards"
+                        ? "#c084fc"
+                        : n.type === "deadline"
+                          ? "#f472b6"
+                          : "#4ade80";
+                  return (
+                    <button
+                      key={n.id}
+                      type="button"
+                      onClick={() => handleOpenNotification(n)}
+                      className="group text-left p-3.5 rounded-2xl flex items-start gap-3 transition hover:brightness-115 cursor-pointer"
+                      style={{
+                        background: isWarn ? "rgba(251, 191, 36, 0.08)" : "rgba(20, 20, 58, 0.7)",
+                        border: isWarn
+                          ? "1px solid rgba(251, 191, 36, 0.35)"
+                          : "1px solid var(--border-subtle)",
+                      }}
+                    >
+                      <span
+                        className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5"
+                        style={{ background: `${accent}22`, border: `1px solid ${accent}44` }}
+                      >
+                        <TypeIcon size={16} style={{ color: accent }} />
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
+                          {n.workspace_name && (
+                            <span
+                              className="text-[10px] font-semibold px-2 py-0.5 rounded-full truncate max-w-[180px]"
+                              style={{ background: "rgba(109,94,252,0.22)", color: "#c4b5fd" }}
+                            >
+                              {n.workspace_name}
+                            </span>
+                          )}
+                          <span
+                            className="text-[10px] font-medium px-1.5 py-0.5 rounded-full"
+                            style={{
+                              background: isWarn ? "rgba(251,191,36,0.18)" : "rgba(96,165,250,0.16)",
+                              color: isWarn ? "#fcd34d" : "#93c5fd",
+                            }}
+                          >
+                            {n.type === "ai_plan"
+                              ? "Lịch học AI"
+                              : n.type === "flashcards"
+                                ? "Ôn Flashcards"
+                                : n.type === "deadline"
+                                  ? "Hạn lộ trình"
+                                  : "Mục tiêu"}
+                          </span>
+                        </div>
+                        <p
+                          className="text-sm font-semibold leading-snug group-hover:underline"
+                          style={{ color: "var(--text-primary)" }}
+                        >
+                          {n.title}
+                        </p>
+                        <p className="text-xs mt-0.5 leading-relaxed line-clamp-2" style={{ color: "var(--text-secondary)" }}>
+                          {n.body}
+                        </p>
+                      </div>
+                      <ArrowRight
+                        size={15}
+                        className="flex-shrink-0 mt-1 transition-transform group-hover:translate-x-0.5"
+                        style={{ color: "#c4b5fd" }}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
 
           {/* ─── Bắt đầu trò chuyện nhanh với AI Agent ─── */}
           <section className="card-night p-4 sm:p-6">

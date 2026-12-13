@@ -29,14 +29,8 @@ const TUTOR_MODES = [
   { id: "default", label: "Gia sư chuẩn" },
   { id: "socratic", label: "Socratic gợi mở" },
   { id: "eli5", label: "Đơn giản (ELI5)" },
-  { id: "exam_coach", label: "Luyện thi" },
-  { id: "strict_critic", label: "Phản biện" },
+  { id: "exam_coach", label: "Luyện thi & Chấm bài" },
 ];
-
-const DOC_SCOPES = [
-  { id: "workspace", label: "Toàn bộ Workspace" },
-  { id: "all_allowed", label: "Toàn bộ thư viện" },
-] as const;
 
 export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps) {
   void _conversationId;
@@ -56,7 +50,8 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
   }, [searchParams, router]);
 
   const [tutorMode, setTutorMode] = useState("default");
-  const [documentScope, setDocumentScope] = useState<"workspace" | "all_allowed">("workspace");
+  // B5: Giữ mặc định allowExternal=true (như hành vi cũ); tắt = chỉ bám tài liệu đã duyệt của Workspace
+  const [allowExternal, setAllowExternal] = useState(true);
   const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
   const { data: modelsData } = useAvailableModels();
   const [selectedModelId, setSelectedModelId] = useState<string>(() => {
@@ -119,9 +114,9 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
     sendMessage(content, [], {
       ...options,
       tutorMode,
-      documentScope,
+      documentScope: "workspace",
       workspaceId: activeWorkspaceId || undefined,
-      allowExternal: true,
+      allowExternal,
       llmProvider: activeModelObj?.provider,
       llmModel: activeModelObj?.model,
     });
@@ -131,9 +126,9 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
     sendMessage(promptText, [], {
       requireApproval: false,
       tutorMode,
-      documentScope,
+      documentScope: "workspace",
       workspaceId: activeWorkspaceId || undefined,
-      allowExternal: true,
+      allowExternal,
       llmProvider: activeModelObj?.provider,
       llmModel: activeModelObj?.model,
     });
@@ -217,23 +212,23 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
                 ))}
               </select>
             )}
-            <select
-              value={documentScope}
-              onChange={(e) => setDocumentScope(e.target.value as "workspace" | "all_allowed")}
-              title="Phạm vi tài liệu Agent được phép truy xuất"
-              className="px-2 sm:px-2.5 py-1.5 sm:py-1 rounded-lg text-xs font-medium focus:outline-none flex-shrink-0"
+            <button
+              type="button"
+              onClick={() => setAllowExternal((v) => !v)}
+              title={
+                allowExternal
+                  ? "Đang BẬT: Ưu tiên tài liệu trong Workspace, phần ngoài tài liệu sẽ được gắn nhãn bổ sung."
+                  : "Đang TẮT: Chỉ trả lời dựa trên tài liệu đã duyệt trong Workspace hiện tại."
+              }
+              className="px-2 sm:px-2.5 py-1.5 sm:py-1 rounded-lg text-xs font-medium flex items-center gap-1.5 flex-shrink-0 transition-colors"
               style={{
-                background: "rgba(13, 13, 38, 0.85)",
-                border: "1px solid var(--border-default)",
-                color: "var(--text-primary)",
+                background: allowExternal ? "rgba(16, 185, 129, 0.16)" : "rgba(13, 13, 38, 0.85)",
+                border: allowExternal ? "1px solid rgba(16, 185, 129, 0.45)" : "1px solid var(--border-default)",
+                color: allowExternal ? "#6ee7b7" : "var(--text-secondary)",
               }}
             >
-              {DOC_SCOPES.map((s) => (
-                <option key={s.id} value={s.id} style={{ background: "#0d0d26", color: "#eeeaff" }}>
-                  Phạm vi: {s.label}
-                </option>
-              ))}
-            </select>
+              <span>{allowExternal ? "Kiến thức ngoài: Bật" : "Chỉ bám tài liệu"}</span>
+            </button>
             <select
               value={tutorMode}
               onChange={(e) => setTutorMode(e.target.value)}

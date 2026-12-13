@@ -57,8 +57,11 @@ Khi cần phục vụ nhiều người dùng hơn:
 - Tăng `MEMORY_LIMIT_MB`, `MAX_CONCURRENT_STREAMS_GLOBAL`, `MAX_CONCURRENT_STREAMS_PER_USER`, `DB_POOL_SIZE`, `DAILY_CHAT_LIMIT_PER_USER=0`.
 - Đổi `MOON_PROFILE=recommended` nếu không còn ràng buộc 512 MB.
 
-## 6. Rủi ro còn lại cần lưu ý
+## 6. Bảo mật & Rủi ro còn lại cần lưu ý
 
-- Frontend vẫn lưu access/refresh token trong `localStorage` để giữ tương thích SPA đa tên miền (Vercel ↔ Render); bề mặt XSS đã được giảm mạnh nhờ chặn HTML thô trong Markdown, `trust: false` cho KaTeX, chặn `javascript:` URL và security headers.
-- `next@16.2.12` và `katex` có cảnh báo `npm audit` yêu cầu nâng major/minor (`next@16.5.1`, `rehype-katex`); cần kiểm thử kỹ trước khi nâng cấp phá vỡ (breaking upgrade).
-- Xuất PDF ở `render_free` dùng **PyMuPDF Story** (không Chromium) để tiết kiệm RAM, nên công thức LaTeX phức tạp trong file PDF sẽ đơn giản hơn so với bản render bằng Chromium trên máy local.
+- **Bắt buộc ở Production (`S0`):** Khi `APP_ENV=production`, backend từ chối khởi động nếu chạy `MOON_PROFILE=safe` mà chưa bật các cờ bảo mật bắt buộc (`SECURITY_HEADERS_ENABLED`, `AUTH_RATE_LIMIT_ENABLED`, `UPLOAD_MAGIC_BYTES_CHECK`, các giới hạn tải lên) — trừ khi đặt tường minh `ALLOW_INSECURE_PRODUCTION=true`.
+- **`TRUST_PROXY_HEADERS`:** Chỉ bật `true` khi chạy sau reverse proxy tin cậy (Render, Vercel, Nginx). Mặc định `false` để tránh giả mạo `X-Forwarded-For` khi chạy trực tiếp.
+- **CSP (`S5`):** Hồ sơ `render_free` và `recommended` mặc định chạy CSP ở chế độ thực thi (`CSP_REPORT_ONLY=false`); frontend Next.js đặt `CSP_MODE=enforce` khi build production (`CSP_MODE=report-only` hoặc `off` để quay lui nhanh).
+- **Token ở Frontend:** Frontend vẫn lưu access/refresh token trong `localStorage` để giữ tương thích SPA đa tên miền (Vercel ↔ Render); bề mặt XSS đã được giảm mạnh nhờ CSP thực thi, chặn HTML thô trong Markdown, `trust: false` cho KaTeX và chặn `javascript:` URL.
+- **Phụ thuộc:** `next` đã nâng lên `16.5.1` và vá các gói high/critical qua `npm audit fix --omit=dev` (còn 4 cảnh báo `low` ở `katex`/`rehype-katex` đã giảm thiểu bằng `trust: false`).
+- **Xuất PDF:** Ở `render_free`, xuất PDF dùng **PyMuPDF Story** (không Chromium) để tiết kiệm RAM, nên công thức LaTeX phức tạp trong file PDF sẽ đơn giản hơn so với bản render bằng Chromium trên máy local.

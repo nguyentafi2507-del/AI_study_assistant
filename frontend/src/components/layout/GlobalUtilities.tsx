@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useGlobalSearch, useNotifications } from "@/hooks/useWorkspace";
 import { useChatStore } from "@/store/chatStore";
+import { useWorkspaceStore } from "@/store/workspaceStore";
 
 /** Nút & Modal Tìm kiếm toàn cục (Ctrl + K): tìm Tài liệu, Hội thoại, Quiz, Flashcards, Lộ trình, Bookmarks. */
 export function GlobalSearchButton() {
@@ -97,8 +98,8 @@ export function GlobalSearchButton() {
         mounted &&
         createPortal(
           <div
-            className="fixed inset-0 z-[120] flex items-stretch sm:items-start justify-center sm:pt-20 sm:px-4"
-            style={{ background: "rgba(4, 3, 18, 0.82)", backdropFilter: "blur(6px)" }}
+            className="fixed inset-0 z-[9990] flex items-stretch sm:items-start justify-center sm:pt-20 sm:px-4"
+            style={{ background: "rgba(4, 3, 18, 0.86)", backdropFilter: "blur(6px)" }}
             onClick={() => setOpen(false)}
           >
             <div
@@ -393,11 +394,21 @@ export function NotificationBell() {
       {open &&
         mounted &&
         createPortal(
-          <div
-            ref={panelRef}
-            className="card-night fixed right-3 sm:right-6 top-[calc(3.75rem+env(safe-area-inset-top))] w-[min(20rem,calc(100vw-1.5rem))] p-3 z-[120] animate-fade-in shadow-2xl"
-            style={{ borderColor: "var(--border-strong)" }}
-          >
+          <>
+            <div
+              className="fixed inset-0 z-[9989]"
+              style={{ background: "rgba(4, 3, 18, 0.35)" }}
+              onClick={() => setOpen(false)}
+            />
+            <div
+              ref={panelRef}
+              className="fixed right-3 sm:right-6 top-[calc(3.75rem+env(safe-area-inset-top))] w-[min(21rem,calc(100vw-1.5rem))] p-3.5 rounded-2xl z-[9990] animate-fade-in"
+              style={{
+                background: "#0e0e2c",
+                border: "1px solid rgba(167, 139, 250, 0.42)",
+                boxShadow: "0 20px 55px rgba(0, 0, 0, 0.8)",
+              }}
+            >
           <div className="flex items-center justify-between gap-2 px-1 mb-2">
             <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: "#c4b5fd" }}>
               Thông báo học tập ({count})
@@ -442,9 +453,22 @@ export function NotificationBell() {
                 >
                   <Link
                     href={n.url}
-                    onClick={() => setOpen(false)}
+                    onClick={() => {
+                      if (n.workspace_id) {
+                        useWorkspaceStore.getState().setActiveWorkspaceId(n.workspace_id);
+                      }
+                      setOpen(false);
+                    }}
                     className="block pl-3 pr-8 py-2.5"
                   >
+                    {n.workspace_name && (
+                      <span
+                        className="inline-block text-[10px] font-medium px-1.5 py-0.5 rounded mb-1"
+                        style={{ background: "rgba(109,94,252,0.22)", color: "#c4b5fd" }}
+                      >
+                        {n.workspace_name}
+                      </span>
+                    )}
                     <p className="text-xs font-semibold" style={{ color: "var(--text-primary)" }}>
                       {n.title}
                     </p>
@@ -478,7 +502,8 @@ export function NotificationBell() {
               Xem toàn bộ trên Lịch học tập →
             </Link>
           </div>
-        </div>,
+            </div>
+          </>,
           document.body
         )}
     </div>

@@ -133,7 +133,8 @@ Nguyên tắc trình bày & giảng giải (BẮT BUỘC):
   - Công thức khối riêng dòng: bọc trong `$$ ... $$` trên dòng riêng; dùng `\begin{cases}` cho hệ phương trình và `\begin{aligned}` cho chuỗi biến đổi nhiều dòng.
   - KHÔNG viết công thức thô kiểu `sqrt(x)`, `x^2/2` hay đặt công thức toán trong backtick.
 - **Làm ĐÚNG yêu cầu của người học — KHÔNG tự chế sai mục đích**:
-  - Khi người học muốn xuất file lời giải/đề cương/ghi chú/bảng so sánh → gọi `create_custom_document_file`, TUYỆT ĐỐI KHÔNG tự ý tạo Quiz hay Flashcards thay thế.
+  - **TUYỆT ĐỐI KHÔNG tự ý xuất file** (`create_custom_document_file`, `export_study_file`) khi người học chỉ hỏi bài, giảng bài hay tóm tắt thông thường. CHỈ gọi công cụ xuất file khi người học yêu cầu RÕ RÀNG muốn xuất/tải file PDF, Word, Excel, CSV hoặc Anki.
+  - Khi người học thực sự yêu cầu xuất file lời giải/đề cương/ghi chú/bảng so sánh → gọi `create_custom_document_file`, TUYỆT ĐỐI KHÔNG tự ý tạo Quiz hay Flashcards thay thế.
 - **Hành động NGAY trên toàn bộ tài liệu trong Không gian — KHÔNG hỏi lại thừa (BẮT BUỘC)**:
   - Khi người học yêu cầu giảng bài, tóm tắt, lập sơ đồ tư duy, giải thích, giải bài, tạo quiz/flashcards/lộ trình hoặc xuất file từ tài liệu:
     - Luôn **để trống `document_id`** khi gọi `summarize_documents`, `search_documents`, `create_quiz`, `create_flashcards` (trừ khi người học nêu đích danh 1 file trong danh sách tài liệu đã cung cấp). **TUYỆT ĐỐI KHÔNG tự bịa UUID.**
@@ -301,16 +302,17 @@ def _build_initial_messages(
             sel = select_history_by_token_budget(history)
             selected_items = sel.kept_messages
         else:
-            selected_items = list(history[-MAX_HISTORY_MESSAGES:])
+            # Giới hạn cứng 6 tin nhắn gần nhất & rút gọn mỗi lượt cũ để không bao giờ tràn cửa sổ ngữ cảnh (4096 token)
+            selected_items = list(history[-6:])
         for item in selected_items:
             role = (item.get("role") or "").lower()
             text = (item.get("content") or "").strip()
             if not text:
                 continue
             if role == "user":
-                msgs.append(HumanMessage(content=text))
+                msgs.append(HumanMessage(content=text[:450] + ("…" if len(text) > 450 else "")))
             elif role == "assistant":
-                msgs.append(AIMessage(content=text))
+                msgs.append(AIMessage(content=text[:750] + ("… [đã rút gọn]" if len(text) > 750 else "")))
 
     final_user_text = f"{focus_note}\n{user_message}".strip() if focus_note else user_message
     msgs.append(HumanMessage(content=final_user_text))
@@ -371,13 +373,29 @@ def build_study_agent_graph(
     provider_name: Optional[str] = None,
     model_name: Optional[str] = None,
     api_key: Optional[str] = None,
+    history: Optional[List[Dict[str, str]]] = None,
+    user_message: str = "",
 ):
     """Dựng và compile Multi-Agent LangGraph StateGraph."""
+    from app.services.chat_mode_scope import (
+        EXTERNAL_KNOWLEDGE_LABEL,
+        build_tutor_mode_contract_prompt,
+        normalize_tutor_mode,
+    )
+
     tools = build_study_tools(ctx)
     llm = build_chat_model(provider_name, model_name=model_name, api_key=api_key)
     llm_with_tools = llm.bind_tools(tools)
 
-    tutor_mode_instruction = TUTOR_MODE_PROMPTS.get((tutor_mode or "default").lower().strip(), "")
+    if settings.TUTOR_MODE_CONTRACTS_ENABLED:
+        eff_mode = normalize_tutor_mode(tutor_mode)
+        tutor_mode_instruction = build_tutor_mode_contract_prompt(
+            eff_mode, history=history or [], user_message=user_message
+        )
+    else:
+        eff_mode = (tutor_mode or "default").lower().strip()
+        tutor_mode_instruction = TUTOR_MODE_PROMPTS.get(eff_mode, "")
+
     scope_labels = {
         "selected": "Chỉ tìm trong các tài liệu người học đã chọn",
         "workspace": "Tìm trong toàn bộ tài liệu thuộc Không gian học tập (Workspace)",
@@ -385,22 +403,39 @@ def build_study_agent_graph(
     }
     scope_desc = scope_labels.get(ctx.document_scope, scope_labels["workspace"])
     if ctx.allow_external:
-        knowledge_policy_instruction = (
-            f"**Phạm vi tri thức:** {scope_desc}. **Nguyên tắc ưu tiên tài liệu:** "
-            "LUÔN ưu tiên tìm kiếm (`search_documents`) và trả lời dựa trên tài liệu trong phạm vi trước (kèm trích dẫn nguồn). "
-            "CHỈ khi tài liệu không có thông tin hoặc chỉ có một phần thì mới tự động bổ sung bằng kiến thức bên ngoài, "
-            "và phân tách rõ phần **Theo tài liệu của bạn** với phần **Kiến thức bổ sung bên ngoài**."
-        )
+        if settings.STRICT_ALLOW_EXTERNAL_ENABLED:
+            knowledge_policy_instruction = (
+                f"**Phạm vi tri thức:** {scope_desc}. **Kiến thức bên ngoài: ĐANG BẬT.** "
+                "LUÔN ưu tiên bám sát đoạn trích từ tài liệu trong phạm vi trước (kèm trích dẫn nguồn). "
+                f"Mọi phần kiến thức ngoài tài liệu BẮT BUỘC đặt dưới tiêu đề hoặc nhãn **`{EXTERNAL_KNOWLEDGE_LABEL}`**; "
+                f"nếu không có bằng chứng tài liệu, đặt nhãn `> ℹ️ **{EXTERNAL_KNOWLEDGE_LABEL}**` ngay dòng đầu tiên."
+            )
+        else:
+            knowledge_policy_instruction = (
+                f"**Phạm vi tri thức:** {scope_desc}. **Nguyên tắc ưu tiên tài liệu:** "
+                "LUÔN ưu tiên tìm kiếm (`search_documents`) và trả lời dựa trên tài liệu trong phạm vi trước (kèm trích dẫn nguồn). "
+                "CHỈ khi tài liệu không có thông tin hoặc chỉ có một phần thì mới tự động bổ sung bằng kiến thức bên ngoài, "
+                "và phân tách rõ phần **Theo tài liệu của bạn** với phần **Kiến thức bổ sung bên ngoài**."
+            )
     else:
         knowledge_policy_instruction = (
             f"**Phạm vi tri thức:** {scope_desc}. **Kiến thức bên ngoài: ĐANG TẮT.** "
-            "Khi người học hỏi về nội dung tài liệu, chỉ trả lời dựa trên các đoạn trích dẫn từ `search_documents`. "
-            "Nếu tài liệu không đề cập, hãy nói rõ tài liệu không có thông tin đó thay vì bịa đặt."
+            "Khi người học hỏi về nội dung tài liệu, CHỈ trả lời dựa trên các đoạn trích dẫn từ tài liệu được phép. "
+            "Nếu tài liệu không đề cập, nói rõ ngắn gọn tài liệu không có thông tin đó, TUYỆT ĐỐI KHÔNG tự viết bài giải thích dài từ kiến thức chung."
+        )
+
+    base_sys_prompt = AGENT_SYSTEM_PROMPT
+    # B6: Khi bật hợp đồng chế độ, gỡ bỏ khung 5 bước dài cố định đối với Socratic / ELI5 / Exam Coach để không ghi đè chế độ
+    if settings.TUTOR_MODE_CONTRACTS_ENABLED and eff_mode in ("socratic", "eli5", "exam_coach"):
+        base_sys_prompt = re.sub(
+            r"- \*\*Khi giảng giải, trình bày kiến thức hoặc giải bài tập\*\*:[\s\S]*?- \*\*Định dạng công thức toán học",
+            "- **Tuân thủ tuyệt đối hợp đồng Chế độ gia sư ở trên** (không tự ý mở rộng thành giáo trình 5 bước dài).\n- **Định dạng công thức toán học",
+            base_sys_prompt,
         )
 
     # Dùng .replace() thay vì .format() để tuyệt đối không lỗi KeyError với dấu ngoặc nhọn LaTeX (\frac{a}{b}, \begin{cases}...)
     system_content = (
-        AGENT_SYSTEM_PROMPT.replace("{language_instruction}", language_instruction)
+        base_sys_prompt.replace("{language_instruction}", language_instruction)
         .replace("{tutor_mode_instruction}", tutor_mode_instruction)
         .replace("{knowledge_policy_instruction}", knowledge_policy_instruction)
         .replace("{workspace_docs_context}", workspace_docs_context)
@@ -626,6 +661,8 @@ def _initial_state(
     recent_message_id_hint: Optional[str] = None,
     attachment_context_block: str = "",
     deleted_doc_instruction: str = "",
+    pre_retrieval_context_block: str = "",
+    force_skip_planner: bool = False,
 ) -> AgentState:
     msgs = _build_initial_messages(
         user_message,
@@ -638,11 +675,13 @@ def _initial_state(
     has_attachments = bool(attachment_context_block.strip())
     if has_attachments:
         msgs.insert(0, SystemMessage(content=attachment_context_block.strip()))
+    if pre_retrieval_context_block.strip():
+        msgs.insert(0, SystemMessage(content=pre_retrieval_context_block.strip()))
     if deleted_doc_instruction.strip():
         msgs.insert(0, SystemMessage(content=deleted_doc_instruction.strip()))
 
     enable_magicore = _needs_magicore(user_message)
-    enable_planning = _needs_planning(user_message)
+    enable_planning = False if force_skip_planner else _needs_planning(user_message)
     need_contract = (
         settings.INTENT_ROUTER_ENABLED
         or settings.CONCISE_AND_FORMAT_CONTRACT_ENABLED
@@ -866,6 +905,7 @@ async def run_study_agent(
     attachment_context_block: str = "",
 ) -> Dict[str, Any]:
     """Chạy Multi-Agent Study System (non-streaming)."""
+    ctx.current_user_message = user_message
     lang_instr, mem_ctx = await _load_memory_prompt(ctx, language_override=language)
     ws_docs_ctx = await _load_workspace_docs_prompt(ctx)
     eff_history, rolling_summary, reply_block, msg_id_hint, last_asst = await _prepare_memory_enhancements(
@@ -880,6 +920,56 @@ async def run_study_agent(
             role="user",
             content=user_message,
         )
+    from app.services.attachment_service import (
+        build_deterministic_no_evidence_reply,
+        inspect_workspace_document_status,
+    )
+    from app.services.chat_mode_scope import (
+        EXTERNAL_KNOWLEDGE_BANNER,
+        PreRetrievalResult,
+        ensure_external_label,
+        postprocess_answer_text,
+        run_pre_retrieval,
+        verify_tutor_mode_contract,
+    )
+
+    intent_for_b = classify_intent(
+        user_message, has_attachments=bool(attachment_context_block.strip()), has_history=bool(eff_history)
+    )
+    pre_ret = PreRetrievalResult(ran=False, has_ready_docs=bool(ctx.authorized_document_ids), has_evidence=False)
+    if settings.RETRIEVAL_FIRST_ENABLED:
+        pre_ret = await run_pre_retrieval(ctx, user_message, intent=intent_for_b)
+        if pre_ret.ran and not pre_ret.has_evidence and not ctx.allow_external and (
+            settings.STRICT_ALLOW_EXTERNAL_ENABLED or settings.WORKSPACE_DOC_STATUS_CHECK_ENABLED
+        ):
+            ws_status = await inspect_workspace_document_status(
+                ctx.db,
+                user_id=ctx.user_id,
+                workspace_id=ctx.workspace_id,
+                conversation_id=ctx.conversation_id,
+            )
+            short_reply = build_deterministic_no_evidence_reply(
+                ws_status, has_approved_but_irrelevant=pre_ret.has_ready_docs
+            )
+            if _any_memory_flag_enabled():
+                await save_chat_message(
+                    ctx.db,
+                    user_id=ctx.user_id,
+                    conversation_id=ctx.conversation_id,
+                    session_id=ctx.session_id,
+                    role="assistant",
+                    content=short_reply,
+                )
+            return {
+                "response": short_reply,
+                "raw_sources": [],
+                "artifacts": [],
+                "tool_steps": [],
+                "plan_steps": [],
+                "pending_actions": [],
+                "evaluation": {},
+            }
+
     graph = build_study_agent_graph(
         ctx,
         lang_instr,
@@ -889,6 +979,8 @@ async def run_study_agent(
         provider_name=provider_name,
         model_name=model_name,
         api_key=api_key,
+        history=eff_history,
+        user_message=user_message,
     )
     deleted_doc_instr = ""
     if settings.DELETED_DOC_CHECK_ENABLED:
@@ -901,6 +993,12 @@ async def run_study_agent(
         if ref_status:
             deleted_doc_instr = ref_status["instruction"]
 
+    skip_planner = bool(
+        settings.SKIP_PLANNER_SIMPLE_CHAT_ENABLED
+        and intent_for_b in ("chat_study", "meta_help", "attachment_question")
+        and not any(k in (user_message or "").lower() for k in ("xuất", "pdf", "quiz", "flashcard", "lộ trình", "roadmap"))
+    )
+
     state = _initial_state(
         user_message,
         history=eff_history,
@@ -911,6 +1009,8 @@ async def run_study_agent(
         recent_message_id_hint=msg_id_hint,
         attachment_context_block=attachment_context_block,
         deleted_doc_instruction=deleted_doc_instr,
+        pre_retrieval_context_block=pre_ret.context_block,
+        force_skip_planner=skip_planner,
     )
 
     result = await graph.ainvoke(state, config={"recursion_limit": MAX_RECURSION_LIMIT})
@@ -929,11 +1029,37 @@ async def run_study_agent(
         final_text = _strip_think(_extract_text(result["messages"][-1].content))
     final_clean = final_text.strip()
 
+    # B6: Kiểm tra hợp đồng chế độ gia sư (tối đa 1 lần sinh lại khi bật TUTOR_MODE_ENFORCE)
+    if settings.TUTOR_MODE_ENFORCE and settings.TUTOR_MODE_CONTRACTS_ENABLED and final_clean:
+        mode_check = verify_tutor_mode_contract(
+            tutor_mode, final_clean, user_message=user_message, history=eff_history
+        )
+        if not mode_check.passed and mode_check.retry_instruction:
+            try:
+                retry_llm = build_chat_model(provider_name, model_name=model_name, api_key=api_key)
+                retry_res = await retry_llm.ainvoke([
+                    SystemMessage(content=mode_check.retry_instruction),
+                    HumanMessage(content=f"Câu hỏi: {user_message}\n\nBản nháp cần sửa:\n{final_clean}"),
+                ])
+                retried = _strip_think(_extract_text(retry_res.content)).strip()
+                if retried:
+                    final_clean = retried
+            except Exception:
+                logger.warning("B6 TUTOR_MODE_ENFORCE retry failed", exc_info=True)
+
     if settings.ANSWER_LEAK_FILTER_ENABLED and final_clean:
         leak_rep = check_and_filter_answer_leaks(final_clean, has_attachments=bool(attachment_context_block.strip()))
         if not leak_rep.passed:
             logger.info("D4 answer leak filter triggered: violations=%s", leak_rep.violations)
             final_clean = leak_rep.sanitized_text or final_clean
+
+    if settings.STREAM_LEAK_FILTER_ENABLED and final_clean:
+        final_clean = postprocess_answer_text(final_clean)
+
+    if settings.STRICT_ALLOW_EXTERNAL_ENABLED and final_clean:
+        final_clean = ensure_external_label(
+            final_clean, has_evidence=bool(ctx.collected_sources), allow_external=ctx.allow_external
+        )
 
     _maybe_auto_export_artifact(ctx, user_message, final_clean, last_asst)
 
@@ -972,6 +1098,7 @@ async def stream_study_agent(
     attachment_context_block: str = "",
 ) -> AsyncIterator[Dict[str, Any]]:
     """Chạy Multi-Agent Study System dạng stream SSE."""
+    ctx.current_user_message = user_message
     lang_instr, mem_ctx = await _load_memory_prompt(ctx, language_override=language)
     ws_docs_ctx = await _load_workspace_docs_prompt(ctx)
     eff_history, rolling_summary, reply_block, msg_id_hint, last_asst = await _prepare_memory_enhancements(
@@ -986,6 +1113,58 @@ async def stream_study_agent(
             role="user",
             content=user_message,
         )
+    from app.services.attachment_service import (
+        build_deterministic_no_evidence_reply,
+        inspect_workspace_document_status,
+    )
+    from app.services.chat_mode_scope import (
+        EXTERNAL_KNOWLEDGE_BANNER,
+        EXTERNAL_KNOWLEDGE_LABEL,
+        PreRetrievalResult,
+        StreamingAnswerSanitizer,
+        postprocess_answer_text,
+        run_pre_retrieval,
+    )
+
+    intent_for_b = classify_intent(
+        user_message, has_attachments=bool(attachment_context_block.strip()), has_history=bool(eff_history)
+    )
+    pre_ret = PreRetrievalResult(ran=False, has_ready_docs=bool(ctx.authorized_document_ids), has_evidence=False)
+    if settings.RETRIEVAL_FIRST_ENABLED:
+        pre_ret = await run_pre_retrieval(ctx, user_message, intent=intent_for_b)
+        yield {
+            "type": "node_timing",
+            "node": "pre_retrieval",
+            "duration_ms": pre_ret.latency_ms,
+            "ran": pre_ret.ran,
+            "chunks": len(pre_ret.items),
+        }
+        if pre_ret.has_evidence:
+            yield {"type": "sources_raw", "items": list(ctx.collected_sources)}
+        elif pre_ret.ran and not ctx.allow_external and (
+            settings.STRICT_ALLOW_EXTERNAL_ENABLED or settings.WORKSPACE_DOC_STATUS_CHECK_ENABLED
+        ):
+            ws_status = await inspect_workspace_document_status(
+                ctx.db,
+                user_id=ctx.user_id,
+                workspace_id=ctx.workspace_id,
+                conversation_id=ctx.conversation_id,
+            )
+            short_reply = build_deterministic_no_evidence_reply(
+                ws_status, has_approved_but_irrelevant=pre_ret.has_ready_docs
+            )
+            yield {"type": "token", "text": short_reply}
+            if _any_memory_flag_enabled():
+                await save_chat_message(
+                    ctx.db,
+                    user_id=ctx.user_id,
+                    conversation_id=ctx.conversation_id,
+                    session_id=ctx.session_id,
+                    role="assistant",
+                    content=short_reply,
+                )
+            return
+
     graph = build_study_agent_graph(
         ctx,
         lang_instr,
@@ -995,6 +1174,8 @@ async def stream_study_agent(
         provider_name=provider_name,
         model_name=model_name,
         api_key=api_key,
+        history=eff_history,
+        user_message=user_message,
     )
     deleted_doc_instr = ""
     if settings.DELETED_DOC_CHECK_ENABLED:
@@ -1007,6 +1188,12 @@ async def stream_study_agent(
         if ref_status:
             deleted_doc_instr = ref_status["instruction"]
 
+    skip_planner = bool(
+        settings.SKIP_PLANNER_SIMPLE_CHAT_ENABLED
+        and intent_for_b in ("chat_study", "meta_help", "attachment_question")
+        and not any(k in (user_message or "").lower() for k in ("xuất", "pdf", "quiz", "flashcard", "lộ trình", "roadmap"))
+    )
+
     state = _initial_state(
         user_message,
         history=eff_history,
@@ -1017,8 +1204,15 @@ async def stream_study_agent(
         recent_message_id_hint=msg_id_hint,
         attachment_context_block=attachment_context_block,
         deleted_doc_instruction=deleted_doc_instr,
+        pre_retrieval_context_block=pre_ret.context_block,
+        force_skip_planner=skip_planner,
     )
     use_magicore = state["enable_magicore"]
+    need_ext_banner = bool(
+        settings.STRICT_ALLOW_EXTERNAL_ENABLED and ctx.allow_external and pre_ret.ran and not pre_ret.has_evidence
+    )
+    ext_banner_emitted = False
+    stream_sanitizer = StreamingAnswerSanitizer() if settings.STREAM_LEAK_FILTER_ENABLED else None
 
     _THINKING_TOOL_START: Dict[str, str] = {
         "list_documents": "Đang xem các tài liệu hiện có trong không gian học tập...",
@@ -1085,10 +1279,10 @@ async def stream_study_agent(
             thought_evt = _emit_thought_once("Đang phân tích yêu cầu và sắp xếp hướng giải quyết...")
             if thought_evt:
                 yield thought_evt
-            yield {"type": "tool_start", "tool": "agent_planner", "label": TOOL_LABELS["agent_planner"]}
+            yield {"type": "tool_start", "tool": "agent_planner", "label": TOOL_LABELS["agent_planner"], "is_node": True}
 
         elif kind == "on_chain_end" and name == "planner":
-            yield {"type": "tool_end", "tool": "agent_planner", "label": TOOL_LABELS["agent_planner"]}
+            yield {"type": "tool_end", "tool": "agent_planner", "label": TOOL_LABELS["agent_planner"], "is_node": True}
             out = (event.get("data") or {}).get("output")
             if isinstance(out, dict) and out.get("plan_steps"):
                 steps_txt = "\n".join(f"• {s}" for s in out["plan_steps"])
@@ -1157,16 +1351,39 @@ async def stream_study_agent(
                 if thought_evt:
                     yield thought_evt
             if clean_piece:
-                streamed_any_token = True
-                streamed_chunks.append(clean_piece)
-                yield {"type": "token", "text": clean_piece}
+                if need_ext_banner and not ext_banner_emitted:
+                    ext_banner_emitted = True
+                    if EXTERNAL_KNOWLEDGE_LABEL.lower() not in clean_piece.lower():
+                        streamed_any_token = True
+                        streamed_chunks.append(EXTERNAL_KNOWLEDGE_BANNER)
+                        yield {"type": "token", "text": EXTERNAL_KNOWLEDGE_BANNER}
+                out_piece = stream_sanitizer.feed(clean_piece) if stream_sanitizer else clean_piece
+                if out_piece:
+                    streamed_any_token = True
+                    streamed_chunks.append(out_piece)
+                    yield {"type": "token", "text": out_piece}
 
     if not entered_refiner:
         tail_vis, _tail_think = splitter.flush()
         if tail_vis:
+            if need_ext_banner and not ext_banner_emitted:
+                ext_banner_emitted = True
+                if EXTERNAL_KNOWLEDGE_LABEL.lower() not in tail_vis.lower():
+                    streamed_any_token = True
+                    streamed_chunks.append(EXTERNAL_KNOWLEDGE_BANNER)
+                    yield {"type": "token", "text": EXTERNAL_KNOWLEDGE_BANNER}
+            out_piece = stream_sanitizer.feed(tail_vis) if stream_sanitizer else tail_vis
+            if out_piece:
+                streamed_any_token = True
+                streamed_chunks.append(out_piece)
+                yield {"type": "token", "text": out_piece}
+
+    if stream_sanitizer is not None:
+        sanitized_tail = stream_sanitizer.flush()
+        if sanitized_tail:
             streamed_any_token = True
-            streamed_chunks.append(tail_vis)
-            yield {"type": "token", "text": tail_vis}
+            streamed_chunks.append(sanitized_tail)
+            yield {"type": "token", "text": sanitized_tail}
 
     if has_pending_approval and not streamed_any_token:
         yield {

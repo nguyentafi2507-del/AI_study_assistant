@@ -211,6 +211,7 @@ export function KnowledgeGraphViewer({
   const [showPrereqs, setShowPrereqs] = useState(true);
   const [showRelated, setShowRelated] = useState(true);
   const [viewMode, setViewMode] = useState<"graph" | "list">("graph");
+  const [showPlainGuide, setShowPlainGuide] = useState(true);
 
   // 3. Zoom & Pan + Kéo thả từng khung node + Mở rộng khung đồ thị khi nhiều khái niệm
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -399,6 +400,24 @@ export function KnowledgeGraphViewer({
     return scored[0];
   }, [graph.nodes, statuses, prereqMap]);
 
+  // Diễn giải đồ thị bằng ngôn ngữ tự nhiên (chủ đề trung tâm, nhóm theo vai trò & mạch liên kết chính)
+  const plainNarrative = useMemo(() => {
+    const byId = new Map(graph.nodes.map((n) => [n.id, n]));
+    const coreNodes = graph.nodes.filter((n) => n.group === "core");
+    const pillarNodes = graph.nodes.filter((n) => n.group === "concept" || n.group === "method");
+    const exampleNodes = graph.nodes.filter((n) => n.group === "example");
+    const keyLinks = graph.edges
+      .slice(0, 5)
+      .map((e) => {
+        const s = byId.get(e.source);
+        const t = byId.get(e.target);
+        if (!s || !t) return null;
+        return { source: s.label, relation: e.relation || "liên quan tới", target: t.label, targetId: t.id };
+      })
+      .filter((x): x is { source: string; relation: string; target: string; targetId: string } => x !== null);
+    return { coreNodes, pillarNodes, exampleNodes, keyLinks };
+  }, [graph.nodes, graph.edges]);
+
   const selectedNode = useMemo(
     () => graph.nodes.find((n) => n.id === selectedId) ?? null,
     [graph.nodes, selectedId]
@@ -573,6 +592,95 @@ export function KnowledgeGraphViewer({
           </p>
         </div>
       )}
+
+      {/* ─── Diễn giải nhanh Đồ thị bằng lời dễ hiểu ─── */}
+      <div
+        className="rounded-2xl px-4 sm:px-5 py-3.5 space-y-2.5"
+        style={{
+          background: "rgba(15, 23, 42, 0.72)",
+          border: "1px solid rgba(148, 163, 184, 0.22)",
+        }}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs font-bold flex items-center gap-2" style={{ color: "#e0e7ff" }}>
+            <Sparkles size={14} style={{ color: "#a78bfa" }} />
+            Diễn giải nhanh Đồ thị Kiến thức ({graph.nodes.length} khái niệm · {graph.edges.length} liên kết)
+          </p>
+          <button
+            type="button"
+            onClick={() => setShowPlainGuide((v) => !v)}
+            className="text-[11px] font-medium px-2 py-0.5 rounded-md cursor-pointer hover:bg-white/10"
+            style={{ color: "var(--text-secondary)" }}
+          >
+            {showPlainGuide ? "Thu gọn" : "Xem diễn giải"}
+          </button>
+        </div>
+        {showPlainGuide && (
+          <div className="space-y-2 text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+            <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+              💡 <strong>Cách đọc:</strong> Xem từ trên xuống dưới theo chiều mũi tên (<strong>A → B</strong> nghĩa là nắm <em>A</em> trước rồi học <em>B</em>). Nhấn vào bất kỳ ô nào để xem giải thích chi tiết hoặc chuyển sang tab <strong>Danh sách</strong> để đọc dạng thẻ.
+            </p>
+            {plainNarrative.coreNodes.length > 0 && (
+              <div>
+                <span className="font-semibold" style={{ color: "#c4b5fd" }}>1. Chủ đề trung tâm: </span>
+                {plainNarrative.coreNodes.map((n, i) => (
+                  <span key={n.id}>
+                    {i > 0 && " · "}
+                    <button
+                      type="button"
+                      onClick={() => focusOnNode(n.id)}
+                      className="font-semibold underline decoration-dotted cursor-pointer"
+                      style={{ color: "var(--text-primary)" }}
+                    >
+                      {n.label}
+                    </button>
+                    {n.summary ? ` — ${n.summary}` : ""}
+                  </span>
+                ))}
+              </div>
+            )}
+            {plainNarrative.pillarNodes.length > 0 && (
+              <div>
+                <span className="font-semibold" style={{ color: "#38bdf8" }}>2. Các trụ cột chính cần nắm: </span>
+                {plainNarrative.pillarNodes.slice(0, 6).map((n, i) => (
+                  <span key={n.id}>
+                    {i > 0 && " · "}
+                    <button
+                      type="button"
+                      onClick={() => focusOnNode(n.id)}
+                      className="font-medium underline decoration-dotted cursor-pointer"
+                      style={{ color: "var(--text-primary)" }}
+                    >
+                      {n.label}
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+            {plainNarrative.keyLinks.length > 0 && (
+              <div>
+                <span className="font-semibold" style={{ color: "#34d399" }}>3. Mạch liên kết chính: </span>
+                <ul className="mt-1 space-y-0.5 pl-4 list-disc">
+                  {plainNarrative.keyLinks.map((lk, idx) => (
+                    <li key={idx}>
+                      <strong style={{ color: "var(--text-primary)" }}>{lk.source}</strong>{" "}
+                      <span style={{ color: "#fde68a" }}>→ {lk.relation} →</span>{" "}
+                      <button
+                        type="button"
+                        onClick={() => focusOnNode(lk.targetId)}
+                        className="font-semibold underline decoration-dotted cursor-pointer"
+                        style={{ color: "var(--text-primary)" }}
+                      >
+                        {lk.target}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
 
       {/* ─── Thanh công cụ: Search Node · Filter by Status · Highlight Toggles ─── */}
       <div className="card-night p-4 flex flex-wrap items-center justify-between gap-3">

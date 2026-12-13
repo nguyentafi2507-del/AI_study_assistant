@@ -304,7 +304,12 @@ async def test_ai_planner_groups_by_goal_and_syncs_to_calendar_and_notifications
         assert day_slot["ai_plans"][0]["topic"] == "Học MDP và Bellman"
 
         notifs = await get_notifications(tz_offset=420, db=db, current_user=user)
-        assert any(n["type"] == "ai_plan" and "Ôn thi giữa kỳ RL" in n["title"] and n["url"] == "/workspace?tab=calendar" for n in notifs["items"])
+        assert any(
+            n["type"] == "ai_plan"
+            and "Ôn thi giữa kỳ RL" in n["title"]
+            and n["url"] == "/chat/conv-plan-1/adaptive?tab=planner"
+            for n in notifs["items"]
+        )
 
     await engine.dispose()
 

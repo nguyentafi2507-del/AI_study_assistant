@@ -15,7 +15,11 @@ from typing import Any, Dict, List, Literal, Optional
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
 from app.services import workspace_service
+
+import logging
+_ctx_logger = logging.getLogger("app.ai.agent.context")
 
 DocumentScope = Literal["selected", "workspace", "all_allowed"]
 
@@ -35,6 +39,7 @@ class AgentContext:
     authorized_document_ids: List[uuid.UUID] = field(default_factory=list)
     collected_sources: List[Dict[str, Any]] = field(default_factory=list)
     created_artifacts: List[Dict[str, Any]] = field(default_factory=list)
+    current_user_message: str = ""
 
     @property
     def mentioned_document_ids(self) -> List[uuid.UUID]:
@@ -60,8 +65,15 @@ async def build_agent_context(
         conversation_id=conversation_id,
     )
     selected = list(selected_document_ids or [])
-    # Nếu người dùng đang chọn phạm vi "selected" nhưng không gắn @ tài liệu nào, tự fallback về "workspace"
-    effective_scope: DocumentScope = "workspace" if (document_scope == "selected" and not selected) else document_scope
+    raw_scope = document_scope
+    if settings.SIMPLIFIED_SCOPE_ENABLED and raw_scope == "all_allowed":
+        _ctx_logger.debug("B5: document_scope='all_allowed' đã ngừng dùng, ánh xạ sang 'workspace'.")
+        raw_scope = "workspace"
+    # B5: Nếu người dùng @mention tài liệu cụ thể → tự động dùng phạm vi selected; ngược lại dùng workspace
+    if settings.SIMPLIFIED_SCOPE_ENABLED and selected:
+        effective_scope: DocumentScope = "selected"
+    else:
+        effective_scope = "workspace" if (raw_scope == "selected" and not selected) else raw_scope
     authorized_ids = await workspace_service.resolve_authorized_document_ids(
         db=db,
         user_id=user_id,

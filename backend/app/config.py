@@ -169,6 +169,16 @@ class Settings(BaseSettings):
     FAST_SUMMARY_ROUTING_ENABLED: bool = False
     FORMAT_QUALITY_FILTER_ENABLED: bool = False
 
+    # Chat Modes & Scope Hardening (B1–B10; tất cả TẮT ở safe để giữ nguyên hành vi cũ)
+    WORKSPACE_DOC_STATUS_CHECK_ENABLED: bool = False
+    RETRIEVAL_FIRST_ENABLED: bool = False
+    STRICT_ALLOW_EXTERNAL_ENABLED: bool = False
+    SIMPLIFIED_SCOPE_ENABLED: bool = False
+    TUTOR_MODE_CONTRACTS_ENABLED: bool = False
+    TUTOR_MODE_ENFORCE: bool = False
+    STREAM_LEAK_FILTER_ENABLED: bool = False
+    SKIP_PLANNER_SIMPLE_CHAT_ENABLED: bool = False
+
     # Load & resource resilience limits (F1-F5)
     MAX_CONCURRENT_STREAMS_GLOBAL: int = 40
     MAX_CONCURRENT_STREAMS_PER_USER: int = 3
@@ -185,9 +195,13 @@ class Settings(BaseSettings):
     TRUST_PROXY_HEADERS: bool = False
     SECURITY_HEADERS_ENABLED: bool = False
     CSP_REPORT_ONLY: bool = True
+    ALLOW_INSECURE_PRODUCTION: bool = False
+    MAX_JSON_BODY_KB: int = 0  # S4: 0 = tắt; render_free = 2048
+    MAX_JSON_BODY_KB_BACKUP: int = 20480  # trần riêng cho backup/restore
     AUTH_RATE_LIMIT_ENABLED: bool = False
     AUTH_MAX_ATTEMPTS_PER_WINDOW: int = 10
     AUTH_LOCKOUT_SECONDS: int = 300
+    AUTH_RATE_LIMIT_REDIS: bool = True
     RATE_LIMIT_PER_MINUTE: int = 300
     METRICS_TOKEN: Optional[str] = None
 
@@ -202,6 +216,7 @@ class Settings(BaseSettings):
 
     # AI usage quota (A6 — 0 = không giới hạn)
     DAILY_CHAT_LIMIT_PER_USER: int = 0
+    QUOTA_TZ_OFFSET_HOURS: int = 7
 
     # Render Free resilience (B1-B7)
     MEMORY_GUARD_ENABLED: bool = False

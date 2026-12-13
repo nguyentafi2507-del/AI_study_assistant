@@ -1,0 +1,10 @@
+# Danh sách bỏ qua pip-audit có giải trình (CI .github/workflows/security.yml đọc file này)
+# ecdsa 0.19.2: phụ thuộc gián tiếp của python-jose; upstream không vá (Minerva timing trên P-256). Moon dùng HS256 đối xứng, không dùng ECDSA.
+PYSEC-2026-1325
+# python-jose 3.5.0: chưa có bản vá upstream; chỉ ảnh hưởng khi verify khóa công khai bất đối xứng không khóa thuật toán. Moon khóa algorithms=[HS256] với secret đối xứng.
+PYSEC-2026-4298
+# orjson 3.13.0: phụ thuộc gián tiếp của langchain-core/langgraph; chưa có bản vá upstream.
+PYSEC-2026-4403
+PYSEC-2026-4404
+PYSEC-2026-4405
+PYSEC-2026-4406

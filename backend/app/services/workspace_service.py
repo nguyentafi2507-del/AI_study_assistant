@@ -41,10 +41,9 @@ async def get_workspace_or_404(
             )
         )
     ).scalar_one_or_none()
-    if not ws:
+    if not ws or ws.user_id != user_id:
+        # S7: tài nguyên của người khác trả 404 giống hệt không tồn tại
         raise NotFoundException("Không gian học tập")
-    if ws.user_id != user_id:
-        raise ForbiddenException("Bạn không có quyền truy cập không gian học tập này.")
     return ws
 
 
@@ -217,10 +216,8 @@ async def attach_document_to_workspace(
             select(Document).where(Document.id == document_id, Document.deleted_at.is_(None))
         )
     ).scalar_one_or_none()
-    if not doc:
+    if not doc or doc.user_id != user_id:
         raise NotFoundException("Tài liệu")
-    if doc.user_id != user_id:
-        raise ForbiddenException("Bạn không có quyền gắn tài liệu này vào không gian học tập.")
 
     existing = (
         await db.execute(
@@ -376,7 +373,10 @@ async def resolve_authorized_document_ids(
     if only_ready:
         base_conds.append(Document.status == DocumentStatus.READY.value)
 
-    if document_scope == "all_allowed":
+    from app.config import settings as _ws_settings
+
+    eff_scope = "workspace" if (_ws_settings.SIMPLIFIED_SCOPE_ENABLED and document_scope == "all_allowed") else document_scope
+    if eff_scope == "all_allowed":
         stmt = select(Document.id).where(*base_conds)
         allowed = list((await db.execute(stmt)).scalars().all())
     elif workspace_id is not None:

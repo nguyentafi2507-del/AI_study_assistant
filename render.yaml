@@ -36,6 +36,8 @@ services:
           property: connectionString
       - key: QDRANT_HOST
         sync: false # URL Qdrant Cloud Free
+      - key: QDRANT_API_KEY
+        sync: false # API Key Qdrant Cloud Free
       - key: QDRANT_PORT
         value: "6333"
       - key: LLM_PROVIDER

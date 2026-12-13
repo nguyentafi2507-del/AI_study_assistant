@@ -20,7 +20,9 @@ from html.parser import HTMLParser
 from typing import List, Optional
 from urllib.parse import unquote
 
-import fitz  # PyMuPDF
+def _fitz():
+    import fitz  # PyMuPDF (lazy import để giảm RSS lúc khởi động)
+    return fitz
 
 from app.core.exceptions import DocumentProcessingException
 
@@ -68,7 +70,7 @@ def _ocr_languages() -> List[str]:
 
 def _ocr_page(page) -> str:
     try:
-        tessdata = fitz.get_tessdata()
+        tessdata = _fitz().get_tessdata()
     except Exception as e:
         raise OcrUnavailable(str(e))
     if not tessdata:
@@ -123,13 +125,13 @@ def _page_text(page) -> str:
             return text_fixed
         return page.get_text()
 
-    rects = [fitz.Rect(t.bbox) for t in tables]
+    rects = [_fitz().Rect(t.bbox) for t in tables]
     items = []  # (vị trí dọc, nội dung)
     for b in page.get_text("blocks", sort=True):
         x0, y0, x1, y1, text, _, btype = b[:7]
         if btype != 0 or not text.strip():
             continue
-        r = fitz.Rect(x0, y0, x1, y1)
+        r = _fitz().Rect(x0, y0, x1, y1)
         if any(_overlap_ratio(r, tr) > 0.5 for tr in rects):
             continue  # chữ nằm trong bảng: sẽ được thay bằng bản Markdown
         items.append((y0, text.strip()))
@@ -148,7 +150,7 @@ def _extract_pdf_like(path: str, force_ocr: bool = False) -> ExtractResult:
     result = ExtractResult()
     ocr_missing = False
     try:
-        doc = fitz.open(path)
+        doc = _fitz().open(path)
     except Exception as e:
         raise DocumentProcessingException(f"Không thể mở file: {str(e)}")
 

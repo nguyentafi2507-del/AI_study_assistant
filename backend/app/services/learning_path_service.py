@@ -223,14 +223,22 @@ async def _validate_goal_against_workspace(
     if not ws_name or (ws_name.lower() in _GENERIC_WS_NAMES and not ws_subject and not docs):
         return ws_id, False
 
-    # Fast-pass từ vựng: nếu goal trùng trực tiếp từ khóa đặc trưng với tên/môn học/tài liệu workspace -> cho qua ngay (0 LLM call)
-    goal_tokens = {t for t in tokenize(goal) if len(t) >= 2}
+    # Fast-pass từ vựng: lọc kỹ từ nối tiếng Việt/Anh phổ biến để tránh bỏ sót mục tiêu lạc đề
+    _STOPWORDS = {
+        "học", "tập", "môn", "không", "gian", "lộ", "trình", "cơ", "bản", "nâng", "cao",
+        "tài", "liệu", "ôn", "thi", "của", "cho", "về", "từ", "trong", "với", "các", "những",
+        "một", "cách", "bài", "và", "để", "là", "nắm", "vững", "hiểu", "rõ", "làm", "chủ",
+        "tổng", "quan", "nhanh", "chi", "tiết", "phần", "chương", "the", "and", "for", "with",
+        "from", "about", "learn", "study", "course", "guide", "intro", "introduction", "basic",
+    }
+    goal_tokens = {t for t in tokenize(goal) if len(t) >= 3 and t not in _STOPWORDS}
     ws_tokens = {
         t
         for t in tokenize(f"{ws_name} {ws_subject} " + " ".join(d.title or "" for d in docs))
-        if len(t) >= 2
-    } - {"học", "tập", "môn", "không", "gian", "lộ", "trình", "cơ", "bản", "nâng", "cao", "tài", "liệu", "ôn", "thi"}
-    if goal_tokens & ws_tokens:
+        if len(t) >= 3 and t not in _STOPWORDS
+    }
+    overlap = goal_tokens & ws_tokens
+    if len(overlap) >= 2 or any(len(t) >= 5 for t in overlap):
         return ws_id, False
 
     doc_titles = ", ".join((d.title or "")[:80] for d in docs[:6]) or "(Chưa có tài liệu)"

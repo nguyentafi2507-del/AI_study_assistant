@@ -14,7 +14,7 @@ from sqlalchemy.pool import StaticPool
 import app.models  # noqa: F401
 from app.ai.agent.context import build_agent_context
 from app.core.database import Base
-from app.core.exceptions import ForbiddenException
+from app.core.exceptions import ForbiddenException, NotFoundException
 from app.models.document import Document, DocumentStatus
 from app.models.user import User
 from app.schemas.workspace import StudyWorkspaceCreate
@@ -94,11 +94,11 @@ async def test_workspace_isolation_between_users(db_session):
     doc_b = await _make_doc(db_session, user_b.id, "Secret B")
 
     # User B không thể đọc workspace của User A
-    with pytest.raises(ForbiddenException):
+    with pytest.raises(NotFoundException):
         await workspace_service.get_workspace_detail(db_session, ws_a.id, user_b.id)
 
     # User A không thể gắn tài liệu thuộc User B vào workspace của mình
-    with pytest.raises(ForbiddenException):
+    with pytest.raises(NotFoundException):
         await workspace_service.attach_document_to_workspace(db_session, ws_a.id, doc_b.id, user_a.id)
 
 

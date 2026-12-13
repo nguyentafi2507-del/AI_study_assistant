@@ -2,21 +2,19 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Bookmark, Brain, Calendar as CalendarIcon, DatabaseBackup, Sparkles } from "lucide-react";
+import { Bookmark, Calendar as CalendarIcon, DatabaseBackup, Sparkles } from "lucide-react";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { GlobalSearchButton, NotificationBell } from "@/components/layout/GlobalUtilities";
 import { UserAvatarButton } from "@/components/layout/UserAvatarButton";
 import { CalendarGoalsTab } from "@/components/workspace/CalendarGoalsTab";
 import { BookmarksTab } from "@/components/workspace/BookmarksTab";
-import { MemoryTab } from "@/components/workspace/MemoryTab";
 import { DataManagementTab } from "@/components/workspace/DataManagementTab";
 
-type TabId = "schedule" | "bookmarks" | "memory" | "data";
+type TabId = "schedule" | "bookmarks" | "data";
 
 const TABS: { id: TabId; label: string; icon: typeof CalendarIcon }[] = [
   { id: "schedule", label: "Lịch & Mục tiêu", icon: CalendarIcon },
   { id: "bookmarks", label: "Đánh dấu", icon: Bookmark },
-  { id: "memory", label: "Bộ nhớ AI", icon: Brain },
   { id: "data", label: "Dữ liệu", icon: DatabaseBackup },
 ];
 
@@ -25,7 +23,6 @@ function resolveTabFromQuery(raw: string | null): { tab: TabId; anchor?: string 
   if (key === "calendar" || key === "schedule") return { tab: "schedule" };
   if (key === "goals") return { tab: "schedule", anchor: "goals-section" };
   if (key === "bookmarks") return { tab: "bookmarks" };
-  if (key === "memory") return { tab: "memory" };
   if (key === "trash" || key === "data") return { tab: "data", anchor: key === "trash" ? "trash-section" : undefined };
   if (key === "backup") return { tab: "data", anchor: "backup-section" };
   return { tab: "schedule" };
@@ -75,7 +72,7 @@ function WorkspaceContent() {
               </h1>
             </div>
             <p className="text-[11px] mt-0.5 truncate" style={{ color: "var(--text-muted)" }}>
-              Quản lý lịch học, mục tiêu, đánh dấu, bộ nhớ AI và dữ liệu cho toàn bộ tài khoản.
+              Quản lý lịch học, mục tiêu, đánh dấu và dữ liệu cho toàn bộ tài khoản.
             </p>
           </div>
           <div className="flex items-center gap-2.5 flex-shrink-0">
@@ -122,7 +119,6 @@ function WorkspaceContent() {
           {/* Chỉ mount component của tab đang mở (lazy loading API) */}
           {tab === "schedule" && <CalendarGoalsTab />}
           {tab === "bookmarks" && <BookmarksTab />}
-          {tab === "memory" && <MemoryTab />}
           {tab === "data" && <DataManagementTab />}
         </div>
       </main>

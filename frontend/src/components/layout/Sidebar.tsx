@@ -8,6 +8,7 @@ import {
   Brain,
   Check,
   FileQuestion,
+  FileText,
   FolderKanban,
   Home,
   LayoutGrid,
@@ -40,6 +41,7 @@ import { useWorkspaceStore } from "@/store/workspaceStore";
 import { truncate } from "@/lib/utils";
 
 const WORKSPACE_CHILD_ITEMS = [
+  { key: "documents", slug: "__documents__", label: "Quản lý tài liệu", icon: FileText },
   { key: "chat", slug: "", label: "Trò chuyện AI", icon: MessageSquare },
   { key: "quiz", slug: "quiz", label: "Quiz & Thi thử", icon: FileQuestion },
   { key: "flashcards", slug: "flashcards", label: "Flashcards", icon: Brain },
@@ -164,7 +166,8 @@ export function Sidebar({ variant = "chat" }: { variant?: "chat" | "home" }) {
   const canAccessSpaceTools = Boolean(activeWorkspace);
 
   const isItemActive = (slug: string | null) => {
-    if (slug === "__study_workspaces__") return isStudyWorkspaces;
+    if (slug === "__study_workspaces__") return pathname === "/workspaces";
+    if (slug === "__documents__") return Boolean(activeWorkspace && pathname === `/workspaces/${activeWorkspace.id}`);
     if (slug === "__workspace__") return isWorkspace;
     if (slug === null) return isHome && !isWorkspace && !isStudyWorkspaces;
     if (!currentConv) return false;
@@ -199,6 +202,11 @@ export function Sidebar({ variant = "chat" }: { variant?: "chat" | "home" }) {
       toast.error(
         "Bạn chưa vào Không gian học tập nào nên chưa thể vào mục này. Hãy chọn hoặc tạo không gian trước!"
       );
+      return;
+    }
+
+    if (slug === "__documents__") {
+      router.push(`/workspaces/${activeWorkspace.id}`);
       return;
     }
 

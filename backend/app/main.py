@@ -18,11 +18,12 @@ from app.core.logging import setup_logging
 from app.core.middleware import (
     MemoryGuardMiddleware,
     RateLimitMiddleware,
+    BodySizeLimitMiddleware,
     RequestLoggingMiddleware,
     SecurityHeadersMiddleware,
     get_process_rss_mb,
 )
-from app.core.security import validate_production_secrets
+from app.core.security import validate_production_secrets, validate_production_security_flags
 
 setup_logging()
 logger = logging.getLogger(__name__)
@@ -31,6 +32,7 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     validate_production_secrets(settings)
+    validate_production_security_flags(settings)
     logger.info("=" * 60)
     logger.info("Starting AI Study Assistant Backend")
     logger.info("Environment : %s | Profile: %s", settings.APP_ENV, settings.MOON_PROFILE)
@@ -62,6 +64,11 @@ app = FastAPI(
 
 register_exception_handlers(app)
 app.add_middleware(RequestLoggingMiddleware)
+app.add_middleware(
+    BodySizeLimitMiddleware,
+    max_kb=settings.MAX_JSON_BODY_KB,
+    backup_max_kb=settings.MAX_JSON_BODY_KB_BACKUP,
+)
 app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(MemoryGuardMiddleware)
 app.add_middleware(RateLimitMiddleware, requests_per_minute=settings.RATE_LIMIT_PER_MINUTE)

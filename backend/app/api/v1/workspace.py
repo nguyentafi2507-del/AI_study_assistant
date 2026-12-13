@@ -290,9 +290,10 @@ async def get_notifications(
     now = datetime.now(timezone.utc)
     notifications: List[Dict[str, Any]] = []
 
-    # 0. Buổi học từ Lập lịch AI hôm nay hoặc quá hạn chưa hoàn thành (liên kết Lịch trung tâm học tập)
+    # 0. Buổi học từ Lập lịch AI hôm nay hoặc quá hạn chưa hoàn thành (liên kết trực tiếp trang Lập lịch AI của không gian)
     from app.api.v1.adaptive import split_plan_topic
     from app.models.adaptive import StudyPlanItem
+    from app.models.workspace import Conversation, StudyWorkspace
 
     today_iso = (now + timedelta(minutes=tz_offset)).date().isoformat()
     pending_plans = (
@@ -307,56 +308,20 @@ async def get_notifications(
             .limit(20)
         )
     ).scalars().all()
-    if pending_plans:
-        by_goal: Dict[str, List[StudyPlanItem]] = {}
-        for item in pending_plans:
-            g_name, _ = split_plan_topic(item.topic)
-            by_goal.setdefault(g_name, []).append(item)
-        for g_name, items in list(by_goal.items())[:3]:
-            overdue = sum(1 for x in items if x.scheduled_date < today_iso)
-            today_cnt = len(items) - overdue
-            detail_parts = []
-            if today_cnt:
-                detail_parts.append(f"{today_cnt} buổi hôm nay")
-            if overdue:
-                detail_parts.append(f"{overdue} buổi quá hạn")
-            _, first_topic = split_plan_topic(items[0].topic)
-            notifications.append(
-                {
-                    "id": f"ai-plan-{g_name[:32]}-{today_iso}",
-                    "type": "ai_plan",
-                    "title": f"Lịch học AI ({g_name}): {', '.join(detail_parts)}",
-                    "body": f"Buổi tiếp theo: {first_topic} ({items[0].time_slot}, {items[0].duration_minutes} phút).",
-                    "url": "/workspace?tab=calendar",
-                    "level": "warning" if overdue else "info",
-                    "_priority": 0 if overdue else 1,
-                }
-            )
 
-    # 1. Gom nhóm thẻ flashcard đến hạn ôn (1 mục tổng hợp, loại bỏ bộ đã xóa mềm)
-    due_count = (
+    # 1. Thẻ flashcard đến hạn ôn (gom theo conversation_id để dẫn thẳng vào đúng không gian)
+    due_fc_rows = (
         await db.execute(
-            select(func.count(Flashcard.id))
-            .join(FlashcardSet, Flashcard.set_id == FlashcardSet.id)
+            select(FlashcardSet.conversation_id, func.count(Flashcard.id))
+            .join(Flashcard, Flashcard.set_id == FlashcardSet.id)
             .where(
                 FlashcardSet.user_id == current_user.id,
                 FlashcardSet.deleted_at.is_(None),
                 Flashcard.next_review_at <= now,
             )
+            .group_by(FlashcardSet.conversation_id)
         )
-    ).scalar() or 0
-    if due_count > 0:
-        notifications.append(
-            {
-                "id": "due-flashcards",
-                "type": "flashcards",
-                "title": f"Bạn có {due_count} thẻ Flashcard đến hạn ôn tập",
-                "body": "Ôn tập ngay hôm nay để nâng hộp Leitner và ghi nhớ dài hạn.",
-                "url": "/workspace?tab=calendar",
-                "level": "warning",
-                "_priority": 1,
-            }
-        )
+    ).all()
 
     # 2. Hạn chót Lộ trình học sắp tới (trong 7 ngày, chưa xóa mềm)
     upcoming_paths = (
@@ -373,14 +338,106 @@ async def get_notifications(
             .limit(3)
         )
     ).scalars().all()
+
+    # Ánh xạ conversation_id -> (workspace_id, workspace_name) trong 1 truy vấn duy nhất
+    conv_ids_needed = {
+        *(p.conversation_id for p in pending_plans if p.conversation_id),
+        *(cid for cid, _ in due_fc_rows if cid),
+        *(lp.conversation_id for lp in upcoming_paths if lp.conversation_id),
+    }
+    conv_ws_map: Dict[str, tuple[Optional[str], Optional[str]]] = {}
+    if conv_ids_needed:
+        ws_rows = (
+            await db.execute(
+                select(Conversation.id, StudyWorkspace.id, StudyWorkspace.name)
+                .outerjoin(StudyWorkspace, Conversation.workspace_id == StudyWorkspace.id)
+                .where(
+                    Conversation.user_id == current_user.id,
+                    Conversation.id.in_(list(conv_ids_needed)),
+                )
+            )
+        ).all()
+        for cid, wsid, wsname in ws_rows:
+            conv_ws_map[str(cid)] = (str(wsid) if wsid else None, wsname)
+
+    if pending_plans:
+        by_goal: Dict[str, List[StudyPlanItem]] = {}
+        for item in pending_plans:
+            g_name, _ = split_plan_topic(item.topic)
+            by_goal.setdefault(g_name, []).append(item)
+        for g_name, items in list(by_goal.items())[:3]:
+            overdue = sum(1 for x in items if x.scheduled_date < today_iso)
+            today_cnt = len(items) - overdue
+            detail_parts = []
+            if today_cnt:
+                detail_parts.append(f"{today_cnt} buổi hôm nay")
+            if overdue:
+                detail_parts.append(f"{overdue} buổi quá hạn")
+            _, first_topic = split_plan_topic(items[0].topic)
+            conv_id = items[0].conversation_id
+            ws_id, ws_name = conv_ws_map.get(conv_id, (None, None)) if conv_id else (None, None)
+            notifications.append(
+                {
+                    "id": f"ai-plan-{g_name[:32]}-{today_iso}",
+                    "type": "ai_plan",
+                    "title": f"Lịch học AI ({g_name}): {', '.join(detail_parts)}",
+                    "body": f"Buổi tiếp theo: {first_topic} ({items[0].time_slot}, {items[0].duration_minutes} phút).",
+                    "url": f"/chat/{conv_id}/adaptive?tab=planner" if conv_id else "/workspace?tab=calendar",
+                    "workspace_id": ws_id,
+                    "workspace_name": ws_name,
+                    "conversation_id": conv_id,
+                    "is_today": True,
+                    "level": "warning" if overdue else "info",
+                    "_priority": 0 if overdue else 1,
+                }
+            )
+
+    due_total = sum(int(cnt or 0) for _, cnt in due_fc_rows)
+    if due_total > 0:
+        # Ưu tiên dẫn thẳng vào không gian có nhiều thẻ đến hạn nhất
+        sorted_fc = sorted(due_fc_rows, key=lambda r: int(r[1] or 0), reverse=True)
+        primary_conv_id = sorted_fc[0][0]
+        ws_id, ws_name = conv_ws_map.get(primary_conv_id, (None, None)) if primary_conv_id else (None, None)
+        notifications.append(
+            {
+                "id": "due-flashcards",
+                "type": "flashcards",
+                "title": f"Bạn có {due_total} thẻ Flashcard đến hạn ôn tập",
+                "body": "Ôn tập ngay hôm nay để nâng hộp Leitner và ghi nhớ dài hạn.",
+                "url": f"/chat/{primary_conv_id}/flashcards" if primary_conv_id else "/workspace?tab=calendar",
+                "workspace_id": ws_id,
+                "workspace_name": ws_name,
+                "conversation_id": primary_conv_id,
+                "is_today": True,
+                "level": "warning",
+                "_priority": 1,
+            }
+        )
+
     for p in upcoming_paths:
+        conv_id = p.conversation_id
+        ws_id, ws_name = conv_ws_map.get(conv_id, (None, None)) if conv_id else (None, None)
+        dl_iso = (
+            (
+                (p.deadline if p.deadline.tzinfo else p.deadline.replace(tzinfo=timezone.utc))
+                + timedelta(minutes=tz_offset)
+            )
+            .date()
+            .isoformat()
+            if p.deadline
+            else ""
+        )
         notifications.append(
             {
                 "id": f"path-{p.id}",
                 "type": "deadline",
                 "title": f"Sắp đến hạn lộ trình: {p.title}",
                 "body": f"Hạn chót: {p.deadline.strftime('%d/%m/%Y') if p.deadline else ''}",
-                "url": f"/chat/{p.conversation_id}/learning-path" if p.conversation_id else "/workspaces",
+                "url": f"/chat/{conv_id}/learning-path" if conv_id else "/workspaces",
+                "workspace_id": ws_id,
+                "workspace_name": ws_name,
+                "conversation_id": conv_id,
+                "is_today": bool(dl_iso and dl_iso <= today_iso),
                 "level": "warning",
                 "_priority": 2,
             }
@@ -398,7 +455,11 @@ async def get_notifications(
                 "type": "goal",
                 "title": f"Mục tiêu: {g['title']}",
                 "body": f"Tiến độ kỳ hiện tại: {g['progress_percent']}% ({g['current_minutes']}/{g['target_minutes']} phút).",
-                "url": "/workspace?tab=calendar",
+                "url": "/workspace?tab=goals",
+                "workspace_id": None,
+                "workspace_name": None,
+                "conversation_id": None,
+                "is_today": True,
                 "level": "info",
                 "_priority": 3,
             }

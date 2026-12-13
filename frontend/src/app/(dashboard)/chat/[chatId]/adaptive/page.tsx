@@ -328,13 +328,25 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
               <button
                 type="button"
                 disabled={genKg.isPending}
-                onClick={() => genKg.mutate(kgTopic.trim() || undefined)}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-50"
+                onClick={() => genKg.mutate({ topic: kgTopic.trim() || undefined, forceRegenerate: false })}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-50 cursor-pointer"
                 style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
               >
                 {genKg.isPending ? <Loader2 size={15} className="animate-spin" /> : <Network size={15} />}
-                {genKg.isPending ? "Đang dựng đồ thị..." : "Tạo Đồ thị Kiến thức"}
+                {genKg.isPending ? "Đang dựng đồ thị..." : kg.data ? "Mở / Cập nhật đồ thị" : "Tạo Đồ thị Kiến thức"}
               </button>
+              {kg.data && (
+                <button
+                  type="button"
+                  disabled={genKg.isPending}
+                  onClick={() => genKg.mutate({ topic: kgTopic.trim() || undefined, forceRegenerate: true })}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                  style={inputStyle}
+                  title="Dựng một đồ thị hoàn toàn mới từ tài liệu hiện tại"
+                >
+                  Tạo lại bản mới
+                </button>
+              )}
             </div>
 
             {kg.data ? (

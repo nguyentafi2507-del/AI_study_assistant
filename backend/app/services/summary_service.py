@@ -37,22 +37,29 @@ SUMMARY_PROMPT = """Bạn là trợ lý học tập. Hãy tóm tắt tài liệu
 Bản tóm tắt:"""
 
 # Cho LLM viết dàn ý thụt lề đơn giản; mindmap_utils dựng thành cú pháp Mermaid hợp lệ.
-MINDMAP_PROMPT = """Bạn là trợ lý học tập. Hãy lập SƠ ĐỒ TƯ DUY bằng tiếng Việt, chỉ dựa trên nội dung tài liệu bên dưới, không bịa.
+MINDMAP_PROMPT = """Bạn là trợ lý học tập. Hãy lập SƠ ĐỒ TƯ DUY rõ ràng, mạch lạc, dễ hiểu bằng tiếng Việt, chỉ dựa trên nội dung tài liệu bên dưới, không bịa.
 
 Định dạng trả về (chỉ dàn ý thụt lề, không markdown, không giải thích, không đánh số, không gạch đầu dòng):
-- Dòng đầu tiên: chủ đề chính của tài liệu.
-- Các dòng sau: thụt lề 2 dấu cách cho mỗi cấp con. Tối đa 3 cấp con.
-- Khoảng 4 đến 7 nhánh chính; mỗi nhánh có 2 đến 4 ý con.
-- Mỗi dòng là một cụm từ ngắn, tối đa 8 từ, không dùng dấu ngoặc.
+- Dòng đầu tiên: TÊN CHỦ ĐỀ / BÀI BÁO CỤ THỂ của tài liệu (TUYỆT ĐỐI KHÔNG viết chung chung kiểu "Sơ đồ tư duy" hay "Tóm tắt").
+- Các dòng sau: thụt lề 2 dấu cách cho mỗi cấp con. Tối đa 2 cấp con (Gốc → Nhánh chính → Ý con) để sơ đồ thoáng và dễ đọc.
+- Chia thành 4 đến 6 nhánh chính có mạch logic rõ ràng (ví dụ: Vấn đề & Mục tiêu → Ý tưởng cốt lõi → Quy trình thực hiện → Thực nghiệm & Kết quả → Ưu điểm & Hạn chế).
+- Mỗi nhánh có 2 đến 4 ý con cụ thể, có nghĩa trọn vẹn (tối đa 8 từ, không dùng dấu ngoặc).
 
 Ví dụ:
-Mạng máy tính
-  Mô hình phân tầng
-    Mô hình OSI
-    Mô hình TCP/IP
-  Giao thức truyền tải
-    TCP đáng tin cậy
-    UDP tốc độ cao
+Self-Refine Cải thiện đầu ra LLM
+  Mục tiêu & Ý tưởng cốt lõi
+    Tự phản hồi rồi tự sửa đầu ra
+    Không cần huấn luyện lại mô hình
+  Quy trình 3 bước lặp lại
+    Sinh câu trả lời ban đầu
+    Tự tạo phản hồi chỉ ra lỗi
+    Tinh chỉnh theo phản hồi tới khi đạt
+  Thực nghiệm & Kết quả
+    Cải thiện tốt trên 7 tác vụ
+    Vượt trội so với sinh một lần
+  Hạn chế & Lưu ý
+    Phụ thuộc năng lực tự đánh giá
+    Tốn thêm chi phí gọi mô hình
 
 === NỘI DUNG TÀI LIỆU ===
 {context}

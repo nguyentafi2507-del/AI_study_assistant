@@ -72,7 +72,7 @@ class HistoryMessage(BaseModel):
 
 
 class ChatRequest(BaseModel):
-    message: str = Field(..., min_length=1)
+    message: str = Field(..., min_length=1, max_length=12000)
     conversation_id: str = Field(..., min_length=1, max_length=64)
     # Kiến trúc Workspace-centric: không gian học tập & phạm vi truy xuất tài liệu
     workspace_id: Optional[uuid.UUID] = None
@@ -435,6 +435,12 @@ def _sse(payload: Dict[str, Any]) -> str:
     return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
 
 
+def _refund_quota(current_user: User) -> None:
+    from app.core.daily_quota import daily_chat_quota
+
+    daily_chat_quota.refund(current_user.id)
+
+
 async def _agent_event_stream(data: ChatRequest, db: AsyncSession, current_user: User):
     try:
         ctx = await build_agent_context(
@@ -448,6 +454,7 @@ async def _agent_event_stream(data: ChatRequest, db: AsyncSession, current_user:
             allow_external=data.allow_external,
         )
     except HTTPException as exc:
+        _refund_quota(current_user)
         yield _sse({"type": "error", "detail": str(exc.detail)})
         return
     focus_note = await _build_agent_focus_note(db, current_user, data, ctx.authorized_document_ids)
@@ -479,6 +486,7 @@ async def _agent_event_stream(data: ChatRequest, db: AsyncSession, current_user:
             has_history=bool(data.history),
         )
         if not scope_dec.in_scope and scope_dec.refusal_message:
+            _refund_quota(current_user)  # Scope Guard chặn trước LLM → không tốn hạn mức
             yield _sse({"type": "token", "text": scope_dec.refusal_message})
             yield _sse({"type": "done"})
             return
@@ -500,6 +508,7 @@ async def _agent_event_stream(data: ChatRequest, db: AsyncSession, current_user:
         )
         unusable_reply = build_deterministic_unusable_attachment_reply(att_statuses)
         if unusable_reply:
+            _refund_quota(current_user)
             yield _sse({"type": "token", "text": unusable_reply})
             yield _sse({"type": "done"})
             return
@@ -638,6 +647,21 @@ async def chat_stream(
         "X-Accel-Buffering": "no",  # tắt buffer của nginx để chữ ra ngay
     }
 
+    from app.core.daily_quota import QUOTA_EXCEEDED_MESSAGE, daily_chat_quota
+
+    async def _reserve_quota() -> None:
+        """S2: kiểm-và-tăng hạn mức chat/ngày; vượt → 429 + Retry-After."""
+        if daily_chat_quota.limit() <= 0:
+            return
+        db_used = await daily_chat_quota.db_count(db, current_user.id)
+        ok, retry = daily_chat_quota.reserve(current_user.id, db_used)
+        if not ok:
+            raise HTTPException(
+                status_code=429,
+                detail=QUOTA_EXCEEDED_MESSAGE.format(limit=daily_chat_quota.limit()),
+                headers={"Retry-After": str(retry)},
+            )
+
     if data.use_agent:
         if settings.LOAD_CONTROLS_ENABLED:
             from app.core.load_resilience import LoadControlRejectedError, idempotency_guard, stream_guard
@@ -655,6 +679,11 @@ async def chat_stream(
                     detail=rej.message,
                     headers={"Retry-After": str(rej.retry_after)},
                 )
+            try:
+                await _reserve_quota()
+            except HTTPException:
+                stream_guard.release(str(current_user.id))
+                raise
 
             async def _guarded_stream():
                 try:
@@ -665,12 +694,14 @@ async def chat_stream(
 
             return StreamingResponse(_guarded_stream(), media_type="text/event-stream", headers=headers)
 
+        await _reserve_quota()
         return StreamingResponse(
             _agent_event_stream(data, db, current_user),
             media_type="text/event-stream",
             headers=headers,
         )
 
+    await _reserve_quota()
     ai, chunks, focus, sources = await _prepare_chat(data, db, current_user)
 
     async def rag_event_stream():

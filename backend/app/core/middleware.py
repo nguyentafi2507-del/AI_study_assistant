@@ -220,3 +220,66 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             )
 
         return await call_next(request)
+
+
+class BodySizeLimitMiddleware:
+    '''S4: Pure-ASGI. Tu choi 413 truoc khi Pydantic parse: kiem tra Content-Length va dem byte khi nhan (chunked).
+
+    Bo qua multipart/form-data (upload da bi chan theo chunk o tang service). Restore co tran rieng.
+    '''
+
+    def __init__(self, app, max_kb: int = 0, backup_max_kb: int = 20480) -> None:
+        self.app = app
+        self.max_bytes = int(max_kb) * 1024
+        self.backup_bytes = int(backup_max_kb) * 1024
+
+    async def __call__(self, scope, receive, send):
+        if scope['type'] != 'http' or self.max_bytes <= 0 or scope.get('method') not in ('POST', 'PUT', 'PATCH', 'DELETE'):
+            return await self.app(scope, receive, send)
+        headers = {k.decode('latin-1').lower(): v.decode('latin-1') for k, v in scope.get('headers', [])}
+        if headers.get('content-type', '').lower().startswith('multipart/form-data'):
+            return await self.app(scope, receive, send)
+        limit = self.backup_bytes if scope.get('path', '').rstrip('/').endswith('/workspace/restore') else self.max_bytes
+        cl = headers.get('content-length')
+        if cl is not None:
+            try:
+                if int(cl) > limit:
+                    return await self._reject(scope, receive, send, limit)
+            except ValueError:
+                return await self._reject(scope, receive, send, limit)
+        received = 0
+        too_big = False
+        responded = False
+
+        async def limited_receive():
+            nonlocal received, too_big
+            message = await receive()
+            if message['type'] == 'http.request':
+                received += len(message.get('body', b''))
+                if received > limit:
+                    too_big = True
+                    return {'type': 'http.request', 'body': b'', 'more_body': False}
+            return message
+
+        async def guarded_send(message):
+            nonlocal responded
+            if too_big and not responded:
+                responded = True
+                await self._reject(scope, receive, send, limit)
+                return
+            if too_big:
+                return
+            await send(message)
+
+        try:
+            await self.app(scope, limited_receive, guarded_send)
+        except Exception:
+            if too_big and not responded:
+                await self._reject(scope, receive, send, limit)
+                return
+            raise
+
+    @staticmethod
+    async def _reject(scope, receive, send, limit):
+        resp = JSONResponse({'detail': f'Dữ liệu gửi lên quá lớn (tối đa {limit // 1024} KB).'}, status_code=413)
+        await resp(scope, receive, send)

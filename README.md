@@ -39,7 +39,7 @@
 | Tính năng | Mô tả | Trạng thái |
 |---|---|:---:|
 | ⚙️ **Hồ sơ cấu hình (`MOON_PROFILE`)** | `safe` (mặc định, mọi cờ mới TẮT), `recommended` (tập cờ đã qua cổng) & **`render_free`** (tối ưu 512 MB RAM / 0.1 CPU trong `config/profiles.json`); áp dụng bằng `scripts/apply_profile.py` | ✅ |
-| 🔒 **Bảo mật Production (A1–A7)** | Bắt buộc secret ≥ 32 ký tự ở production, JWT kèm `iat`/`exp`, khóa brute-force `/login` & `/register`, kiểm tra **magic bytes + chống zip/ảnh bomb** (`upload_guard.py`), `SecurityHeadersMiddleware` + Next.js `headers()`, chặn XSS Markdown/KaTeX (`trust: false`), lọc che token/key trong log + `X-Request-ID`, Docker non-root | ✅ |
+| 🔒 **Bảo mật Production (A1–A7, S0–S10)** | Chặn khởi động production nếu tắt cờ bảo mật (`S0`), JWT `iat`/`exp` + refresh token băm **SHA-256** & phát hiện dùng lại (`S1`), khóa brute-force Redis + fallback RAM (`S6`), hạn mức chat/ngày (`S2`), giới hạn JSON body ASGI `413` (`S4`), CSP thực thi ở `render_free`/`recommended` (`S5`), phản hồi `404` đồng nhất chống dò IDOR (`S7`), kiểm tra magic bytes + zip/ảnh bomb + tổng dung lượng/user (`S8`), lọc che bí mật trong log + Docker non-root, CI bảo mật `.github/workflows/security.yml` (`S10`). Xem [SECURITY_ASSESSMENT.md](docs/SECURITY_ASSESSMENT.md) | ✅ |
 | 🚦 **Chịu tải & Render Free (B1–B7, F1–F6)** | `MemoryGuardMiddleware` (chặn 503 ở 85% RAM tránh OOM), `InlineTaskRunner` (`TASKS_INLINE=true` khi không có Celery worker), lớp lưu trữ `StorageBackend` (`local` / `s3`), Rate Limit fallback in-memory khi mất Redis, TokenBucket/CircuitBreaker/StreamGuard, `/health` (< 5 ms), `/ready`, `/metrics/light` | ✅ |
 
 ---

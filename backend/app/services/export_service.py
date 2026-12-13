@@ -355,8 +355,8 @@ def _render_pdf_via_chromium(body_html: str) -> Optional[bytes]:
     return None
 
 
-def _html_to_pdf(body_html: str) -> bytes:
-    """Render HTML + CSS + KaTeX sang PDF A4.
+def _html_to_pdf(body_html: str, *, landscape: bool = False) -> bytes:
+    """Render HTML + CSS + KaTeX sang PDF A4 (hỗ trợ khổ ngang `landscape=True` cho sơ đồ tư duy).
     Ưu tiên Chromium/Edge headless + KaTeX local; fallback sang PyMuPDF `fitz.Story` nếu môi trường không có trình duyệt.
     """
     chromium_pdf = _render_pdf_via_chromium(body_html)
@@ -377,8 +377,8 @@ def _html_to_pdf(body_html: str) -> bytes:
         fallback_html,
     )
     full_html = f"<html><head><meta charset='utf-8'></head><body>{fallback_html}</body></html>"
-    mediabox = fitz.paper_rect("a4")
-    margin = 42
+    mediabox = fitz.paper_rect("a4-l") if landscape else fitz.paper_rect("a4")
+    margin = 28 if landscape else 42
     where = mediabox + (margin, margin, -margin, -margin)
 
     story = fitz.Story(html=full_html, user_css=_PDF_CSS)
@@ -1014,6 +1014,13 @@ def _render_mindmap_svg(mindmap_text: str) -> Optional[str]:
         svg_w = pad_x * 2 + max_depth * col_step + box_w
         svg_h = int(pad_y * 2 + max(row_h, y_cursor[0]))
 
+        # Thu phóng vừa khít hoàn toàn vào 1 trang A4 ngang (780 × 475 pt) để không bao giờ bị cắt cạnh phải/dưới
+        max_page_w = 770.0
+        max_page_h = 465.0
+        scale = min(1.0, max_page_w / max(svg_w, 1), max_page_h / max(svg_h, 1))
+        disp_w = int(round(svg_w * scale))
+        disp_h = int(round(svg_h * scale))
+
         branch_colors = ["#6366f1", "#0284c7", "#059669", "#d97706", "#db2777", "#7c3aed", "#0d9488"]
         branch_fills = ["#eef2ff", "#e0f2fe", "#d1fae5", "#fef3c7", "#fce7f3", "#ede9fe", "#ccfbf1"]
 
@@ -1028,7 +1035,8 @@ def _render_mindmap_svg(mindmap_text: str) -> Optional[str]:
 
         svg_parts = [
             f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {svg_w} {svg_h}" '
-            f'width="100%" style="max-width:100%;height:auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:10px;display:block;margin:0 auto;">',
+            f'width="{disp_w}" height="{disp_h}" preserveAspectRatio="xMidYMid meet" '
+            f'style="max-width:100%;height:auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:10px;display:block;margin:0 auto;">',
             '<style>text{font-family:"DejaVu Sans","Segoe UI",Arial,sans-serif;}</style>',
         ]
 
@@ -1086,6 +1094,39 @@ def _render_mindmap_svg(mindmap_text: str) -> Optional[str]:
         return None
 
 
+def _mindmap_to_outline_html(mindmap_text: str) -> str:
+    """Chuyển sơ đồ tư duy sang dàn ý chữ phân cấp dễ đọc (đính kèm trang sau trong PDF)."""
+    raw_lines = [ln for ln in (mindmap_text or "").splitlines() if ln.strip() and not ln.strip().startswith("```")]
+    items: List[Tuple[int, str]] = []
+    for ln in raw_lines:
+        stripped = ln.strip()
+        if stripped.lower() == "mindmap":
+            continue
+        indent = len(ln) - len(ln.lstrip(" "))
+        label = re.sub(r"^(?:root)?[\(\[\{]+|[\)\]\}]+$", "", stripped).strip()
+        if label:
+            items.append((indent, label))
+    if len(items) < 2:
+        return ""
+    min_indent = min(i for i, _ in items)
+    rows: List[str] = [
+        '<div style="page-break-before:always;">',
+        '<h2>Diễn giải chi tiết theo từng nhánh</h2>',
+    ]
+    for idx, (indent, label) in enumerate(items):
+        depth = max(0, (indent - min_indent) // 2)
+        esc = html.escape(label)
+        if idx == 0 or depth == 0:
+            rows.append(f'<p style="font-size:12pt;font-weight:700;color:#312e81;margin:6px 0;">Chủ đề trung tâm: {esc}</p>')
+        elif depth == 1:
+            rows.append(f'<p style="font-size:10.5pt;font-weight:700;color:#1e293b;margin:8px 0 2px 8px;">• {esc}</p>')
+        else:
+            pad = min(48, depth * 14)
+            rows.append(f'<p style="font-size:9.5pt;color:#334155;margin:2px 0 2px {pad}px;">– {esc}</p>')
+    rows.append("</div>")
+    return "\n".join(rows)
+
+
 # ═════════════════════════ 4. SUMMARY EXPORT ═════════════════════════
 def export_summary(summary: Summary, fmt: str) -> Tuple[bytes, str, str]:
     """Xuất bản tóm tắt sang: pdf | docx."""
@@ -1096,16 +1137,19 @@ def export_summary(summary: Summary, fmt: str) -> Tuple[bytes, str, str]:
     if fmt == "pdf":
         if summary.style == "mindmap":
             svg_markup = _render_mindmap_svg(summary.content)
+            outline_html = _mindmap_to_outline_html(summary.content)
             mindmap_html = (
-                f'<style>@page {{ size: A4 landscape; margin: 12mm; }}</style>'
-                f'<div style="text-align:center;margin:10px 0;">{svg_markup}</div>'
+                f'<style>@page {{ size: A4 landscape; margin: 10mm; }}</style>'
+                f'<div style="text-align:center;margin:6px 0;">{svg_markup}</div>'
+                f'{outline_html}'
                 if svg_markup
                 else f"<pre>{html.escape(summary.content)}</pre>"
             )
-            body = f"<h1>{html.escape(title)}</h1>{mindmap_html}"
+            body = f"<h1 style='margin-bottom:6px;font-size:15pt;'>{html.escape(title)}</h1>{mindmap_html}"
+            data = _html_to_pdf(body, landscape=True)
         else:
             body = f"<h1>{html.escape(title)}</h1>{_md_to_html(summary.content)}"
-        data = _html_to_pdf(body)
+            data = _html_to_pdf(body)
 
     elif fmt == "docx":
         import docx
@@ -1190,10 +1234,42 @@ def _generated_dir(user_id: uuid.UUID) -> str:
     return base
 
 
+_LAST_GENERATED_CLEANUP_TS = 0.0
+
+
+def cleanup_expired_generated_files(ttl_seconds: int = 86400, *, force: bool = False) -> int:
+    """ROADMAP Giai đoạn 2: Dọn file tạm trong `generated/` quá hạn (mặc định 24h) theo kiểu lazy-cleanup, không cần Cron."""
+    global _LAST_GENERATED_CLEANUP_TS
+    import time
+
+    now = time.time()
+    if not force and (now - _LAST_GENERATED_CLEANUP_TS) < 3600.0:
+        return 0
+    _LAST_GENERATED_CLEANUP_TS = now
+
+    if (settings.STORAGE_BACKEND or "local").lower() != "local":
+        return 0
+    gen_root = os.path.join(settings.UPLOAD_DIR, "generated")
+    if not os.path.isdir(gen_root):
+        return 0
+    removed = 0
+    for root, _dirs, files in os.walk(gen_root):
+        for fname in files:
+            fpath = os.path.join(root, fname)
+            try:
+                if (now - os.path.getmtime(fpath)) > ttl_seconds:
+                    os.remove(fpath)
+                    removed += 1
+            except OSError:
+                continue
+    return removed
+
+
 def save_generated_file(user_id: uuid.UUID, data: bytes, filename: str, fmt: str) -> str:
     """Lưu file do Agent tạo ra qua lớp lưu trữ (local/S3) theo user_id, trả về file_id (UUID)."""
     from app.core.storage import get_storage
 
+    cleanup_expired_generated_files()
     file_id = str(uuid.uuid4())
     storage = get_storage()
     prefix = f"generated/{user_id}"

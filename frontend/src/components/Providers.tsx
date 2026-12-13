@@ -40,6 +40,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
           top: "calc(0.75rem + env(safe-area-inset-top))",
           left: 12,
           right: 12,
+          zIndex: 99999,
         }}
         toastOptions={{
           duration: 4500,

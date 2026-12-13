@@ -2,7 +2,7 @@
 - Relevant / Irrelevant / Ambiguous (POSSIBLY_RELEVANT) với cơ chế chấm điểm hiệu chuẩn.
 - Classification failure -> CLASSIFICATION_FAILED & retry flow.
 - Approval & Rejection (không tự xóa file khi reject).
-- Unauthorized Workspace / Document access bị chặn (ForbiddenException).
+- Unauthorized Workspace / Document access bị chặn (NotFoundException, S7: 404 dong nhat).
 - Chặn truy xuất (AgentContext / RAG) đối với tài liệu chưa duyệt hoặc bị từ chối.
 - Trạng thái xử lý Celery 2 giai đoạn (_classify_document dừng ở AWAITING_APPROVAL, _index_document từ chối tài liệu chưa duyệt).
 """
@@ -17,7 +17,7 @@ from sqlalchemy.pool import StaticPool
 import app.models  # noqa: F401
 from app.ai.agent.context import build_agent_context
 from app.core.database import Base
-from app.core.exceptions import ForbiddenException
+from app.core.exceptions import NotFoundException
 from app.models.document import (
     Document,
     DocumentApprovalStatus,
@@ -231,11 +231,11 @@ async def test_approval_rejection_retry_and_unauthorized_access(db_ctx):
     assert ctx_pending.authorized_document_ids == []
 
     # 2. User B không thể duyệt, từ chối hoặc thử lại tài liệu của User A
-    with pytest.raises(ForbiddenException):
+    with pytest.raises(NotFoundException):
         await DocumentService.approve_document(db, doc.id, user_b.id, dispatch_task=False)
-    with pytest.raises(ForbiddenException):
+    with pytest.raises(NotFoundException):
         await DocumentService.reject_document(db, doc.id, user_b.id)
-    with pytest.raises(ForbiddenException):
+    with pytest.raises(NotFoundException):
         await DocumentService.retry_classification(db, doc.id, user_b.id, dispatch_task=False)
 
     # 3. User A từ chối → REJECTED, file không bị xóa, vẫn bị chặn khỏi AgentContext

@@ -112,6 +112,17 @@ class DocumentService:
 
         checksum = hasher.hexdigest()
 
+        # S8: tổng dung lượng thực tế/người dùng (gồm cả tệp trong Thùng rác chưa xóa vĩnh viễn)
+        if settings.UPLOAD_MAGIC_BYTES_CHECK and settings.MAX_TOTAL_UPLOAD_MB_PER_USER > 0:
+            quota_bytes = int(settings.MAX_TOTAL_UPLOAD_MB_PER_USER) * 1024 * 1024
+            used_bytes = await DocumentService.user_total_upload_bytes(db, user_id)
+            if used_bytes + written > quota_bytes:
+                DocumentService._remove_file(dest_path)
+                raise BadRequestException(
+                    f"Vượt hạn mức dung lượng tải lên: đã dùng {used_bytes / 1048576:.1f} MB / "
+                    f"{settings.MAX_TOTAL_UPLOAD_MB_PER_USER} MB. Hãy xóa vĩnh viễn bớt tài liệu (kể cả trong Thùng rác)."
+                )
+
         # Phát hiện upload trùng nội dung trong cùng Workspace (tránh rác & xử lý lặp)
         if resolved_ws_id is not None:
             dup = (
@@ -308,14 +319,25 @@ class DocumentService:
         return list(result.scalars().all())
 
     @staticmethod
+    async def user_total_upload_bytes(db: AsyncSession, user_id: uuid.UUID) -> int:
+        """Tổng byte thực tế các tệp gốc của user còn tồn tại trên đĩa (gồm Thùng rác, loại trừ đã xóa vĩnh viễn)."""
+        rows = (await db.execute(select(Document.file_path).where(Document.user_id == user_id))).scalars().all()
+        total = 0
+        for fp in rows:
+            try:
+                if fp and os.path.isfile(fp):
+                    total += os.path.getsize(fp)
+            except OSError:
+                continue
+        return total
+
+    @staticmethod
     async def get_document_by_id(db: AsyncSession, doc_id: uuid.UUID, user_id: uuid.UUID) -> Document:
         result = await db.execute(select(Document).where(Document.id == doc_id))
         doc = result.scalar_one_or_none()
 
-        if not doc:
+        if not doc or doc.user_id != user_id:
             raise NotFoundException("Tài liệu")
-        if doc.user_id != user_id:
-            raise ForbiddenException("Bạn không có quyền truy cập tài liệu này.")
         return doc
 
     @staticmethod

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import api from "@/lib/api";
 import { useConversationDocuments } from "@/hooks/useDocuments";
@@ -64,7 +64,10 @@ export function useQuizzes(chatId: string) {
 
 export function useGenerateQuiz(chatId: string) {
   const qc = useQueryClient();
-  return useMutation({
+  const mutationKey = ["gen", "quiz", chatId] as const;
+  const globalPending = useIsMutating({ mutationKey }) > 0;
+  const m = useMutation({
+    mutationKey,
     // document_id bỏ trống = dùng tất cả tài liệu của đoạn chat
     mutationFn: async (p: { document_id?: string; num_questions: number; difficulty: string }) =>
       (
@@ -80,6 +83,7 @@ export function useGenerateQuiz(chatId: string) {
     },
     onError: (e: any) => toast.error(errorMessage(e, "Tạo quiz thất bại, thử lại sau.")),
   });
+  return { ...m, isPending: m.isPending || globalPending };
 }
 
 export function useCreateManualQuiz(chatId: string) {
@@ -115,7 +119,10 @@ export function useFlashcardSets(chatId: string) {
 
 export function useGenerateFlashcards(chatId: string) {
   const qc = useQueryClient();
-  return useMutation({
+  const mutationKey = ["gen", "flashcards", chatId] as const;
+  const globalPending = useIsMutating({ mutationKey }) > 0;
+  const m = useMutation({
+    mutationKey,
     mutationFn: async (p: { document_id?: string; num_cards: number }) =>
       (
         await api.post<FlashcardSet>(
@@ -130,6 +137,7 @@ export function useGenerateFlashcards(chatId: string) {
     },
     onError: (e: any) => toast.error(errorMessage(e, "Tạo bộ thẻ thất bại, thử lại sau.")),
   });
+  return { ...m, isPending: m.isPending || globalPending };
 }
 
 export function useReviewFlashcard(chatId: string) {
@@ -335,7 +343,10 @@ export function useLearningPaths(chatId: string) {
 
 export function useGenerateLearningPath(chatId: string) {
   const qc = useQueryClient();
-  return useMutation({
+  const mutationKey = ["gen", "learning-path", chatId] as const;
+  const globalPending = useIsMutating({ mutationKey }) > 0;
+  const m = useMutation({
+    mutationKey,
     mutationFn: async (p: {
       goal: string;
       deadline?: string | null;
@@ -362,6 +373,7 @@ export function useGenerateLearningPath(chatId: string) {
       toast.error(errorMessage(e, "Tạo lộ trình thất bại, thử lại sau."));
     },
   });
+  return { ...m, isPending: m.isPending || globalPending };
 }
 
 export function useCompleteStep(chatId: string) {
@@ -380,7 +392,10 @@ export function useCompleteStep(chatId: string) {
 
 export function useGenerateLesson(chatId: string) {
   const qc = useQueryClient();
-  return useMutation({
+  const mutationKey = ["gen", "lesson", chatId] as const;
+  const globalPending = useIsMutating({ mutationKey }) > 0;
+  const m = useMutation({
+    mutationKey,
     mutationFn: async (p: { stepId: string; regenerate?: boolean }) =>
       (
         await api.post<LearningPath>(`/learning-path/steps/${p.stepId}/lesson`, null, {
@@ -391,6 +406,7 @@ export function useGenerateLesson(chatId: string) {
     onSuccess: () => qc.invalidateQueries({ queryKey: learningPathsKey(chatId) }),
     onError: (e: any) => toast.error(errorMessage(e, "Không tạo được bài giảng, thử lại sau.")),
   });
+  return { ...m, isPending: m.isPending || globalPending };
 }
 
 export function useDeleteQuiz(chatId: string) {

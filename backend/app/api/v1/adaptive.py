@@ -249,16 +249,22 @@ async def get_concept_mastery(
 
 
 # ═════════════════════════ 2. KNOWLEDGE GRAPH ═════════════════════════
-KG_PROMPT = """Bạn là chuyên gia cấu trúc hóa tri thức. Dựa trên nội dung tài liệu bên dưới, hãy trích xuất một **Đồ thị Kiến thức (Knowledge Graph)** bằng tiếng Việt gồm 8 đến 12 khái niệm cốt lõi (nodes) và các mối quan hệ giữa chúng (edges).
+KG_PROMPT = """Bạn là chuyên gia sư phạm và cấu trúc hóa tri thức. Dựa trên nội dung tài liệu bên dưới, hãy trích xuất một **Đồ thị Kiến thức (Knowledge Graph)** rõ ràng, dễ hiểu bằng tiếng Việt gồm 8 đến 10 khái niệm cốt lõi (nodes) và các mối quan hệ có hướng (edges) theo cấu trúc 3 tầng mạch lạc:
+- Đúng 1 nút `core` là chủ đề trung tâm của tài liệu.
+- 3 đến 4 nút `concept` hoặc `method` là các trụ cột chính (nối từ nút `core`).
+- 3 đến 5 nút `method` hoặc `example` là bước chi tiết / ứng dụng / ví dụ (nối từ các trụ cột).
+
+Mỗi `summary` viết bằng tiếng Việt giản dị (1-2 câu): nói rõ khái niệm đó **là gì** và **đóng vai trò gì** trong tài liệu.
+Mỗi `relation` trên cạnh là động từ ngắn rõ nghĩa (ví dụ: "gồm có", "cải thiện bằng", "dẫn đến", "dùng để", "đánh giá trên").
 
 CHỈ trả về một đối tượng JSON hợp lệ (không thêm chữ nào khác, không markdown):
 {{
   "title": "Tên chủ đề chính ngắn gọn",
   "nodes": [
-    {{"id": "n1", "label": "Tên khái niệm (<= 4 từ)", "group": "core" | "concept" | "method" | "example", "summary": "Giải thích ngắn gọn 1-2 câu"}}
+    {{"id": "n1", "label": "Tên khái niệm (<= 4 từ)", "group": "core" | "concept" | "method" | "example", "summary": "Giải thích dễ hiểu 1-2 câu"}}
   ],
   "edges": [
-    {{"source": "n1", "target": "n2", "relation": "gồm / áp dụng / dẫn đến / liên quan"}}
+    {{"source": "n1", "target": "n2", "relation": "gồm có / cải thiện bằng / dẫn đến / dùng để"}}
   ]
 }}
 
@@ -272,6 +278,7 @@ JSON:"""
 class KnowledgeGraphGenerateRequest(BaseModel):
     conversation_id: str = Field(..., min_length=1, max_length=64)
     topic: Optional[str] = None
+    force_regenerate: bool = False
 
 
 @router.get("/knowledge-graph", summary="Lấy đồ thị kiến thức mới nhất của cuộc trò chuyện")
@@ -309,6 +316,37 @@ async def generate_knowledge_graph(
     current_user: User = Depends(get_current_active_user),
 ):
     docs = await _ready_docs(db, current_user.id, data.conversation_id)
+
+    # Ổn định hóa đồ thị: nếu tài liệu không thay đổi và không yêu cầu tạo mới (`force_regenerate=False`),
+    # tái dùng snapshot hiện có để tránh mỗi lần bấm lại ra một đồ thị khác nhau trên cùng 1 tài liệu.
+    if docs and not data.force_regenerate and not (data.topic or "").strip():
+        existing = (
+            await db.execute(
+                select(KnowledgeGraphSnapshot)
+                .where(
+                    KnowledgeGraphSnapshot.user_id == current_user.id,
+                    KnowledgeGraphSnapshot.conversation_id == data.conversation_id,
+                )
+                .order_by(KnowledgeGraphSnapshot.created_at.desc())
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+        if existing is not None and existing.nodes:
+            def _as_utc(dt):
+                return dt.replace(tzinfo=timezone.utc) if dt and dt.tzinfo is None else dt
+
+            latest_doc_ts = max(_as_utc(d.updated_at or d.created_at) for d in docs)
+            snap_ts = _as_utc(existing.created_at)
+            if snap_ts and latest_doc_ts and snap_ts >= latest_doc_ts:
+                return {
+                    "id": str(existing.id),
+                    "title": existing.title,
+                    "nodes": existing.nodes,
+                    "edges": existing.edges,
+                    "created_at": existing.created_at.isoformat(),
+                    "reused": True,
+                }
+
     ai = AIService()
     if docs:
         query = data.topic or "các khái niệm cốt lõi, định nghĩa và mối quan hệ giữa các thành phần"
@@ -711,6 +749,7 @@ class MockExamRequest(BaseModel):
     difficulty: Literal["easy", "medium", "hard"] = "medium"
     duration_minutes: int = Field(15, ge=3, le=120)
     exam_type: Literal["mcq", "fill_blank", "essay", "mixed"] = "mcq"
+    document_ids: List[uuid.UUID] = []
 
 
 class MockExamGradeItem(BaseModel):
@@ -736,9 +775,22 @@ async def generate_mock_exam(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
+    all_docs = await _ready_docs(db, current_user.id, data.conversation_id)
+    if data.document_ids:
+        selected_set = set(data.document_ids)
+        docs = [d for d in all_docs if d.id in selected_set]
+    else:
+        docs = all_docs
+    if not docs:
+        raise HTTPException(
+            status_code=400,
+            detail="Vui lòng chọn ít nhất 1 tài liệu đã duyệt và sẵn sàng để tạo đề thi thử.",
+        )
+
     if data.exam_type == "mcq":
+        target_doc_id = docs[0].id if len(docs) == 1 else None
         quiz = await quiz_service.generate_quiz(
-            db, current_user.id, data.conversation_id, None, data.num_questions, data.difficulty
+            db, current_user.id, data.conversation_id, target_doc_id, data.num_questions, data.difficulty
         )
         return {
             "quiz_id": str(quiz.id),
@@ -759,13 +811,7 @@ async def generate_mock_exam(
             ],
         }
 
-    # Tạo đề điền khuyết, tự luận hoặc kết hợp nhiều dạng
-    docs = await _ready_docs(db, current_user.id, data.conversation_id)
-    if not docs:
-        raise HTTPException(
-            status_code=400,
-            detail="Không gian / đoạn chat này chưa có tài liệu đã duyệt và sẵn sàng để tạo đề thi thử.",
-        )
+    # Tạo đề điền khuyết, tự luận hoặc kết hợp nhiều dạng dựa trên tài liệu đã chọn
 
     type_instructions = {
         "fill_blank": "Tất cả câu hỏi đều là dạng ĐIỀN KHUYẾT (`question_type`: `\"fill_blank\"`, có chỗ trống `____`, `options`: `[]`, `correct_answer` chỉ ghi từ/cụm từ ngắn cần điền).",
@@ -1044,6 +1090,7 @@ class ExerciseGenerateRequest(BaseModel):
     conversation_id: str = Field(..., min_length=1, max_length=64)
     topic: Optional[str] = None
     count: int = Field(4, ge=2, le=8)
+    document_ids: List[uuid.UUID] = []
 
 
 class ExerciseGradeRequest(BaseModel):
@@ -1076,15 +1123,20 @@ async def generate_exercises(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    docs = await _ready_docs(db, current_user.id, data.conversation_id)
-    ai = AIService()
-    if docs:
-        items = await ai.retrieve_with_sources(docs, data.topic or "khái niệm và bài tập vận dụng", total_k=8, db=db)
-        chunks = [it["content"] for it in items]
-    elif data.topic:
-        chunks = [f"Tạo bài tập vận dụng cho chủ đề: {data.topic}"]
+    all_docs = await _ready_docs(db, current_user.id, data.conversation_id)
+    if data.document_ids:
+        selected_set = set(data.document_ids)
+        docs = [d for d in all_docs if d.id in selected_set]
     else:
-        raise HTTPException(status_code=400, detail="Hãy upload tài liệu hoặc nhập chủ đề để tạo bài tập tương tác.")
+        docs = all_docs
+    if not docs:
+        raise HTTPException(
+            status_code=400,
+            detail="Vui lòng chọn ít nhất 1 tài liệu đã duyệt và sẵn sàng để tạo bài tập tương tác.",
+        )
+    ai = AIService()
+    items = await ai.retrieve_with_sources(docs, data.topic or "khái niệm và bài tập vận dụng", total_k=8, db=db)
+    chunks = [it["content"] for it in items]
 
     from app.services import bkt_service
 

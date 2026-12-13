@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   AgentArtifact,
   AgentEvalSummary,
@@ -33,6 +33,7 @@ interface MessageListProps {
 }
 
 const STICK_THRESHOLD = 120;
+const INITIAL_VISIBLE_MESSAGES = 30;
 
 export function MessageList({
   messages,
@@ -44,6 +45,14 @@ export function MessageList({
   const containerRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
+  const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_MESSAGES);
+
+  useEffect(() => {
+    setVisibleCount(INITIAL_VISIBLE_MESSAGES);
+  }, [conversationId]);
+
+  const hiddenCount = Math.max(0, messages.length - visibleCount);
+  const visibleMessages = hiddenCount > 0 ? messages.slice(-visibleCount) : messages;
 
   const onScroll = () => {
     const el = containerRef.current;
@@ -72,7 +81,23 @@ export function MessageList({
 
   return (
     <div ref={containerRef} onScroll={onScroll} className="flex-1 overflow-y-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-5 min-h-0">
-      {messages.map((msg) => (
+      {hiddenCount > 0 && (
+        <div className="flex justify-center">
+          <button
+            type="button"
+            onClick={() => setVisibleCount((c) => c + INITIAL_VISIBLE_MESSAGES)}
+            className="px-3 py-1.5 rounded-full text-xs font-medium transition-colors"
+            style={{
+              background: "rgba(109, 94, 252, 0.14)",
+              border: "1px solid rgba(160, 140, 255, 0.3)",
+              color: "#c4b5fd",
+            }}
+          >
+            Xem thêm {Math.min(hiddenCount, INITIAL_VISIBLE_MESSAGES)} tin nhắn cũ hơn ({hiddenCount} còn lại)
+          </button>
+        </div>
+      )}
+      {visibleMessages.map((msg) => (
         <MessageBubble
           key={msg.id}
           message={msg}

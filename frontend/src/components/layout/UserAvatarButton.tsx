@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Bell,
   Bookmark,
   Brain,
   Calendar,
@@ -17,14 +18,18 @@ import {
   FileText,
   Globe,
   GraduationCap,
+  KeyRound,
   Loader2,
   LogOut,
   Mail,
   Map,
   Pencil,
+  Settings,
   ShieldCheck,
   Sparkles,
   Target,
+  Trash2,
+  User as UserIcon,
   X,
 } from "lucide-react";
 import toast from "react-hot-toast";
@@ -107,9 +112,13 @@ export function UserAvatarButton({ size = 36, triggerVariant = "avatar" }: UserA
 
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<"profile" | "security">("profile");
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
   const [copiedId, setCopiedId] = useState(false);
+  const [curPw, setCurPw] = useState("");
+  const [newPw, setNewPw] = useState("");
+  const [confirmPw, setConfirmPw] = useState("");
 
   useEffect(() => {
     setMounted(true);
@@ -138,6 +147,23 @@ export function UserAvatarButton({ size = 36, triggerVariant = "avatar" }: UserA
     },
     enabled: open,
     staleTime: 30_000,
+  });
+
+  const changePasswordMutation = useMutation({
+    mutationFn: async (p: { current_password: string; new_password: string }) => {
+      const res = await api.post("/auth/change-password", p);
+      return res.data;
+    },
+    onSuccess: () => {
+      setCurPw("");
+      setNewPw("");
+      setConfirmPw("");
+      toast.success("Đổi mật khẩu thành công");
+    },
+    onError: (err: any) => {
+      const detail = err?.response?.data?.detail;
+      toast.error(typeof detail === "string" ? detail : "Đổi mật khẩu thất bại");
+    },
   });
 
   const updateNameMutation = useMutation({
@@ -286,8 +312,8 @@ export function UserAvatarButton({ size = 36, triggerVariant = "avatar" }: UserA
     open && mounted
       ? createPortal(
           <div
-            className="fixed inset-0 z-[100] flex items-center justify-center p-4"
-            style={{ background: "rgba(4, 3, 18, 0.74)", backdropFilter: "blur(6px)" }}
+            className="fixed inset-0 z-[9990] flex items-center justify-center p-4"
+            style={{ background: "rgba(4, 3, 18, 0.78)", backdropFilter: "blur(6px)" }}
             onClick={() => setOpen(false)}
           >
             <div
@@ -456,8 +482,41 @@ export function UserAvatarButton({ size = 36, triggerVariant = "avatar" }: UserA
                 )}
               </div>
 
-              {/* ─── Nội dung: Thống kê học tập + Trí nhớ AI ─── */}
-              <div className="px-6 py-5 space-y-5 max-h-[62vh] overflow-y-auto">
+              {/* ─── Thanh tab Cài đặt tài khoản ─── */}
+              <div
+                className="px-6 pt-2.5 flex items-center gap-1"
+                style={{ borderBottom: "1px solid var(--border-subtle)", background: "rgba(8, 8, 24, 0.45)" }}
+              >
+                {(
+                  [
+                    { id: "profile", label: "Hồ sơ", icon: UserIcon },
+                    { id: "security", label: "Bảo mật & Dữ liệu", icon: KeyRound },
+                  ] as const
+                ).map((t) => {
+                  const Icon = t.icon;
+                  const active = settingsTab === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setSettingsTab(t.id)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border-b-2 transition cursor-pointer"
+                      style={{
+                        borderColor: active ? "#a78bfa" : "transparent",
+                        color: active ? "#e9d5ff" : "var(--text-secondary)",
+                      }}
+                    >
+                      <Icon size={13} />
+                      {t.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* ─── Nội dung theo tab Cài đặt ─── */}
+              <div className="px-6 py-5 space-y-5 max-h-[58vh] overflow-y-auto">
+                {settingsTab === "profile" && (
+                  <>
                 <div>
                   <p
                     className="text-[11px] font-semibold uppercase tracking-widest mb-2.5"
@@ -522,66 +581,103 @@ export function UserAvatarButton({ size = 36, triggerVariant = "avatar" }: UserA
                     </div>
                   )}
                 </div>
+                  </>
+                )}
 
-                {/* Hồ sơ Agent Memory */}
-                <div
-                  className="rounded-xl p-4 space-y-2.5"
-                  style={{
-                    background: "rgba(109, 94, 252, 0.08)",
-                    border: "1px solid rgba(160, 140, 255, 0.22)",
-                  }}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <p
-                      className="flex items-center gap-1.5 text-xs font-semibold"
-                      style={{ color: "#c4b5fd" }}
+                {settingsTab === "security" && (
+                  <div className="space-y-4">
+                    <div
+                      className="rounded-xl p-4 space-y-3"
+                      style={{ background: "rgba(8, 8, 24, 0.55)", border: "1px solid var(--border-subtle)" }}
                     >
-                      <Sparkles size={13} />
-                      Hồ sơ học tập (Agent Memory)
-                    </p>
-                    <Link
-                      href="/workspace?tab=memory"
-                      onClick={() => setOpen(false)}
-                      className="text-[11px] font-medium hover:underline"
-                      style={{ color: "#a5b4fc" }}
-                    >
-                      Chỉnh sửa →
-                    </Link>
-                  </div>
+                      <p className="text-xs font-semibold flex items-center gap-1.5" style={{ color: "#e9d5ff" }}>
+                        <KeyRound size={13} />
+                        Đổi mật khẩu
+                      </p>
+                      <input
+                        type="password"
+                        value={curPw}
+                        onChange={(e) => setCurPw(e.target.value)}
+                        placeholder="Mật khẩu hiện tại"
+                        className="w-full px-3 py-2 rounded-xl text-xs focus:outline-none"
+                        style={{
+                          background: "rgba(13, 13, 38, 0.9)",
+                          border: "1px solid var(--border-default)",
+                          color: "var(--text-primary)",
+                        }}
+                      />
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <input
+                          type="password"
+                          value={newPw}
+                          onChange={(e) => setNewPw(e.target.value)}
+                          placeholder="Mật khẩu mới (≥ 8 ký tự)"
+                          className="w-full px-3 py-2 rounded-xl text-xs focus:outline-none"
+                          style={{
+                            background: "rgba(13, 13, 38, 0.9)",
+                            border: "1px solid var(--border-default)",
+                            color: "var(--text-primary)",
+                          }}
+                        />
+                        <input
+                          type="password"
+                          value={confirmPw}
+                          onChange={(e) => setConfirmPw(e.target.value)}
+                          placeholder="Nhập lại mật khẩu mới"
+                          className="w-full px-3 py-2 rounded-xl text-xs focus:outline-none"
+                          style={{
+                            background: "rgba(13, 13, 38, 0.9)",
+                            border: "1px solid var(--border-default)",
+                            color: "var(--text-primary)",
+                          }}
+                        />
+                      </div>
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          disabled={changePasswordMutation.isPending}
+                          onClick={() => {
+                            if (!curPw || newPw.length < 8) {
+                              toast.error("Mật khẩu mới phải có ít nhất 8 ký tự");
+                              return;
+                            }
+                            if (newPw !== confirmPw) {
+                              toast.error("Mật khẩu nhập lại chưa khớp");
+                              return;
+                            }
+                            changePasswordMutation.mutate({ current_password: curPw, new_password: newPw });
+                          }}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer disabled:opacity-60"
+                          style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
+                        >
+                          {changePasswordMutation.isPending ? <Loader2 size={13} className="animate-spin" /> : <ShieldCheck size={13} />}
+                          Cập nhật mật khẩu
+                        </button>
+                      </div>
+                    </div>
 
-                  <div className="flex flex-wrap gap-3 text-xs" style={{ color: "var(--text-secondary)" }}>
-                    <span className="inline-flex items-center gap-1.5">
-                      <GraduationCap size={13} style={{ color: "#8b9cff" }} />
-                      Trình độ:{" "}
-                      <strong style={{ color: "var(--text-primary)" }}>
-                        {LEVEL_LABELS[summary?.memory.level ?? "intermediate"] ??
-                          summary?.memory.level ??
-                          "Trung bình"}
-                      </strong>
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <Globe size={13} style={{ color: "#5eead4" }} />
-                      Ngôn ngữ:{" "}
-                      <strong style={{ color: "var(--text-primary)" }}>
-                        {LANG_LABELS[summary?.memory.preferred_language ?? "vi"] ??
-                          summary?.memory.preferred_language ??
-                          "Tiếng Việt"}
-                      </strong>
-                    </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <Link
+                        href="/workspace?tab=backup"
+                        onClick={() => setOpen(false)}
+                        className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-medium hover:bg-white/5 transition"
+                        style={{ background: "rgba(8, 8, 24, 0.55)", border: "1px solid var(--border-subtle)", color: "var(--text-primary)" }}
+                      >
+                        <Database size={14} style={{ color: "#c4b5fd" }} />
+                        Sao lưu & Khôi phục JSON
+                      </Link>
+                      <Link
+                        href="/workspace?tab=trash"
+                        onClick={() => setOpen(false)}
+                        className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-medium hover:bg-white/5 transition"
+                        style={{ background: "rgba(8, 8, 24, 0.55)", border: "1px solid var(--border-subtle)", color: "var(--text-primary)" }}
+                      >
+                        <Trash2 size={14} style={{ color: "#fca5a5" }} />
+                        Quản lý Thùng rác
+                      </Link>
+                    </div>
                   </div>
-
-                  <div className="flex items-start gap-1.5 text-xs" style={{ color: "var(--text-secondary)" }}>
-                    <Target size={13} className="mt-0.5 flex-shrink-0" style={{ color: "#f0abfc" }} />
-                    <span>
-                      Mục tiêu:{" "}
-                      <span style={{ color: "var(--text-primary)" }}>
-                        {summary?.memory.learning_goal?.trim()
-                          ? summary.memory.learning_goal
-                          : "Chưa đặt mục tiêu học tập"}
-                      </span>
-                    </span>
-                  </div>
-                </div>
+                )}
               </div>
 
               {/* ─── Footer: Trung tâm học tập + Đăng xuất ─── */}

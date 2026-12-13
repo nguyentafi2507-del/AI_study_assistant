@@ -472,6 +472,14 @@ def build_study_tools(ctx: AgentContext) -> List[BaseTool]:
         - content_type: một trong 'quiz', 'flashcards', 'learning_path', 'summary'.
         - file_format: 'pdf' | 'docx' | 'xlsx' | 'csv' | 'apkg' (riêng 'apkg' chỉ cho flashcards; 'summary' chỉ hỗ trợ 'pdf' và 'docx').
         - item_id: (tùy chọn) UUID cụ thể; bỏ trống sẽ tự chọn mục mới nhất trong cuộc trò chuyện."""
+        from app.services.chat_memory_service import detect_explicit_export_intent
+
+        if ctx.current_user_message and not detect_explicit_export_intent(ctx.current_user_message):
+            return (
+                "Người học KHÔNG yêu cầu xuất hay tải file ở tin nhắn này. "
+                "TUYỆT ĐỐI KHÔNG xuất file; hãy trả lời trực tiếp bằng văn bản Markdown trong khung chat."
+            )
+
         ctype = (content_type or "").lower().strip()
         fmt = (file_format or "pdf").lower().strip()
         if fmt == "word":
@@ -568,6 +576,14 @@ def build_study_tools(ctx: AgentContext) -> List[BaseTool]:
         - file_format: 'pdf' | 'docx' | 'xlsx' | 'csv' (mặc định 'pdf').
         - table_headers: (tùy chọn, nên dùng cho Excel/CSV hoặc bảng so sánh) danh sách tên cột.
         - table_rows: (tùy chọn) danh sách các dòng dữ liệu tương ứng với table_headers."""
+        from app.services.chat_memory_service import detect_explicit_export_intent
+
+        if ctx.current_user_message and not detect_explicit_export_intent(ctx.current_user_message):
+            return (
+                "Người học KHÔNG yêu cầu xuất hay tải file ở tin nhắn này. "
+                "TUYỆT ĐỐI KHÔNG tạo file; hãy trả lời trực tiếp bằng văn bản Markdown trong khung chat."
+            )
+
         fmt = (file_format or "pdf").lower().strip()
         if fmt == "word":
             fmt = "docx"

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import api from "@/lib/api";
 
@@ -158,21 +158,32 @@ export function useKnowledgeGraph(chatId: string) {
 
 export function useGenerateKnowledgeGraph(chatId: string) {
   const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (topic?: string) =>
-      (
-        await api.post<KnowledgeGraphData>(
+  const mutationKey = ["gen", "kg", chatId] as const;
+  const globalPending = useIsMutating({ mutationKey }) > 0;
+  const m = useMutation({
+    mutationKey,
+    mutationFn: async (arg?: string | { topic?: string; forceRegenerate?: boolean }) => {
+      const topic = typeof arg === "string" ? arg : arg?.topic;
+      const force_regenerate = typeof arg === "object" ? Boolean(arg?.forceRegenerate) : false;
+      return (
+        await api.post<KnowledgeGraphData & { reused?: boolean }>(
           "/adaptive/knowledge-graph/generate",
-          { conversation_id: chatId, topic: topic || undefined },
+          { conversation_id: chatId, topic: topic || undefined, force_regenerate },
           { timeout: 120000 }
         )
-      ).data,
-    onSuccess: () => {
+      ).data;
+    },
+    onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ["adaptive", "kg", chatId] });
-      toast.success("Đã xây dựng Đồ thị Kiến thức");
+      toast.success(
+        res?.reused
+          ? "Giữ nguyên Đồ thị Kiến thức ổn định cho tài liệu hiện tại (nhấn 'Tạo lại bản mới' nếu muốn dựng lại)."
+          : "Đã xây dựng Đồ thị Kiến thức"
+      );
     },
     onError: (e: any) => toast.error(e?.response?.data?.detail || "Tạo đồ thị thất bại"),
   });
+  return { ...m, isPending: m.isPending || globalPending };
 }
 
 export function useStudyPlanner(chatId: string) {
@@ -185,7 +196,10 @@ export function useStudyPlanner(chatId: string) {
 
 export function useGeneratePlan(chatId: string) {
   const qc = useQueryClient();
-  return useMutation({
+  const mutationKey = ["gen", "planner", chatId] as const;
+  const globalPending = useIsMutating({ mutationKey }) > 0;
+  const m = useMutation({
+    mutationKey,
     mutationFn: async (p: { goal: string; days: number; minutes_per_day: number }) =>
       (await api.post("/adaptive/planner/generate", { conversation_id: chatId, ...p }, { timeout: 120000 })).data,
     onSuccess: () => {
@@ -194,6 +208,7 @@ export function useGeneratePlan(chatId: string) {
     },
     onError: (e: any) => toast.error(e?.response?.data?.detail || "Lập lịch thất bại"),
   });
+  return { ...m, isPending: m.isPending || globalPending };
 }
 
 export function useTogglePlanItem(chatId: string) {
@@ -225,12 +240,17 @@ export function useDeletePlanByGoal(chatId: string) {
 }
 
 export function useGenerateMockExam(chatId: string) {
-  return useMutation({
+  const qc = useQueryClient();
+  const mutationKey = ["gen", "mock-exam", chatId] as const;
+  const globalPending = useIsMutating({ mutationKey }) > 0;
+  const m = useMutation({
+    mutationKey,
     mutationFn: async (p: {
       num_questions: number;
       difficulty: "easy" | "medium" | "hard";
       duration_minutes: number;
       exam_type: "mcq" | "fill_blank" | "essay" | "mixed";
+      document_ids: string[];
     }) =>
       (
         await api.post<MockExamData>(
@@ -239,8 +259,13 @@ export function useGenerateMockExam(chatId: string) {
           { timeout: 180000 }
         )
       ).data,
+    onSuccess: (created) => {
+      qc.setQueryData(["adaptive", "mock-exam-draft", chatId], created);
+      toast.success("Đã tạo xong đề thi thử!");
+    },
     onError: (e: any) => toast.error(e?.response?.data?.detail || "Tạo đề thi thử thất bại"),
   });
+  return { ...m, isPending: m.isPending || globalPending };
 }
 
 export function useGradeMockExam(chatId: string) {
@@ -275,8 +300,12 @@ export function useGradeMockExam(chatId: string) {
 }
 
 export function useGenerateExercises(chatId: string) {
-  return useMutation({
-    mutationFn: async (p: { topic?: string; count: number }) =>
+  const qc = useQueryClient();
+  const mutationKey = ["gen", "exercises", chatId] as const;
+  const globalPending = useIsMutating({ mutationKey }) > 0;
+  const m = useMutation({
+    mutationKey,
+    mutationFn: async (p: { topic?: string; count: number; document_ids: string[] }) =>
       (
         await api.post<{ exercises: InteractiveExercise[] }>(
           "/adaptive/exercises/generate",
@@ -284,8 +313,13 @@ export function useGenerateExercises(chatId: string) {
           { timeout: 120000 }
         )
       ).data,
+    onSuccess: (res) => {
+      qc.setQueryData(["adaptive", "exercises-draft", chatId], res.exercises);
+      toast.success(`Đã tạo xong ${res.exercises.length} bài tập tương tác!`);
+    },
     onError: (e: any) => toast.error(e?.response?.data?.detail || "Tạo bài tập tương tác thất bại"),
   });
+  return { ...m, isPending: m.isPending || globalPending };
 }
 
 export function useGradeExercise() {

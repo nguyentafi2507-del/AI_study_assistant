@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import Link from "next/link";
 import toast from "react-hot-toast";
 import type { AgentArtifact, ChatMessage } from "@/store/chatStore";
@@ -56,7 +56,7 @@ function isPdfArtifact(a: AgentArtifact): boolean {
   return a.title.toLowerCase().endsWith(".pdf") || a.url.toLowerCase().includes("format=pdf");
 }
 
-export function MessageBubble({
+function MessageBubbleImpl({
   message,
   streaming = false,
   conversationId,
@@ -641,3 +641,5 @@ export function MessageBubble({
     </div>
   );
 }
+
+export const MessageBubble = memo(MessageBubbleImpl);

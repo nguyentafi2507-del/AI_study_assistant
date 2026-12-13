@@ -79,6 +79,38 @@
         "FORMAT_QUALITY_FILTER_ENABLED": {
           "value": true,
           "reason": "Chat-F6: Không bọc đơn vị đời sống bằng LaTeX, giữ thuật ngữ gốc tiếng Anh kèm giải nghĩa và không hứa tự động sai."
+        },
+        "CSP_REPORT_ONLY": {
+          "value": false,
+          "reason": "S5: CSP thuc thi (khong chi Report-Only); dat CSP_REPORT_ONLY=true de quay lui nhanh."
+        },
+        "WORKSPACE_DOC_STATUS_CHECK_ENABLED": {
+          "value": true,
+          "reason": "B1: Bao dung trang thai tai lieu (dang xu ly/cho duyet/da xoa/trong) + nut 1 cham o moi pham vi."
+        },
+        "RETRIEVAL_FIRST_ENABLED": {
+          "value": true,
+          "reason": "B3: Truy xuat lai truoc khi goi LLM, khong phu thuoc may rui vao tool-calling."
+        },
+        "STRICT_ALLOW_EXTERNAL_ENABLED": {
+          "value": true,
+          "reason": "B4: allow_external=false tra loi ngan kem hanh dong khi khong co bang chung; true gan nhan kien thuc bo sung."
+        },
+        "SIMPLIFIED_SCOPE_ENABLED": {
+          "value": true,
+          "reason": "B5: Anh xa all_allowed -> workspace (giu tuong thich nguoc API), selected tu dong theo @mention."
+        },
+        "TUTOR_MODE_CONTRACTS_ENABLED": {
+          "value": true,
+          "reason": "B6: Hop dong 4 che do gia su co few-shot va anh xa strict_critic -> exam_coach."
+        },
+        "STREAM_LEAK_FILTER_ENABLED": {
+          "value": true,
+          "reason": "B7+B10: Loc ro ten cong cu noi bo tu dong tren luong SSE va chuan hoa khoang trang $."
+        },
+        "SKIP_PLANNER_SIMPLE_CHAT_ENABLED": {
+          "value": true,
+          "reason": "B9: Bo node Planner cho hoi dap thuong de giam 1 vong goi LLM va giam TTFT."
         }
       }
     },
@@ -244,6 +276,46 @@
         "FORMAT_QUALITY_FILTER_ENABLED": {
           "value": true,
           "reason": "Chat-F6: Chuẩn hóa định dạng câu trả lời."
+        },
+        "CSP_REPORT_ONLY": {
+          "value": false,
+          "reason": "S5: CSP thuc thi (khong chi Report-Only); dat CSP_REPORT_ONLY=true de quay lui nhanh."
+        },
+        "MAX_JSON_BODY_KB": {
+          "value": 2048,
+          "reason": "S4: Tu choi 413 voi JSON body > 2 MB truoc khi Pydantic parse."
+        },
+        "AUTH_RATE_LIMIT_REDIS": {
+          "value": true,
+          "reason": "S6: Bo dem khoa dang nhap ben qua restart khi co Redis, fallback RAM."
+        },
+        "WORKSPACE_DOC_STATUS_CHECK_ENABLED": {
+          "value": true,
+          "reason": "B1: Bao dung trang thai tai lieu (dang xu ly/cho duyet/da xoa/trong) + nut 1 cham o moi pham vi."
+        },
+        "RETRIEVAL_FIRST_ENABLED": {
+          "value": true,
+          "reason": "B3: Truy xuat lai truoc khi goi LLM, khong phu thuoc may rui vao tool-calling."
+        },
+        "STRICT_ALLOW_EXTERNAL_ENABLED": {
+          "value": true,
+          "reason": "B4: allow_external=false tra loi ngan kem hanh dong khi khong co bang chung; true gan nhan kien thuc bo sung."
+        },
+        "SIMPLIFIED_SCOPE_ENABLED": {
+          "value": true,
+          "reason": "B5: Anh xa all_allowed -> workspace (giu tuong thich nguoc API), selected tu dong theo @mention."
+        },
+        "TUTOR_MODE_CONTRACTS_ENABLED": {
+          "value": true,
+          "reason": "B6: Hop dong 4 che do gia su co few-shot va anh xa strict_critic -> exam_coach."
+        },
+        "STREAM_LEAK_FILTER_ENABLED": {
+          "value": true,
+          "reason": "B7+B10: Loc ro ten cong cu noi bo tu dong tren luong SSE va chuan hoa khoang trang $."
+        },
+        "SKIP_PLANNER_SIMPLE_CHAT_ENABLED": {
+          "value": true,
+          "reason": "B9: Bo node Planner cho hoi dap thuong de giam 1 vong goi LLM va giam TTFT."
         }
       }
     }

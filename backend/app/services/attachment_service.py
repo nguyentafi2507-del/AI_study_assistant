@@ -234,6 +234,25 @@ async def inspect_mentioned_attachments(
             )
             continue
 
+        if doc.status in (DocumentStatus.PENDING.value, DocumentStatus.CLASSIFYING.value, DocumentStatus.PROCESSING.value) and not is_use_once:
+            results.append(
+                AttachmentStatusItem(
+                    document_id=str(doc.id),
+                    title=doc.title,
+                    file_ext=ext,
+                    is_image=is_image,
+                    status=doc.status,
+                    approval_status=doc.approval_status,
+                    extracted_chars=chars,
+                    usable=False,
+                    use_vision_direct=False,
+                    reason_code="PROCESSING",
+                    user_message=f"Tệp **{doc.title}** đang được hệ thống xử lý/phân loại, vui lòng chờ vài giây rồi thử lại.",
+                    suggested_action="wait_processing",
+                )
+            )
+            continue
+
         if doc.approval_status != DocumentApprovalStatus.APPROVED.value and not is_use_once:
             action_hint = " → **[Duyệt & dùng]**" + (" hoặc **[Dùng cho tin nhắn này]**" if settings.ATTACHMENT_USE_ONCE_ENABLED else "")
             results.append(
@@ -487,3 +506,154 @@ def choose_best_ocr_result(tesseract_text: str, vision_text: str) -> Dict[str, A
         "tesseract": {"text": tesseract_text, "score": t_score},
         "vision_ocr": {"text": vision_text, "score": v_score},
     }
+
+
+# ───────────────────────── B1 (Chat Modes/Scope): Trạng thái tài liệu thống nhất ở mọi phạm vi ─────────────────────────
+
+
+@dataclass
+class WorkspaceDocumentStatusSummary:
+    ready_approved: List[str]
+    processing: List[str]
+    awaiting_approval: List[str]
+    rejected: List[str]
+    deleted: List[str]
+    failed: List[str]
+
+    @property
+    def has_any_non_deleted(self) -> bool:
+        return bool(self.ready_approved or self.processing or self.awaiting_approval or self.rejected or self.failed)
+
+
+async def inspect_workspace_document_status(
+    db: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    workspace_id: Optional[uuid.UUID] = None,
+    conversation_id: Optional[str] = None,
+) -> WorkspaceDocumentStatusSummary:
+    """B1: Phân loại tất định trạng thái mọi tài liệu thuộc đúng `(user_id, workspace_id)` — không lộ tài liệu người khác."""
+    from app.models.workspace import WorkspaceDocument
+
+    if workspace_id is not None:
+        ws_stmt = (
+            select(Document)
+            .join(WorkspaceDocument, WorkspaceDocument.document_id == Document.id)
+            .where(WorkspaceDocument.workspace_id == workspace_id, Document.user_id == user_id)
+        )
+        rows = list((await db.execute(ws_stmt)).scalars().all())
+        if conversation_id:
+            seen_ids = {d.id for d in rows}
+            conv_rows = (
+                await db.execute(
+                    select(Document).where(
+                        Document.user_id == user_id,
+                        Document.conversation_id == conversation_id,
+                    )
+                )
+            ).scalars().all()
+            for r in conv_rows:
+                if r.id not in seen_ids:
+                    rows.append(r)
+    elif conversation_id:
+        rows = list(
+            (
+                await db.execute(
+                    select(Document).where(
+                        Document.user_id == user_id,
+                        Document.conversation_id == conversation_id,
+                    )
+                )
+            ).scalars().all()
+        )
+    else:
+        rows = []
+
+    ready_approved: List[str] = []
+    processing: List[str] = []
+    awaiting_approval: List[str] = []
+    rejected: List[str] = []
+    deleted: List[str] = []
+    failed: List[str] = []
+
+    for d in rows:
+        title = d.title or d.filename or str(d.id)
+        if d.deleted_at is not None:
+            deleted.append(title)
+        elif d.status in (DocumentStatus.ERROR.value, DocumentStatus.CLASSIFICATION_FAILED.value, "FAILED"):
+            failed.append(title)
+        elif d.status in (DocumentStatus.PENDING.value, DocumentStatus.CLASSIFYING.value, DocumentStatus.PROCESSING.value):
+            processing.append(title)
+        elif d.approval_status == DocumentApprovalStatus.REJECTED.value:
+            rejected.append(title)
+        elif d.approval_status != DocumentApprovalStatus.APPROVED.value or d.status == DocumentStatus.AWAITING_APPROVAL.value:
+            awaiting_approval.append(title)
+        else:
+            ready_approved.append(title)
+
+    return WorkspaceDocumentStatusSummary(
+        ready_approved=ready_approved,
+        processing=processing,
+        awaiting_approval=awaiting_approval,
+        rejected=rejected,
+        deleted=deleted,
+        failed=failed,
+    )
+
+
+def build_deterministic_no_evidence_reply(
+    summary: WorkspaceDocumentStatusSummary,
+    *,
+    has_approved_but_irrelevant: bool = False,
+) -> str:
+    """B1 + B4: Trả lời ngắn, trung thực đúng trạng thái tài liệu + hành động 1 chạm.
+    TUYỆT ĐỐI không nói 'chưa có tài liệu nào được tải lên' nếu thực tế có tài liệu ở trạng thái khác.
+    """
+    if has_approved_but_irrelevant and summary.ready_approved:
+        listed = ", ".join(f"**{t}**" for t in summary.ready_approved[:4])
+        return (
+            f"Trong các tài liệu đã duyệt của không gian này ({listed}), tôi không tìm thấy nội dung liên quan trực tiếp "
+            f"đến câu hỏi của bạn.\n"
+            f"- Bật công tắc **Kiến thức ngoài** nếu muốn tôi giải thích bổ sung ngoài tài liệu, hoặc tải thêm tài liệu liên quan."
+        )
+
+    lines: List[str] = []
+    if summary.processing:
+        listed = ", ".join(f"**{t}**" for t in summary.processing[:4])
+        lines.append(
+            f"- Tệp {listed} hiện **đang được xử lý / phân loại**. Vui lòng đợi vài giây rồi gửi lại câu hỏi."
+        )
+    if summary.awaiting_approval:
+        listed = ", ".join(f"**{t}**" for t in summary.awaiting_approval[:4])
+        lines.append(
+            f"- Tệp {listed} hiện **đang chờ bạn duyệt** → bấm **[Duyệt & dùng]** ở danh sách tài liệu của không gian để trợ lý được phép đọc."
+        )
+    if summary.rejected:
+        listed = ", ".join(f"**{t}**" for t in summary.rejected[:4])
+        lines.append(
+            f"- Tệp {listed} đang ở trạng thái **bị từ chối** trong bước phân loại → bấm **[Duyệt & dùng]** nếu bạn vẫn muốn dùng trong không gian này."
+        )
+    if summary.failed:
+        listed = ", ".join(f"**{t}**" for t in summary.failed[:4])
+        lines.append(
+            f"- Tệp {listed} **xử lý thất bại** → bạn có thể bấm **Thử lại** hoặc tải tệp lên lại."
+        )
+    if lines:
+        return (
+            "Hiện chưa có tài liệu nào sẵn sàng để tra cứu trong không gian học tập này:\n"
+            + "\n".join(lines)
+            + "\n\n*(Hoặc bật công tắc **Kiến thức ngoài** nếu bạn muốn nhận câu trả lời tham khảo ngoài tài liệu.)*"
+        )
+
+    if summary.deleted:
+        listed = ", ".join(f"**{t}**" for t in summary.deleted[:4])
+        return (
+            f"Các tài liệu trước đây trong không gian này ({listed}) hiện đang nằm trong **Thùng rác** nên trợ lý không truy cập được.\n"
+            f"- Mở **Thùng rác** để khôi phục, tải tài liệu mới lên, hoặc bật **Kiến thức ngoài**."
+        )
+
+    return (
+        "Không gian học tập này hiện chưa có tài liệu nào được tải lên.\n"
+        "- Hãy **tải tài liệu lên** (PDF, DOCX, MD, TXT...) để tôi trả lời bám sát nguồn, "
+        "hoặc bật công tắc **Kiến thức ngoài** để nhận câu trả lời tham khảo."
+    )

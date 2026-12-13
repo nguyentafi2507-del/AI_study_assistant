@@ -162,8 +162,10 @@ async def _classify_document(
             doc.classification_explanation = result.explanation
             doc.suggested_workspace_id = result.suggested_workspace_id
             doc.suggested_workspace_name = result.suggested_workspace_name
-            doc.approval_status = DocumentApprovalStatus.PENDING.value
-            doc.status = DocumentStatus.AWAITING_APPROVAL.value
+            # B2: Chống race condition — nếu user đã chủ động duyệt trong lúc phân loại đang chạy thì KHÔNG ghi đè về PENDING
+            if doc.approval_status != DocumentApprovalStatus.APPROVED.value:
+                doc.approval_status = DocumentApprovalStatus.PENDING.value
+                doc.status = DocumentStatus.AWAITING_APPROVAL.value
             doc.error_message = None
             await db.commit()
 

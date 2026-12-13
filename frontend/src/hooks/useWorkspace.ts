@@ -55,6 +55,10 @@ export interface NotificationItem {
   title: string;
   body: string;
   url: string;
+  workspace_id?: string | null;
+  workspace_name?: string | null;
+  conversation_id?: string | null;
+  is_today?: boolean;
   level: "info" | "warning";
 }
 

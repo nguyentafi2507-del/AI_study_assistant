@@ -355,12 +355,12 @@ async def test_p1_6_workspace_isolation_null_items_soft_warning_failopen_and_del
         assert by_t["Quiz Cũ Không Gian NULL"] == "Chưa thuộc không gian"
 
         # 3. User B không thể truy cập hoặc tạo mục trong workspace của User A
-        from app.core.exceptions import ForbiddenException
+        from app.core.exceptions import NotFoundException
 
-        with pytest.raises((HTTPException, ForbiddenException)):
+        with pytest.raises((HTTPException, NotFoundException)):
             await quiz_service.list_quizzes(db, u2.id, "c-ws1", workspace_id=ws1.id)
 
-        with pytest.raises((HTTPException, ForbiddenException)):
+        with pytest.raises((HTTPException, NotFoundException)):
             await flashcard_service.create_manual_flashcard_set(
                 db, u2.id, "c-u2", "Hack", [{"front": "a", "back": "b"}], workspace_id=ws1.id
             )

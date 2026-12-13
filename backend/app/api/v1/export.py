@@ -32,14 +32,19 @@ ConversationQuery = Query(..., min_length=1, max_length=64, description="ID Ä‘oá
 
 
 def _file_response(data: bytes, media_type: str, filename: str, inline: bool = False) -> Response:
-    encoded = quote(filename, safe="")
+    import os
+
+    safe_name = os.path.basename((filename or "export.bin").replace("\\", "/")).replace("..", "") or "export.bin"
+    ext = safe_name.rsplit(".", 1)[-1] if "." in safe_name else "bin"
+    encoded = quote(safe_name, safe="")
     disposition = "inline" if inline else "attachment"
     return Response(
         content=data,
         media_type=media_type,
         headers={
-            "Content-Disposition": f"{disposition}; filename=\"export.{filename.rsplit('.', 1)[-1]}\"; filename*=UTF-8''{encoded}",
+            "Content-Disposition": f"{disposition}; filename=\"export.{ext}\"; filename*=UTF-8''{encoded}",
             "Access-Control-Expose-Headers": "Content-Disposition",
+            "X-Content-Type-Options": "nosniff",
         },
     )
 

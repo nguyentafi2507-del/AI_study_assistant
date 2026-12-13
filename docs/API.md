@@ -68,8 +68,8 @@
 | Method | Endpoint | Mô tả |
 |---|---|---|
 | `GET` | `/study/models` | Danh sách model AI khả dụng & trạng thái cấu hình API key |
-| `POST` | `/study/chat` | Chat đồng bộ với Multi-Agent (`workspace_id`, `document_scope`, `mentioned_document_ids`, `use_once_document_ids`, `confirm_vision_consent`, `client_message_id`, `tutor_mode`, `require_approval`, `language`, `history`) |
-| `POST` | `/study/chat/stream` | Chat SSE streaming (events: `thinking`, `sources`, `artifacts`, `approval_required`, `grounding_note`, `token`, `done`, `error`) |
+| `POST` | `/study/chat` | Chat đồng bộ với Multi-Agent (`workspace_id`, `document_scope`, `allow_external`, `mentioned_document_ids`, `use_once_document_ids`, `confirm_vision_consent`, `client_message_id`, `tutor_mode`, `require_approval`, `language`, `history`). *Lưu ý (B5/B6):* `document_scope="all_allowed"` (*deprecated*, ánh xạ về `workspace` khi bật `SIMPLIFIED_SCOPE_ENABLED`), `selected` tự động suy ra từ `@mention`; `tutor_mode` gồm 4 chế độ (`default`, `socratic`, `eli5`, `exam_coach`; `strict_critic` *deprecated*, ánh xạ sang `exam_coach`). |
+| `POST` | `/study/chat/stream` | Chat SSE streaming (events: `node_timing`, `thinking`, `sources`, `artifacts`, `approval_required`, `grounding_note`, `token`, `done`, `error`) |
 | `POST` | `/study/agent/stream` | Alias cho `/study/chat/stream` |
 | `POST` | `/study/vision-consent` | Ghi nhận đồng ý gửi ảnh lên nhà cung cấp đám mây (`once` / `workspace`, B4) |
 | `DELETE` | `/study/vision-consent` | Thu hồi đồng ý gửi ảnh đám mây theo user / workspace / provider |

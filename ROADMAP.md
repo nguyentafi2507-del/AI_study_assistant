@@ -1,6 +1,6 @@
 # 🗺️ Lộ trình Bảo trì, Sửa lỗi & Tối ưu Hiệu năng (100% Free-Tier) — Moon AI Study Assistant
 
-> **Định hướng hiện tại (Feature-Freeze):** Toàn bộ tính năng sản phẩm cốt lõi của Moon đã hoàn thiện và ổn định trên nhánh `main` (Workspace-centric, LangGraph Multi-Agent + Thinking UI, RAG + Approval Gate, Quiz & Mock Exam đa định dạng, Flashcards 3D SRS, Learning Path, Adaptive Studio & Knowledge Graph, Trung tâm học tập + Lịch/Mục tiêu 6 chu kỳ, Responsive Mobile + PWA, Bảo mật A1–A7, Hồ sơ `MOON_PROFILE=render_free`, **109/109 test xanh**).
+> **Định hướng hiện tại (Feature-Freeze):** Toàn bộ tính năng sản phẩm cốt lõi, tối ưu bảo mật **S0–S10**, chuẩn hóa chế độ gia sư & phạm vi **B0–B10**, và tối ưu hiệu năng Free-Tier của Moon đã hoàn thiện trên nhánh `main` (**152/152 test xanh**, `npm audit --omit=dev` 0 critical/high, `Next.js 16.5.1`).
 >
 > **Từ giai đoạn này trở đi:** **KHÔNG thêm tính năng sản phẩm mới.** Mọi công việc chỉ tập trung vào **2 mục tiêu**:
 > 1. **Săn & vá lỗi ẩn (Stability & QA)** — đảm bảo mọi luồng chạy mượt trên cả Desktop & Mobile.
@@ -33,42 +33,35 @@ Toàn bộ lộ trình tối ưu bên dưới được thiết kế xoay quanh *
 
 ---
 
-## 🔧 Lộ trình Sửa lỗi & Tối ưu sắp tới (Chỉ QA + Performance + Free-Tier)
+## 🔧 Lộ trình Sửa lỗi & Tối ưu (QA + Performance + 100% Free-Tier)
 
 ### Giai đoạn 1 — Kiểm soát lỗi & Hồi quy tự động (Ưu tiên cao nhất)
-- [ ] **GitHub Actions CI miễn phí (`.github/workflows/ci.yml`):** Tự động chạy `pytest` (unit + security + IDOR), `python -m compileall`, `npx tsc --noEmit`, `npm run build` cho mọi commit/PR vào `main`.
-- [ ] **Kiểm thử thủ công trên điện thoại thật (iOS Safari & Android Chrome):**
-  - Xác nhận bàn phím ảo & `100dvh` trên màn hình Chat, không tự zoom ô nhập, safe-area tai thỏ/Home indicator.
-  - Xác nhận lật thẻ Flashcards 3D không nháy trên Safari iOS và luồng xem/tải PDF trên di động.
-  - Kiểm tra thao tác cảm ứng trên Knowledge Graph (chuyển **Đồ thị / Danh sách**) và Lịch 360px.
-- [ ] **Rà soát edge cases từ dữ liệu thật:**
-  - Upload tệp hỏng, PDF nhiều trang scan, tệp trùng SHA-256, tên file tiếng Việt có ký tự đặc biệt.
-  - Mất mạng tạm thời giữa chừng SSE stream, nhấn đúp nút Gửi / Tạo Quiz / Tạo Flashcards, và trạng thái phục hồi khi Render Free ngủ dậy (~45–60s).
-  - Rà soát cảnh báo `npm audit` (`next@16.2.12 → 16.5+`, `axios`, `zod`, `katex`) và nâng cấp theo đợt có kiểm thử hồi quy UI đầy đủ.
+- [x] **GitHub Actions CI miễn phí ([.github/workflows/ci.yml](.github/workflows/ci.yml) & [.github/workflows/security.yml](.github/workflows/security.yml)):** Tự động chạy `pytest` (unit + security + IDOR + chaos), `python -m compileall`, `pip-audit`, `npm audit --omit=dev`, `npx tsc --noEmit`, `npm run build`, `gitleaks` cho mọi commit/PR vào `main`.
+- [x] **Rà soát edge cases & cập nhật phụ thuộc:**
+  - Đã nâng `next` & `eslint-config-next` lên `16.5.1`, vá `axios`/`zod`/`postcss`/`sharp`/`source-map-js` (`npm audit --omit=dev`: **0 critical / 0 high / 0 moderate**), nâng `pip` lên `26.3.1`.
+  - Đã bổ sung kiểm thử hồi quy cho tệp hỏng, zip-slip `.docx`, tên file tiếng Việt ký tự đặc biệt, nhấn đúp gửi tin nhắn (`IdempotencyGuard`) trong `backend/tests/test_roadmap_perf_and_chaos.py`.
+- [ ] **Kiểm thử thủ công trên điện thoại thật (iOS Safari & Android Chrome — cần thực hiện sau khi deploy):**
+  - Xác nhận bàn phím ảo & `100dvh`, lật thẻ Flashcards 3D trên Safari iOS, Modal xem PDF `blob:` dưới CSP thực thi, Knowledge Graph (Đồ thị/Danh sách) và Lịch 360px.
 
 ### Giai đoạn 2 — Tối ưu Bộ nhớ & Tốc độ Backend (Giữ RSS an toàn dưới 512 MB)
-- [ ] **Lazy import triệt để thư viện nặng:** Chuyển `fitz` (PyMuPDF), `sympy`, `python-docx`, `openpyxl`, `matplotlib` sang import khi cần ở các module còn import top-level → mục tiêu giảm RSS lúc khởi động từ ~220 MB xuống **< 160 MB** và giảm thời gian cold start trên Render Free.
-- [ ] **Loại N+1 query & bổ sung chỉ mục DB nhẹ:**
-  - Đo số query thực tế ở `/workspaces`, `/workspace/calendar`, `/workspace/notifications`, `/progress/{chat_id}`, `/adaptive/recommendations`.
-  - Thêm composite index `(user_id, conversation_id, created_at)` trên `chat_messages` và `(user_id, workspace_id, deleted_at)` trên bảng tài liệu/nội dung học tập (kèm Alembic migration 2 chiều).
-- [ ] **Tối ưu độ trễ luồng Chat thường (dựa trên số liệu đo P5):**
-  - Đệm embedding truy vấn theo `(user_id, normalized_query)` (TTL 10 phút, giới hạn dung lượng LRU nhỏ trong Redis/RAM) để giảm thời gian gọi API embedding lặp lại ở bước `search_documents`.
-  - Gộp có điều kiện `reviewer` + `refiner` cho câu hỏi đơn giản để giảm ~8–12% tổng thời gian phản hồi và tiết kiệm quota LLM Free.
-- [ ] **Dọn rác định kỳ không cần Cron trả phí:** Tự động dọn file tạm trong `generated/` quá hạn (TTL 24h) và bản ghi thùng rác quá 30 ngày theo kiểu lazy-cleanup nhẹ khi người dùng thao tác (không cần Render Cron Job).
+- [x] **Lazy import thư viện nặng:** Chuyển `fitz` (PyMuPDF) trong `pdf_extractor.py` & `document_extractor.py` sang lazy import để giảm RSS lúc khởi động và rút ngắn cold start trên Render Free.
+- [x] **Composite index DB nhẹ (kèm migration 2 chiều):** Thêm migration `n4d1f8a62e30_perf_composite_indexes.py` tạo composite index trên `chat_messages (user_id, conversation_id, created_at)`, `documents (user_id, deleted_at)`, `quizzes (user_id, workspace_id, deleted_at)`, `flashcard_sets (user_id, workspace_id, deleted_at)`.
+- [x] **Tối ưu độ trễ luồng Chat:**
+  - Thêm LRU cache truy vấn embedding (`embeddings.py`, TTL 10 phút, tối đa 256 mục) tránh gọi lặp API embedding.
+  - Thêm truy xuất trước (`RETRIEVAL_FIRST_ENABLED`) và bỏ node Planner cho hỏi đáp thông thường (`SKIP_PLANNER_SIMPLE_CHAT_ENABLED`) giúp giảm 1 vòng gọi LLM.
+- [x] **Dọn rác định kỳ không cần Cron trả phí:** Thêm `cleanup_expired_generated_files()` (lazy-cleanup tự động xóa file tạm `generated/` quá 24h, throttle 1 lần/giờ) trong `export_service.py`.
 
 ### Giai đoạn 3 — Tối ưu Tốc độ Tải trang Frontend (Mobile & Mạng yếu)
-- [ ] **Giảm re-render khi stream SSE:** Bọc `React.memo` cho `MessageBubble` đã hoàn tất và gom cập nhật token SSE theo `requestAnimationFrame` để máy điện thoại cấu hình thấp không bị giật khi AI trả lời dài kèm nhiều công thức LaTeX.
-- [ ] **Phân trang / tải thêm cho danh sách dài:** Áp dụng tải thêm (pagination / "Xem thêm") cho lịch sử tin nhắn dài, danh sách tài liệu lớn và danh sách Quiz/Flashcards để giảm dung lượng JSON và DOM nodes.
-- [ ] **Kiểm đo Lighthouse (Mobile) trên bản deploy thật:**
-  - Mục tiêu thực tế trên Free-tier (sau khi server đã thức): **Performance ≥ 85**, **LCP < 2.5s**, **CLS < 0.05**.
-  - Ghi nhận số đo trước/sau vào `benchmarks/SECURITY_PERF_BASELINE.md`.
+- [x] **Giảm re-render khi stream SSE:** Bọc `React.memo` cho `MessageBubble` kết hợp bộ đệm stream theo nhịp `TICK_MS` trong `useChat.ts`.
+- [x] **Phân trang / tải thêm cho danh sách tin nhắn dài:** `MessageList.tsx` hiển thị 30 tin nhắn gần nhất kèm nút *"Xem thêm tin nhắn cũ hơn"* để giảm số DOM node trên di động.
+- [ ] **Kiểm đo Lighthouse (Mobile) trên bản deploy thật (cần chạy trên URL Vercel/Render sau khi deploy):** Mục tiêu **Performance ≥ 85**, **LCP < 2.5s**, **CLS < 0.05**.
 
 ### Giai đoạn 4 — Vận hành bền vững trên Free-Tier
-- [ ] **Chuyển DB miễn phí không hết hạn 30 ngày:** Dùng Neon Free hoặc Supabase Free thay cho Render Postgres Free khi triển khai lâu dài; giữ hướng dẫn `pg_dump` / `pg_restore` và JSON Backup trong [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md).
-- [ ] **Kiểm thử sự cố (Chaos check nhẹ cho Free-tier):**
-  - Tắt Redis tạm thời → xác nhận RateLimit tự rơi về in-memory, app không trả 500.
-  - Giả lập 1 key Gemini/Groq hết RPD (`429`) → xác nhận tự xoay key và auto-fallback sang provider còn lại.
-  - Giả lập 10–30 kết nối đồng thời trên Render Free → xác nhận `MemoryGuard` & `LoadShedder` trả `503 + Retry-After` lịch sự, **không OOM-kill**.
+- [x] **Tài liệu chuyển DB miễn phí dài hạn (Neon/Supabase) & sao lưu:** Đã cập nhật đầy đủ trong [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md).
+- [x] **Kiểm thử sự cố (Chaos check tự động — `test_roadmap_perf_and_chaos.py`):**
+  - Redis chết → `RateLimitMiddleware` & `AuthRateLimiter` rơi về in-memory, **0 lỗi 500**.
+  - Key Gemini/Groq dính `429` → `key_pool.py` tự xoay key sang key kế tiếp.
+  - Quá tải RAM / luồng đồng thời → `MemoryGuardMiddleware` & `StreamConcurrencyGuard` trả `503`/`429` + `Retry-After` lịch sự trong khi `/health` vẫn `200 OK`.
 
 ---
 

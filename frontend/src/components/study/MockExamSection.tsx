@@ -1,14 +1,28 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Award, Clock, Loader2, Sparkles, Timer } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Award, CheckSquare, Clock, FileText, History, Loader2, Sparkles, Square, Timer, Trash2 } from "lucide-react";
 import {
   useGenerateMockExam,
   useGradeMockExam,
   type MockExamData,
   type MockExamGradeResponse,
 } from "@/hooks/useAdaptive";
+import { useReadyDocs } from "@/hooks/useStudy";
 import { Markdown } from "@/components/study/Markdown";
+
+interface SavedMockExam {
+  id: string;
+  createdAt: string;
+  exam: MockExamData;
+  answers: Record<string, string>;
+  submitted: boolean;
+  gradeResult: MockExamGradeResponse | null;
+}
+
+const mockStorageKey = (chatId: string) => `moon-mock-exams-${chatId}`;
+const mockActiveKey = (chatId: string) => `moon-mock-exam-active-${chatId}`;
 
 const inputStyle = {
   background: "var(--bg-elevated)",
@@ -36,17 +50,91 @@ function formatClock(seconds: number): string {
 }
 
 export function MockExamSection({ chatId }: { chatId: string }) {
+  const qc = useQueryClient();
+  const readyDocs = useReadyDocs(chatId);
+  const [selectedDocIds, setSelectedDocIds] = useState<string[]>([]);
   const genExam = useGenerateMockExam(chatId);
   const gradeExam = useGradeMockExam(chatId);
+  const [savedExams, setSavedExams] = useState<SavedMockExam[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = localStorage.getItem(mockStorageKey(chatId));
+      return raw ? (JSON.parse(raw) as SavedMockExam[]) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const initialActive = (() => {
+    const cached = qc.getQueryData<MockExamData>(["adaptive", "mock-exam-draft", chatId]);
+    if (cached) return { exam: cached, answers: {} as Record<string, string>, submitted: false, gradeResult: null as MockExamGradeResponse | null };
+    if (typeof window !== "undefined") {
+      try {
+        const raw = localStorage.getItem(mockActiveKey(chatId));
+        if (raw) return JSON.parse(raw) as { exam: MockExamData; answers: Record<string, string>; submitted: boolean; gradeResult: MockExamGradeResponse | null };
+      } catch {}
+    }
+    return null;
+  })();
+
   const [examCount, setExamCount] = useState(6);
   const [examDiff, setExamDiff] = useState<"easy" | "medium" | "hard">("medium");
   const [examType, setExamType] = useState<"mcq" | "fill_blank" | "essay" | "mixed">("mixed");
   const [examMinutes, setExamMinutes] = useState(15);
-  const [exam, setExam] = useState<MockExamData | null>(null);
-  const [examAnswers, setExamAnswers] = useState<Record<string, string>>({});
-  const [secondsLeft, setSecondsLeft] = useState(0);
-  const [examSubmitted, setExamSubmitted] = useState(false);
-  const [gradeResult, setGradeResult] = useState<MockExamGradeResponse | null>(null);
+  const [exam, setExam] = useState<MockExamData | null>(initialActive?.exam ?? null);
+  const [examAnswers, setExamAnswers] = useState<Record<string, string>>(initialActive?.answers ?? {});
+  const [secondsLeft, setSecondsLeft] = useState(initialActive?.exam ? initialActive.exam.duration_minutes * 60 : 0);
+  const [examSubmitted, setExamSubmitted] = useState(initialActive?.submitted ?? false);
+  const [gradeResult, setGradeResult] = useState<MockExamGradeResponse | null>(initialActive?.gradeResult ?? null);
+
+  // Tự chọn sẵn toàn bộ tài liệu đã duyệt khi tải danh sách
+  useEffect(() => {
+    if (readyDocs.length > 0 && selectedDocIds.length === 0) {
+      setSelectedDocIds(readyDocs.map((d) => d.id));
+    }
+  }, [readyDocs, selectedDocIds.length]);
+
+  // Lưu bền vững phiên thi đang mở vào localStorage để chuyển tab/F5 không bao giờ mất
+  useEffect(() => {
+    try {
+      if (exam) {
+        localStorage.setItem(
+          mockActiveKey(chatId),
+          JSON.stringify({ exam, answers: examAnswers, submitted: examSubmitted, gradeResult })
+        );
+      } else {
+        localStorage.removeItem(mockActiveKey(chatId));
+      }
+    } catch {}
+  }, [chatId, exam, examAnswers, examSubmitted, gradeResult]);
+
+  const persistHistory = (next: SavedMockExam[]) => {
+    setSavedExams(next);
+    try {
+      localStorage.setItem(mockStorageKey(chatId), JSON.stringify(next.slice(0, 15)));
+    } catch {}
+  };
+
+  const upsertSavedExam = (
+    targetExam: MockExamData,
+    answers: Record<string, string>,
+    submitted: boolean,
+    result: MockExamGradeResponse | null
+  ) => {
+    const entry: SavedMockExam = {
+      id: targetExam.quiz_id || `${Date.now()}`,
+      createdAt: new Date().toISOString(),
+      exam: targetExam,
+      answers,
+      submitted,
+      gradeResult: result,
+    };
+    const next = [entry, ...savedExams.filter((x) => x.id !== entry.id)].slice(0, 15);
+    persistHistory(next);
+  };
+
+  const toggleDoc = (id: string) =>
+    setSelectedDocIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
   const finishExam = () => {
     if (!exam || examSubmitted || gradeExam.isPending) return;
@@ -67,7 +155,10 @@ export function MockExamSection({ chatId }: { chatId: string }) {
         })),
       },
       {
-        onSuccess: (res) => setGradeResult(res),
+        onSuccess: (res) => {
+          setGradeResult(res);
+          upsertSavedExam(exam, examAnswers, true, res);
+        },
       }
     );
   };
@@ -84,12 +175,14 @@ export function MockExamSection({ chatId }: { chatId: string }) {
   }, [exam, examSubmitted, secondsLeft]);
 
   const startMockExam = () => {
+    if (selectedDocIds.length === 0) return;
     genExam.mutate(
       {
         num_questions: examCount,
         difficulty: examDiff,
         duration_minutes: examMinutes,
         exam_type: examType,
+        document_ids: selectedDocIds,
       },
       {
         onSuccess: (created) => {
@@ -98,6 +191,7 @@ export function MockExamSection({ chatId }: { chatId: string }) {
           setExamSubmitted(false);
           setGradeResult(null);
           setSecondsLeft(created.duration_minutes * 60);
+          upsertSavedExam(created, {}, false, null);
         },
       }
     );
@@ -175,9 +269,43 @@ export function MockExamSection({ chatId }: { chatId: string }) {
               />
             </label>
           </div>
+          <div className="space-y-2">
+            <p className="text-xs font-semibold flex items-center gap-1.5" style={{ color: "var(--text-secondary)" }}>
+              <FileText size={13} style={{ color: "#c4b5fd" }} />
+              Chọn tài liệu nguồn để ra đề (bắt buộc ≥ 1 tài liệu đã duyệt):
+            </p>
+            {readyDocs.length === 0 ? (
+              <p className="text-xs px-3 py-2 rounded-xl" style={{ background: "rgba(244,63,94,0.12)", color: "#fda4af" }}>
+                Chưa có tài liệu nào đã duyệt trong không gian này. Hãy vào mục Quản lý tài liệu để tải lên &amp; duyệt trước.
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {readyDocs.map((d) => {
+                  const checked = selectedDocIds.includes(d.id);
+                  return (
+                    <button
+                      key={d.id}
+                      type="button"
+                      onClick={() => toggleDoc(d.id)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium cursor-pointer transition"
+                      style={
+                        checked
+                          ? { background: "rgba(109,94,252,0.24)", border: "1px solid rgba(167,139,250,0.55)", color: "#e9d5ff" }
+                          : { background: "var(--bg-elevated)", border: "1px solid var(--border-subtle)", color: "var(--text-secondary)" }
+                      }
+                    >
+                      {checked ? <CheckSquare size={13} /> : <Square size={13} />}
+                      <span className="max-w-[220px] truncate">{d.title}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
           <button
             type="button"
-            disabled={genExam.isPending}
+            disabled={genExam.isPending || selectedDocIds.length === 0}
             onClick={startMockExam}
             className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold text-white cursor-pointer disabled:opacity-60"
             style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
@@ -185,6 +313,59 @@ export function MockExamSection({ chatId }: { chatId: string }) {
             {genExam.isPending ? <Loader2 size={15} className="animate-spin" /> : <Timer size={15} />}
             {genExam.isPending ? "AI đang ra đề thi thử..." : "Bắt đầu phòng thi thử"}
           </button>
+
+          {savedExams.length > 0 && (
+            <div className="pt-4 space-y-2.5" style={{ borderTop: "1px solid var(--border-subtle)" }}>
+              <p className="text-xs font-semibold flex items-center gap-1.5" style={{ color: "#c4b5fd" }}>
+                <History size={13} />
+                Các đề thi thử đã lưu ({savedExams.length})
+              </p>
+              <div className="space-y-2">
+                {savedExams.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl"
+                    style={{ background: "rgba(8,8,24,0.55)", border: "1px solid var(--border-subtle)" }}
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold truncate" style={{ color: "var(--text-primary)" }}>
+                        {item.exam.title}
+                      </p>
+                      <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                        {item.exam.questions.length} câu · {new Date(item.createdAt).toLocaleString("vi-VN")}
+                        {item.gradeResult ? ` · Điểm: ${item.gradeResult.score_10}/10 (${item.gradeResult.percent}%)` : " · Chưa nộp"}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setExam(item.exam);
+                          setExamAnswers(item.answers);
+                          setExamSubmitted(item.submitted);
+                          setGradeResult(item.gradeResult);
+                          setSecondsLeft(item.exam.duration_minutes * 60);
+                        }}
+                        className="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer"
+                        style={{ background: "rgba(109,94,252,0.22)", color: "#e9d5ff" }}
+                      >
+                        {item.submitted ? "Xem lại" : "Làm tiếp"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => persistHistory(savedExams.filter((x) => x.id !== item.id))}
+                        className="p-1.5 rounded-lg hover:bg-red-500/15 cursor-pointer"
+                        style={{ color: "#fca5a5" }}
+                        title="Xóa đề đã lưu"
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         <div className="space-y-4">

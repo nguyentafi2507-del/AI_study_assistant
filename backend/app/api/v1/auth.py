@@ -30,7 +30,7 @@ async def register(
     db: AsyncSession = Depends(get_db)
 ):
     ip = get_client_ip(request)
-    allowed, retry_after = auth_rate_limiter.check(ip, data.email)
+    allowed, retry_after = await auth_rate_limiter.acheck(ip, data.email)
     if not allowed:
         raise HTTPException(
             status_code=429,
@@ -38,13 +38,14 @@ async def register(
             headers={"Retry-After": str(retry_after)},
         )
 
+    # S9: mọi lần đăng ký (kể cả thành công) đều tính vào giới hạn theo IP → chống đăng ký hàng loạt/dò email
     try:
         user = await AuthService.register_user(db, data)
-        auth_rate_limiter.record_success(ip, data.email)
+        await auth_rate_limiter.arecord_failure(ip, data.email)
         logger.info("Register successful | user_id=%s", user.id)
         return user
     except Exception:
-        auth_rate_limiter.record_failure(ip, data.email)
+        await auth_rate_limiter.arecord_failure(ip, data.email)
         raise
 
 @router.post("/login", response_model=TokenResponse, summary="Đăng nhập")
@@ -58,7 +59,7 @@ async def login(
     Trả về Access Token (JWT) và Refresh Token (Opaque string).
     """
     ip = get_client_ip(request)
-    allowed, retry_after = auth_rate_limiter.check(ip, data.email)
+    allowed, retry_after = await auth_rate_limiter.acheck(ip, data.email)
     if not allowed:
         raise HTTPException(
             status_code=429,
@@ -69,10 +70,10 @@ async def login(
     try:
         user = await AuthService.authenticate_user(db, data)
     except Exception:
-        auth_rate_limiter.record_failure(ip, data.email)
+        await auth_rate_limiter.arecord_failure(ip, data.email)
         raise
 
-    auth_rate_limiter.record_success(ip, data.email)
+    await auth_rate_limiter.arecord_success(ip, data.email)
     tokens = await AuthService.create_tokens(db, user.id)
     logger.info("Login & JWT generated | user_id=%s", user.id)
     return tokens
@@ -135,6 +136,41 @@ async def update_me(
     await db.commit()
     await db.refresh(user)
     return user
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(..., min_length=1, max_length=128)
+    new_password: str = Field(..., min_length=8, max_length=128)
+
+
+@router.post("/change-password", status_code=status.HTTP_200_OK, summary="Đổi mật khẩu tài khoản hiện tại")
+async def change_password(
+    data: ChangePasswordRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    from sqlalchemy import update
+    from app.core.security import hash_password, verify_password
+    from app.models.user import RefreshToken
+
+    user = (await db.execute(select(User).where(User.id == current_user.id))).scalar_one_or_none()
+    if user is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy tài khoản.")
+    if not verify_password(data.current_password, user.hashed_password):
+        raise HTTPException(status_code=400, detail="Mật khẩu hiện tại không chính xác.")
+    if data.current_password == data.new_password:
+        raise HTTPException(status_code=400, detail="Mật khẩu mới phải khác mật khẩu hiện tại.")
+
+    user.hashed_password = hash_password(data.new_password)
+    # Thu hồi toàn bộ refresh token cũ để bảo mật sau khi đổi mật khẩu
+    await db.execute(
+        update(RefreshToken)
+        .where(RefreshToken.user_id == user.id, RefreshToken.is_revoked == False)  # noqa: E712
+        .values(is_revoked=True)
+    )
+    await db.commit()
+    logger.info("Password changed | user_id=%s", user.id)
+    return {"success": True, "message": "Đổi mật khẩu thành công."}
 
 
 @router.get("/me/summary", summary="Thông tin chi tiết & thống kê tổng quan của tài khoản")
