@@ -18,6 +18,9 @@ def normalize_async_database_url(raw_url: str) -> Tuple[str, Dict[str, Any]]:
       (vì driver `asyncpg` không nhận `sslmode` hay `channel_binding` trong query string).
     """
     url = (raw_url or "").strip()
+    if url.lower().startswith("psql "):
+        url = url[5:].strip()
+    url = url.strip("'\"")
     if url.startswith("sqlite://"):
         url = url.replace("sqlite://", "sqlite+aiosqlite://", 1)
         return url, {"check_same_thread": False}

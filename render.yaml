@@ -21,6 +21,8 @@ services:
         value: "false"
       - key: MOON_PROFILE
         value: render_free
+      - key: RUN_MIGRATIONS
+        value: "true"
       - key: APP_SECRET_KEY
         generateValue: true
       - key: JWT_SECRET_KEY
