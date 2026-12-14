@@ -5,13 +5,18 @@ from typing import Any, Dict, Literal, Optional
 from pydantic import AnyHttpUrl, EmailStr, model_validator, validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-_PROFILES_PATH = Path(__file__).resolve().parents[2] / "config" / "profiles.json"
+_PROFILES_CANDIDATES = (
+    Path(__file__).resolve().parents[2] / "config" / "profiles.json",
+    Path(__file__).resolve().parent / "profiles.json",
+)
+_PROFILES_PATH = _PROFILES_CANDIDATES[0]
 
 
 def load_profile_definitions() -> Dict[str, Any]:
-    if not _PROFILES_PATH.is_file():
-        return {"profiles": {"safe": {"flags": {}}, "recommended": {"flags": {}}}}
-    return json.loads(_PROFILES_PATH.read_text(encoding="utf-8"))
+    for candidate in _PROFILES_CANDIDATES:
+        if candidate.is_file():
+            return json.loads(candidate.read_text(encoding="utf-8"))
+    return {"profiles": {"safe": {"flags": {}}, "recommended": {"flags": {}}}}
 
 
 class Settings(BaseSettings):
