@@ -1,7 +1,9 @@
-# Render Blueprint — Moon AI Study Assistant (Backend on Render Free)
-# Lưu ý: Frontend Next.js khuyến nghị triển khai trên Vercel / Cloudflare Pages (miễn phí)
-# để dành trọn 750 giờ/tháng của Render Free cho 1 Web Service backend.
-# Qdrant (Qdrant Cloud Free), S3/R2 (Cloudflare R2 Free) và LLM API là dịch vụ ngoài.
+# Render Blueprint — Moon AI Study Assistant (100% Free, KHÔNG cần thẻ ngân hàng)
+# - Backend API: Render Web Service Free (Docker, 512 MB RAM, MOON_PROFILE=render_free)
+# - Frontend Web/PWA: Vercel Free (thư mục `frontend`)
+# - PostgreSQL + Vector Store: Neon Free (dùng chung 1 DATABASE_URL, không cần Qdrant Cloud)
+# - Redis: Render Key Value Free (tự fallback in-memory nếu không có)
+# - Lưu trữ tệp: mặc định `local` (không cần thẻ); có thể đổi sang `s3` với Supabase Storage Free bất kỳ lúc nào
 
 services:
   - type: web
@@ -24,22 +26,16 @@ services:
       - key: JWT_SECRET_KEY
         generateValue: true
       - key: CORS_ORIGINS
-        sync: false # VD: https://moon-study.vercel.app
+        sync: false # VD: https://ai-study-assistant-xxx.vercel.app
       - key: DATABASE_URL
-        fromDatabase:
-          name: moon-postgres
-          property: connectionString
+        sync: false # Chuỗi Neon Free: postgresql+asyncpg://USER:PASS@HOST/neondb?ssl=require
       - key: REDIS_URL
         fromService:
           name: moon-redis
           type: keyvalue
           property: connectionString
-      - key: QDRANT_HOST
-        sync: false # URL Qdrant Cloud Free
-      - key: QDRANT_API_KEY
-        sync: false # API Key Qdrant Cloud Free
-      - key: QDRANT_PORT
-        value: "6333"
+      - key: VECTOR_BACKEND
+        value: postgres
       - key: LLM_PROVIDER
         value: gemini
       - key: EMBEDDING_PROVIDER
@@ -47,19 +43,11 @@ services:
       - key: EMBEDDING_DIM
         value: "768"
       - key: GEMINI_API_KEY_1
-        sync: false
+        sync: false # Key dạng AIza... từ https://aistudio.google.com/apikey
       - key: GROQ_API_KEY_1
-        sync: false
+        sync: false # Key dạng gsk_... từ https://console.groq.com/keys
       - key: STORAGE_BACKEND
-        value: s3
-      - key: S3_BUCKET
-        sync: false
-      - key: S3_ENDPOINT_URL
-        sync: false
-      - key: S3_ACCESS_KEY_ID
-        sync: false
-      - key: S3_SECRET_ACCESS_KEY
-        sync: false
+        value: local
       - key: METRICS_TOKEN
         generateValue: true
 
@@ -67,9 +55,3 @@ services:
     name: moon-redis
     plan: free
     maxmemoryPolicy: allkeys-lru
-
-databases:
-  - name: moon-postgres
-    plan: free
-    databaseName: ai_study_db
-    user: moon_user

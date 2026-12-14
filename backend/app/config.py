@@ -78,7 +78,8 @@ class Settings(BaseSettings):
     DEEPSEEK_API_KEYS: Optional[str] = None
     DEEPSEEK_MODEL: str = "deepseek-chat"
     
-    # Qdrant Config
+    # Vector Store Config (qdrant | postgres — dùng 'postgres' để lưu vector trực tiếp trong Neon/Supabase Free, không cần Qdrant Cloud)
+    VECTOR_BACKEND: str = "qdrant"
     QDRANT_HOST: str = "localhost"
     QDRANT_PORT: int = 6333
     QDRANT_API_KEY: Optional[str] = None

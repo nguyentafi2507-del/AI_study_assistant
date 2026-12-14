@@ -113,8 +113,18 @@ async def _check_redis() -> None:
 
 
 async def _check_qdrant() -> None:
+    from app.ai.vector_store import use_postgres_vector_backend
+
+    if use_postgres_vector_backend():
+        return  # Dùng PostgreSQL (Neon/Supabase) làm Vector Store — đã kiểm tra ở _check_db
+
     def _ping():
-        QdrantClient(host=settings.QDRANT_HOST, port=settings.QDRANT_PORT, timeout=3).get_collections()
+        host = (settings.QDRANT_HOST or "localhost").strip()
+        api_key = (settings.QDRANT_API_KEY or "").strip() or None
+        if host.startswith(("http://", "https://")):
+            QdrantClient(url=host, api_key=api_key, timeout=3).get_collections()
+        else:
+            QdrantClient(host=host, port=settings.QDRANT_PORT, api_key=api_key, timeout=3).get_collections()
 
     await asyncio.to_thread(_ping)
 
