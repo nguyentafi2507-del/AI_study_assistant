@@ -81,6 +81,7 @@ class Settings(BaseSettings):
     # Qdrant Config
     QDRANT_HOST: str = "localhost"
     QDRANT_PORT: int = 6333
+    QDRANT_API_KEY: Optional[str] = None
     QDRANT_COLLECTION_NAME: str = "ai_study_assistant"
     
     # JWT Config

@@ -12,7 +12,12 @@ class VectorStore:
     """Wrapper đóng gói Qdrant Vector Database cho bài toán RAG."""
 
     def __init__(self):
-        self.client = QdrantClient(host=settings.QDRANT_HOST, port=settings.QDRANT_PORT)
+        host = (settings.QDRANT_HOST or "localhost").strip()
+        api_key = (settings.QDRANT_API_KEY or "").strip() or None
+        if host.startswith(("http://", "https://")):
+            self.client = QdrantClient(url=host, api_key=api_key)
+        else:
+            self.client = QdrantClient(host=host, port=settings.QDRANT_PORT, api_key=api_key)
         # Gắn dimension vào tên collection: đổi model embedding sẽ không bị lỗi lệch size
         self.collection_name = f"{settings.QDRANT_COLLECTION_NAME}_{settings.EMBEDDING_DIM}"
         self._ensure_collection_exists()
