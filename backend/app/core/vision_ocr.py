@@ -139,7 +139,7 @@ def _call_gemini_vision(image_b64: str, mime_type: str) -> Optional[str]:
     from app.ai.key_pool import get_provider_keys
     from app.config import settings
 
-    keys = [k for k in get_provider_keys("gemini") if k.startswith("AIza")]
+    keys = [k.strip() for k in get_provider_keys("gemini") if k.strip()]
     if not keys:
         return None
 
