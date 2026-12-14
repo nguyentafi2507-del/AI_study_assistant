@@ -9,38 +9,58 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Vercel-000000?style=flat-square&logo=vercel&logoColor=white)](https://ai-study-assistant-kappa-ten.vercel.app/)
+
+---
+
+## 🌐 Demo chạy thử trực tuyến
+
+👉 **Trải nghiệm trực tiếp tại:** https://ai-study-assistant-kappa-ten.vercel.app/
+
+### Hướng dẫn chạy thử nhanh
+1. Mở link trên và bấm **Đăng ký** để tạo tài khoản học tập miễn phí (không cần xác nhận email).
+2. Tại Trang chủ, tạo một **Không gian học tập** mới theo môn học bạn muốn ôn (ví dụ: *Toán Giải tích*, *Lập trình Python*, *Tiếng Anh IELTS*...).
+3. Mở **Quản lý tài liệu** (ở thanh bên trái) để tải lên tài liệu **PDF, Word, Markdown, mã nguồn hoặc ảnh chụp đề bài/biểu đồ/bảng** → xác nhận duyệt tài liệu.
+4. Trải nghiệm đầy đủ bộ công cụ học tập ngay trong không gian:
+   - **Trò chuyện AI:** Hỏi đáp, giảng bài, giải đề thi chi tiết từng bước (chuẩn LaTeX), tóm tắt, vẽ sơ đồ tư duy hoặc xuất PDF/Word khi yêu cầu.
+   - **Quiz & Thi thử:** Tạo bài trắc nghiệm, đề thi thử đa định dạng (trắc nghiệm/điền khuyết/tự luận) có AI chấm điểm & bài tập tương tác.
+   - **Flashcards:** Lật thẻ 3D và ôn tập lặp lại ngắt quãng theo hộp Leitner.
+   - **Lộ trình học & Ôn tập thông minh:** Lập Roadmap từng chặng, Đồ thị Kiến thức, Lập lịch AI và Ghi chú thông minh.
+   - **Trung tâm học tập & Thống kê:** Theo dõi lịch học, mục tiêu học tập, dấu trang và xuất/nhập dữ liệu sao lưu JSON.
+
+> **Lưu ý:** Backend đang chạy trên gói miễn phí Render Free nên nếu hệ thống vừa nghỉ sau 15 phút không có truy cập, lần mở/đăng nhập đầu tiên có thể mất khoảng 30–50 giây để máy chủ khởi động lại, sau đó sẽ phản hồi bình thường.
 
 ---
 
 ## 📌 Tính năng chính
 
 ### 🤖 AI Agent, Trí nhớ & Hợp đồng câu trả lời
-| Tính năng | Mô tả | Trạng thái |
-|---|---|:---:|
-| 🧠 **LangGraph Multi-Agent + Quá trình suy nghĩ** | Phối hợp **Planner → Solver (10–12 tools) → MAGiCore Reviewer → Self-Refine → Evaluator**; hiển thị **Quá trình suy nghĩ** (thu gọn/mở rộng, tách `<think>...</think>`) giống GPT/Claude/Gemini thay cho các nhãn tool rời và điểm Eval | ✅ |
-| 🎭 **5 AI Tutor Modes & Đa ngôn ngữ** | *Gia sư chuẩn, Socratic gợi mở, ELI5, Luyện thi, Phản biện* + bộ nhớ người học (`UserMemory`, hỗ trợ VI / EN / JA / KO / ZH) | ✅ |
-| 🧭 **Trí nhớ hội thoại & Xuất theo `message_id` (M1–M4)** | Bảng `chat_messages` & `conversation_summaries` cô lập theo `(user_id, conversation_id)`, ngân sách lịch sử theo token không cắt giữa công thức, nối xác nhận ngắn (*"có, xuất ra pdf đi"*), xuất PDF trực tiếp từ tin nhắn đã lưu | ✅ |
-| 📎 **Tự động đọc toàn bộ Workspace & Vision Consent (B1–B5)** | AI tự động đọc toàn bộ tài liệu đã duyệt (`APPROVED` + `READY`) trong không gian học tập đang mở (không cần gắn `@tệp` thủ công), hỗ trợ bảng `supports_vision`, đồng ý gửi ảnh đám mây (`vision_consents`, thu hồi được), chấm điểm OCR | ✅ |
-| 🎯 **Intent Router, Leak Filter & Scope Guard (D1–D5, E)** | Định tuyến 10 ý định trước Planner, lọc rò rỉ tên công cụ nội bộ & ví dụ bịa, giới hạn chủ đề (`SCOPE_GUARD_MODE`: `off` / `study` / `workspace`, chuỗi 4 bước ít LLM, fail-open) | ✅ |
-| 🔄 **Đa nhà cung cấp LLM & Tương thích Gemini 3.x** | Ollama Local, Google Gemini (hỗ trợ `gemini-3.x` + `thought_signature`), Groq, OpenAI, OpenRouter, DeepSeek; xoay vòng API key, bảng năng lực model (`model_capabilities.py`), danh sách động & auto-fallback | ✅ |
+| Tính năng | Mô tả |
+|---|---|
+| 🧠 **LangGraph Multi-Agent + Quá trình suy nghĩ** | Phối hợp **Planner → Solver → MAGiCore Reviewer → Self-Refine → Evaluator**; hiển thị **Quá trình suy nghĩ** (thu gọn/mở rộng, tách `<think>...</think>`) giống GPT/Claude/Gemini thay cho các nhãn tool rời và điểm Eval |
+| 🎭 **5 AI Tutor Modes & Đa ngôn ngữ** | *Gia sư chuẩn, Socratic gợi mở, ELI5, Luyện thi, Phản biện* (hỗ trợ VI / EN / JA / KO / ZH) |
+| 🧭 **Trí nhớ hội thoại & Xuất theo `message_id`** | Bảng `chat_messages` & `conversation_summaries` cô lập theo `(user_id, conversation_id)`, ngân sách lịch sử theo token không cắt giữa công thức, nối xác nhận ngắn (*"có, xuất ra pdf đi"*), xuất PDF trực tiếp từ tin nhắn đã lưu |
+| 📎 **Tự động đọc toàn bộ Workspace & Vision OCR** | AI tự động đọc toàn bộ tài liệu đã duyệt (`APPROVED` + `READY`) trong không gian học tập đang mở; nâng cấp Vision OCR đa dạng dữ liệu (toán học/phân số LaTeX, biểu đồ, bảng, bản đồ, mã nguồn) |
+| 🎯 **Intent Router, Tool Gating & Scope Guard** | Định tuyến ý định trước Planner, khóa công cụ động theo đúng yêu cầu người dùng (không tự ý tạo Flashcards/Quiz/Xuất file), lọc rò rỉ tên công cụ nội bộ và giới hạn chủ đề |
+| 🔄 **Đa nhà cung cấp LLM & Tương thích Gemini 3.x** | Ollama Local, Google Gemini, Groq, OpenAI, OpenRouter, DeepSeek; xoay vòng API key, danh sách model động & tự động dự phòng |
 
 ### 🎓 Bài giảng sâu, Giải đề & Học tập thích ứng
-| Tính năng | Mô tả | Trạng thái |
-|---|---|:---:|
-| 📚 **Chế độ Soạn bài giảng (`LectureJob`)** | Soạn theo từng phần từ văn bản theo trang (không dùng top-k), 3 mức `depth` (`overview`/`standard`/`deep`), khung L2 (*Slide nói gì → Giải thích → Công thức → Ví dụ số → Lỗi thường gặp → Tự kiểm tra*), kiểm chứng công thức/trích dẫn C3, AST số học L4, bảng thuật ngữ `config/glossary_vi.json`, sơ đồ Mermaid/matplotlib, cache cô lập theo user, hủy & xem trước tiến độ | ✅ |
-| 🧮 **Giải đề thi & Kiểm chứng bằng máy (`ExamJob`)** | Phiên âm đề sang JSON cấu trúc, giải độc lập từng câu, kiểm chứng nghiệm phương trình / hệ / rút gọn bằng **SymPy** (không `eval`, retry tối đa 1 lần khi `không khớp`), xuất PDF sạch | ✅ |
-| 📄 **Nạp tài liệu + OCR + Symbol Font Fix + Approval Gate** | Nạp **PDF, DOCX, TXT/MD, EPUB, ảnh scan** (Tesseract OCR `vie+eng`), khôi phục ký hiệu Hy Lạp (`π`, `γ`, `α`...) trong span font `Symbol`; phân loại AI 3 mức → Người dùng duyệt → Chunk & Qdrant | ✅ |
-| ❓ **Quiz, Đề thi đa định dạng, Bài tập tương tác, Flashcards SRS, Roadmap, KG & BKT** | Quiz AI/thủ công + **Đề thi thử đa định dạng** (`mcq` / `fill_blank` / `essay` / `mixed`) chấm điểm & nhận xét bằng AI + **Bài tập tương tác** chấm đồng loạt công bằng; Flashcard 3D (chuẩn Safari iOS) + 4 mức Leitner SRS; Roadmap AI/thủ công; Knowledge Graph (Đồ thị / Danh sách mobile) & BKT; **Sơ đồ tư duy SVG tương tác** (`MindmapCanvas`) | ✅ |
-| 📅 **Trung tâm học tập, Lịch & Mục tiêu 6 chu kỳ** | Lịch học đồng bộ phút học, thẻ đến hạn, hạn lộ trình, **AI Study Planner gom theo mục tiêu** và **Mục tiêu học tập 6 chu kỳ** (`daily`, `every_3_days`, `weekly`, `biweekly`, `monthly`, `quarterly`), kết nối trực tiếp với Trung tâm thông báo | ✅ |
-| 📱 **Giao diện Responsive Mobile + Desktop & PWA** | `RightPanel` dạng drawer trượt trên `< xl`, `Sidebar` drawer tối ưu 360px, Tìm kiếm & Thông báo dùng React Portal (`z-[120]`), lịch 360px chấm màu gọn, `sw.js` an toàn và tự thử lại khi server cold start | ✅ |
-| 📤 **Xuất file chuẩn KaTeX** | Xuất **PDF** (Chromium/Edge headless + KaTeX local, fallback PyMuPDF Story), **Word (.docx)**, **Excel (.xlsx)**, **CSV**, **Anki (.apkg)** + Modal xem trước PDF trong chat | ✅ |
+| Tính năng | Mô tả |
+|---|---|
+| 📚 **Chế độ Soạn bài giảng (`LectureJob`)** | Soạn theo từng phần từ văn bản theo trang, 3 mức độ sâu (`overview`/`standard`/`deep`), kiểm chứng công thức/trích dẫn, bảng thuật ngữ `config/glossary_vi.json`, sơ đồ Mermaid/matplotlib, cache cô lập theo user |
+| 🧮 **Giải đề thi & Kiểm chứng bằng máy (`ExamJob`)** | Phiên âm đề sang JSON cấu trúc, giải độc lập từng câu, kiểm chứng nghiệm phương trình / hệ / rút gọn bằng **SymPy**, xuất PDF sạch |
+| 📄 **Nạp tài liệu đa định dạng + Vision OCR + Approval Gate** | Nạp **PDF, DOCX, TXT/MD, EPUB, ảnh (.png/.jpg/.webp...) và mã nguồn (.py/.ts/.sql...)**; Vision OCR + khôi phục font Symbol; phân loại AI 3 mức → Người dùng duyệt → Chunk & Vector Store (Qdrant / PostgreSQL) |
+| ❓ **Quiz, Đề thi đa định dạng, Bài tập tương tác, Flashcards SRS, Roadmap, KG & BKT** | Quiz AI/thủ công + **Đề thi thử đa định dạng** (`mcq` / `fill_blank` / `essay` / `mixed`) chấm điểm & nhận xét bằng AI + **Bài tập tương tác** có lưu lịch sử & bắt buộc chọn tài liệu nguồn; Flashcard 3D + 4 mức Leitner SRS; Roadmap AI/thủ công; Knowledge Graph (Đồ thị / Danh sách + tóm tắt dễ hiểu) & BKT; **Sơ đồ tư duy SVG tương tác** (`MindmapCanvas`) |
+| 📅 **Trung tâm học tập, Lịch & Mục tiêu 6 chu kỳ** | Lịch học đồng bộ phút học, thẻ đến hạn, hạn lộ trình, **AI Study Planner gom theo mục tiêu** và **Mục tiêu học tập 6 chu kỳ** (`daily`, `every_3_days`, `weekly`, `biweekly`, `monthly`, `quarterly`), hiện thông báo lịch hôm nay ngay trên Trang chủ |
+| 📱 **Giao diện Responsive Mobile + Desktop & PWA** | `RightPanel` dạng drawer trượt trên `< xl`, `Sidebar` gắn trực tiếp Quản lý tài liệu, Tìm kiếm & Thông báo dùng React Portal, lịch 360px chấm màu gọn, `sw.js` an toàn và tự thử lại khi server cold start |
+| 📤 **Xuất file chuẩn KaTeX** | Xuất **PDF** (chuẩn KaTeX, fallback PyMuPDF Story), **Word (.docx)**, **Excel (.xlsx)**, **CSV**, **Anki (.apkg)** + Modal xem trước PDF trong chat |
 
-### 🛡️ Bảo mật, Chịu tải, Độ bền & Render Free
-| Tính năng | Mô tả | Trạng thái |
-|---|---|:---:|
-| ⚙️ **Hồ sơ cấu hình (`MOON_PROFILE`)** | `safe` (mặc định, mọi cờ mới TẮT), `recommended` (tập cờ đã qua cổng) & **`render_free`** (tối ưu 512 MB RAM / 0.1 CPU trong `config/profiles.json`); áp dụng bằng `scripts/apply_profile.py` | ✅ |
-| 🔒 **Bảo mật Production (A1–A7, S0–S10)** | Chặn khởi động production nếu tắt cờ bảo mật (`S0`), JWT `iat`/`exp` + refresh token băm **SHA-256** & phát hiện dùng lại (`S1`), khóa brute-force Redis + fallback RAM (`S6`), hạn mức chat/ngày (`S2`), giới hạn JSON body ASGI `413` (`S4`), CSP thực thi ở `render_free`/`recommended` (`S5`), phản hồi `404` đồng nhất chống dò IDOR (`S7`), kiểm tra magic bytes + zip/ảnh bomb + tổng dung lượng/user (`S8`), lọc che bí mật trong log + Docker non-root, CI bảo mật `.github/workflows/security.yml` (`S10`) | ✅ |
-| 🚦 **Chịu tải & Render Free (B1–B7, F1–F6)** | `MemoryGuardMiddleware` (chặn 503 ở 85% RAM tránh OOM), `InlineTaskRunner` (`TASKS_INLINE=true` khi không có Celery worker), lớp lưu trữ `StorageBackend` (`local` / `s3`), Rate Limit fallback in-memory khi mất Redis, TokenBucket/CircuitBreaker/StreamGuard, `/health` (< 5 ms), `/ready`, `/metrics/light` | ✅ |
+### 🛡️ Bảo mật, Chịu tải & Tối ưu Free-Tier
+| Tính năng | Mô tả |
+|---|---|
+| ⚙️ **Hồ sơ cấu hình (`MOON_PROFILE`)** | `safe`, `recommended` & **`render_free`** (tối ưu 512 MB RAM / 0.1 CPU trong `config/profiles.json`); áp dụng bằng `scripts/apply_profile.py` |
+| 🔒 **Bảo mật Production (A1–A7, S0–S10)** | Chặn khởi động production nếu tắt cờ bảo mật (`S0`), JWT `iat`/`exp` + refresh token băm **SHA-256** & phát hiện dùng lại (`S1`), khóa brute-force Redis + fallback RAM (`S6`), hạn mức chat/ngày (`S2`), giới hạn JSON body ASGI `413` (`S4`), CSP thực thi (`S5`), phản hồi `404` đồng nhất chống dò IDOR (`S7`), kiểm tra magic bytes + zip/ảnh bomb + tổng dung lượng/user (`S8`), lọc che bí mật trong log + Docker non-root, CI bảo mật `.github/workflows/security.yml` (`S10`) |
+| 🚦 **Chịu tải & Render Free (B1–B7, F1–F6)** | `MemoryGuardMiddleware` (chặn 503 ở 85% RAM tránh OOM), `InlineTaskRunner` (`TASKS_INLINE=true` khi không có Celery worker), lớp lưu trữ `StorageBackend` (`local` / `s3`), Vector Store hỗ trợ cả Qdrant & PostgreSQL (Neon), Rate Limit fallback in-memory khi mất Redis, `/health` (< 5 ms), `/ready`, `/metrics/light` |
 
 ---
 

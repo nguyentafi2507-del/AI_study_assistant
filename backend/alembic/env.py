@@ -3,10 +3,10 @@ from logging.config import fileConfig
 
 from alembic import context
 from sqlalchemy import pool
-from sqlalchemy.ext.asyncio import async_engine_from_config
+from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.config import settings
-from app.core.database import Base
+from app.core.database import Base, normalize_async_database_url
 import app.models  # noqa: F401  (đăng ký bảng vào metadata)
 
 config = context.config
@@ -15,15 +15,12 @@ if config.config_file_name is not None:
 
 target_metadata = Base.metadata
 
-database_url = settings.DATABASE_URL
-if database_url.startswith("sqlite://"):
-    database_url = database_url.replace("sqlite://", "sqlite+aiosqlite://")
-config.set_main_option("sqlalchemy.url", database_url)
+database_url, connect_args = normalize_async_database_url(settings.DATABASE_URL)
 
 
 def run_migrations_offline() -> None:
     context.configure(
-        url=config.get_main_option("sqlalchemy.url"),
+        url=database_url,
         target_metadata=target_metadata,
         literal_binds=True,
         compare_type=True,
@@ -45,9 +42,9 @@ def do_run_migrations(connection) -> None:
 
 
 async def run_migrations_online() -> None:
-    connectable = async_engine_from_config(
-        config.get_section(config.config_ini_section, {}),
-        prefix="sqlalchemy.",
+    connectable = create_async_engine(
+        database_url,
+        connect_args=connect_args,
         poolclass=pool.NullPool,
     )
     async with connectable.connect() as connection:

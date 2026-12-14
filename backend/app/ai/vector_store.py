@@ -37,11 +37,21 @@ def _cosine_similarity(a: List[float], b: List[float]) -> float:
     return dot / (na * nb)
 
 
+def _asyncpg_connect_kwargs() -> tuple[str, dict]:
+    from app.core.database import normalize_async_database_url
+
+    clean_url, cargs = normalize_async_database_url(settings.DATABASE_URL)
+    if clean_url.startswith("postgresql+asyncpg://"):
+        clean_url = "postgresql://" + clean_url[len("postgresql+asyncpg://") :]
+    kw: dict = {}
+    if "ssl" in cargs:
+        kw["ssl"] = cargs["ssl"]
+    return clean_url, kw
+
+
 def _asyncpg_dsn() -> str:
-    url = (settings.DATABASE_URL or "").strip()
-    if url.startswith("postgresql+asyncpg://"):
-        url = "postgresql://" + url[len("postgresql+asyncpg://") :]
-    return url
+    dsn, _ = _asyncpg_connect_kwargs()
+    return dsn
 
 
 def _run_async(coro):
@@ -65,14 +75,14 @@ class _PostgresVectorBackend:
     def _ensure_table(self) -> None:
         if _PostgresVectorBackend._table_ready:
             return
-        dsn = _asyncpg_dsn()
+        dsn, kw = _asyncpg_connect_kwargs()
         if not dsn.startswith(("postgresql://", "postgres://")):
             return
 
         async def _ddl():
             import asyncpg
 
-            conn = await asyncpg.connect(dsn)
+            conn = await asyncpg.connect(dsn, **kw)
             try:
                 await conn.execute(
                     """
@@ -105,7 +115,7 @@ class _PostgresVectorBackend:
         embeddings: List[List[float]],
         pages: Optional[List[int]] = None,
     ) -> None:
-        dsn = _asyncpg_dsn()
+        dsn, kw = _asyncpg_connect_kwargs()
         doc_str = str(document_id)
         rows = [
             (
@@ -125,7 +135,7 @@ class _PostgresVectorBackend:
         async def _insert():
             import asyncpg
 
-            conn = await asyncpg.connect(dsn)
+            conn = await asyncpg.connect(dsn, **kw)
             try:
                 async with conn.transaction():
                     await conn.execute(
@@ -149,13 +159,13 @@ class _PostgresVectorBackend:
     def similarity_search(
         self, document_id: uuid.UUID, query_embedding: List[float], k: int = 5
     ) -> List[Dict[str, Any]]:
-        dsn = _asyncpg_dsn()
+        dsn, kw = _asyncpg_connect_kwargs()
         doc_str = str(document_id)
 
         async def _fetch():
             import asyncpg
 
-            conn = await asyncpg.connect(dsn)
+            conn = await asyncpg.connect(dsn, **kw)
             try:
                 return await conn.fetch(
                     """
@@ -189,13 +199,13 @@ class _PostgresVectorBackend:
         return scored[:k]
 
     def delete_document(self, document_id: uuid.UUID | str) -> None:
-        dsn = _asyncpg_dsn()
+        dsn, kw = _asyncpg_connect_kwargs()
         doc_str = str(document_id)
 
         async def _delete():
             import asyncpg
 
-            conn = await asyncpg.connect(dsn)
+            conn = await asyncpg.connect(dsn, **kw)
             try:
                 await conn.execute(
                     "DELETE FROM document_vectors WHERE collection_name = $1 AND document_id = $2",
