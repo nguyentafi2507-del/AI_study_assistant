@@ -464,7 +464,10 @@ async def save_step_lesson(
 ) -> None:
     """Lưu bài giảng sau khi stream xong.
     Dùng phiên DB riêng vì phiên của request có thể đã đóng khi đang stream (tùy phiên bản FastAPI)."""
-    engine = create_async_engine(settings.DATABASE_URL, poolclass=NullPool)
+    from app.core.database import normalize_async_database_url
+
+    db_url, cargs = normalize_async_database_url(settings.DATABASE_URL)
+    engine = create_async_engine(db_url, connect_args=cargs, poolclass=NullPool)
     try:
         SessionLocal = async_sessionmaker(engine, expire_on_commit=False)
         async with SessionLocal() as s:

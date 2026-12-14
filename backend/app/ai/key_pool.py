@@ -321,7 +321,7 @@ def list_available_models() -> Dict[str, Any]:
             continue
         seen_ids.add(mid)
         keys = get_provider_keys(prov) if prov != "ollama" else []
-        configured = True if prov == "ollama" else len(keys) > 0
+        configured = (not getattr(settings, "DISABLE_LOCAL_MODELS", False)) if prov == "ollama" else len(keys) > 0
         rl = get_model_rate_limit_status(prov, mod)
         items.append(
             {

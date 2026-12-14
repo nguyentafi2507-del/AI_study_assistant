@@ -1346,7 +1346,11 @@ async def stream_study_agent(
             if clean_piece:
                 if need_ext_banner and not ext_banner_emitted:
                     ext_banner_emitted = True
-                    if EXTERNAL_KNOWLEDGE_LABEL.lower() not in clean_piece.lower():
+                    first_stripped = clean_piece.lstrip()
+                    if (
+                        EXTERNAL_KNOWLEDGE_LABEL.lower() not in clean_piece.lower()
+                        and not first_stripped.startswith(">")
+                    ):
                         streamed_any_token = True
                         streamed_chunks.append(EXTERNAL_KNOWLEDGE_BANNER)
                         yield {"type": "token", "text": EXTERNAL_KNOWLEDGE_BANNER}

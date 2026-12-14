@@ -279,7 +279,10 @@ async def _index_document(SessionLocal, document_id: uuid.UUID) -> None:
 
 def _run_with_engine(coro_factory):
     async def _runner():
-        engine = create_async_engine(settings.DATABASE_URL, poolclass=NullPool)
+        from app.core.database import normalize_async_database_url
+
+        db_url, cargs = normalize_async_database_url(settings.DATABASE_URL)
+        engine = create_async_engine(db_url, connect_args=cargs, poolclass=NullPool)
         SessionLocal = async_sessionmaker(engine, expire_on_commit=False)
         try:
             await coro_factory(SessionLocal)
