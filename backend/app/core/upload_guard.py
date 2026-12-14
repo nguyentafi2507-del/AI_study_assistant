@@ -34,14 +34,23 @@ def validate_magic_bytes(file_ext: str, head: bytes) -> None:
             raise BadRequestException(f"Nội dung tệp không khớp định dạng {ext.upper()} hợp lệ.")
         return
 
+    if ext == ".webp":
+        if not (len(head) >= 12 and head[:4] == b"RIFF" and head[8:12] == b"WEBP"):
+            raise BadRequestException("Nội dung tệp không khớp định dạng ảnh WEBP hợp lệ.")
+        return
+
     if ext in {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff"}:
         if not any(head.startswith(sig) for sig in _IMAGE_MAGIC):
             raise BadRequestException("Nội dung tệp không khớp định dạng ảnh hợp lệ.")
         return
 
-    if ext in {".txt", ".md", ".markdown"}:
+    if ext in {
+        ".txt", ".md", ".markdown",
+        ".py", ".js", ".ts", ".tsx", ".jsx", ".java", ".cpp", ".c", ".h",
+        ".cs", ".go", ".rs", ".sql", ".json", ".csv", ".html", ".css", ".yaml", ".yml",
+    }:
         if b"\x00" in head:
-            raise BadRequestException("Tệp văn bản chứa dữ liệu nhị phân không hợp lệ.")
+            raise BadRequestException("Tệp văn bản/mã nguồn chứa dữ liệu nhị phân không hợp lệ.")
         return
 
     raise BadRequestException(f"Định dạng {ext} không được hỗ trợ.")
@@ -147,6 +156,6 @@ def validate_uploaded_file_safety(
         )
     elif ext == ".pdf":
         return validate_pdf_pages(file_path, max_pages=max_pages)
-    elif ext in {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff"}:
+    elif ext in {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"}:
         validate_image_pixels(file_path, max_pixels=max_pixels)
     return None

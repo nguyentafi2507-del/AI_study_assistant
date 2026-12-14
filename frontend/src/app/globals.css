@@ -64,12 +64,12 @@ body {
   -webkit-text-size-adjust: 100%;
 }
 
-/* Vùng an toàn cho tai thỏ & thanh home iOS/Android */
+/* Vùng an toàn cho tai thỏ & thanh home iOS/Android — luôn giữ tối thiểu padding trên/dưới để header không bị tràn lên mép */
 .safe-top {
-  padding-top: env(safe-area-inset-top);
+  padding-top: calc(0.75rem + env(safe-area-inset-top));
 }
 .safe-bottom {
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-bottom: calc(0.5rem + env(safe-area-inset-bottom));
 }
 
 /* Lật thẻ 3D tương thích Safari iOS & Chrome Android */

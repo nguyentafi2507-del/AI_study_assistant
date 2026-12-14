@@ -44,12 +44,19 @@ class DocumentService:
             db, user_id, workspace_id, conversation_id
         )
 
-        filename = file.filename or ""
+        raw_filename = (file.filename or "").replace("\\", "/")
+        filename = os.path.basename(raw_filename).replace("\x00", "").strip()
+        filename = "".join(ch for ch in filename if ord(ch) >= 32)
         file_ext = os.path.splitext(filename)[1].lower()
         if file_ext not in ALLOWED_EXTENSIONS:
             raise BadRequestException(
                 "Định dạng chưa được hỗ trợ. Chấp nhận: " + ", ".join(sorted(ALLOWED_EXTENSIONS)) + "."
             )
+        if len(filename) > 200:
+            stem = os.path.splitext(filename)[0][: 200 - len(file_ext)]
+            filename = f"{stem}{file_ext}"
+        if not filename or filename == file_ext:
+            filename = f"tai_lieu{file_ext}"
 
         os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
 

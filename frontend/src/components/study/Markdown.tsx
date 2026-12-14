@@ -26,7 +26,10 @@ function safeUrlTransform(url: string): string {
 }
 
 const BARE_LATEX_ENV_RE =
-  /\\begin\{(equation|align|gather|multline|split|cases|pmatrix|bmatrix|vmatrix|matrix)(\*?)\}[\s\S]*?\\end\{\1\2\}/g;
+  /\\begin\{(equation|align|aligned|gather|multline|split|cases|pmatrix|bmatrix|vmatrix|matrix)(\*?)\}[\s\S]*?\\end\{\1\2\}/g;
+
+const INLINE_SPACED_MATH_RE = /(?<!\\)(?<!\$)\$(?!\$)([ \t]+)([^$\n]+?)([ \t]+)\$(?!\$)/g;
+const INLINE_DISPLAY_MATH_RE = /(?<!\n)\$\$([^\n$]+?)\$\$(?!\n)/g;
 
 /**
  * Chuẩn hóa các dấu phân cách LaTeX phổ biến từ LLM về dạng remark-math + KaTeX hiểu chắc chắn:
@@ -52,7 +55,15 @@ export function normalizeMath(raw: string): string {
         .replace(
           /(?:^|\n)[ \t]*\[[ \t]*\n([\s\S]*?\\[a-zA-Z]+[\s\S]*?)\n[ \t]*\][ \t]*(?=\n|$)/g,
           (_, expr: string) => `\n\n$$\n${expr.trim()}\n$$\n\n`
-        );
+        )
+        // 3b. Block math $$...$$ nằm chung 1 dòng với chữ -> tách dòng riêng cho remark-math
+        .replace(INLINE_DISPLAY_MATH_RE, (_, expr: string) => `\n\n$$\n${expr.trim()}\n$$\n\n`)
+        // 3c. Inline math có khoảng trắng sát dấu $ (vd: "$ \frac{a}{b} $") -> "$\frac{a}{b}$" (bỏ qua giá tiền $100)
+        .replace(INLINE_SPACED_MATH_RE, (full, _sp1: string, body: string) => {
+          const trimmed = body.trim();
+          if (!trimmed || /^\d+(?:[.,]\d+)?$/.test(trimmed)) return full;
+          return `$${trimmed}$`;
+        });
 
       // 4. Bọc môi trường LaTeX trần (\begin{align}...\end{align}, \begin{cases}...) nếu chưa nằm trong $/$$
       const mathParts = out.split(/(\$\$[\s\S]*?\$\$|\$[^$\n]+?\$)/g);

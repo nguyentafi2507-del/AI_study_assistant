@@ -39,7 +39,7 @@
 | Tính năng | Mô tả | Trạng thái |
 |---|---|:---:|
 | ⚙️ **Hồ sơ cấu hình (`MOON_PROFILE`)** | `safe` (mặc định, mọi cờ mới TẮT), `recommended` (tập cờ đã qua cổng) & **`render_free`** (tối ưu 512 MB RAM / 0.1 CPU trong `config/profiles.json`); áp dụng bằng `scripts/apply_profile.py` | ✅ |
-| 🔒 **Bảo mật Production (A1–A7, S0–S10)** | Chặn khởi động production nếu tắt cờ bảo mật (`S0`), JWT `iat`/`exp` + refresh token băm **SHA-256** & phát hiện dùng lại (`S1`), khóa brute-force Redis + fallback RAM (`S6`), hạn mức chat/ngày (`S2`), giới hạn JSON body ASGI `413` (`S4`), CSP thực thi ở `render_free`/`recommended` (`S5`), phản hồi `404` đồng nhất chống dò IDOR (`S7`), kiểm tra magic bytes + zip/ảnh bomb + tổng dung lượng/user (`S8`), lọc che bí mật trong log + Docker non-root, CI bảo mật `.github/workflows/security.yml` (`S10`). Xem [SECURITY_ASSESSMENT.md](docs/SECURITY_ASSESSMENT.md) | ✅ |
+| 🔒 **Bảo mật Production (A1–A7, S0–S10)** | Chặn khởi động production nếu tắt cờ bảo mật (`S0`), JWT `iat`/`exp` + refresh token băm **SHA-256** & phát hiện dùng lại (`S1`), khóa brute-force Redis + fallback RAM (`S6`), hạn mức chat/ngày (`S2`), giới hạn JSON body ASGI `413` (`S4`), CSP thực thi ở `render_free`/`recommended` (`S5`), phản hồi `404` đồng nhất chống dò IDOR (`S7`), kiểm tra magic bytes + zip/ảnh bomb + tổng dung lượng/user (`S8`), lọc che bí mật trong log + Docker non-root, CI bảo mật `.github/workflows/security.yml` (`S10`) | ✅ |
 | 🚦 **Chịu tải & Render Free (B1–B7, F1–F6)** | `MemoryGuardMiddleware` (chặn 503 ở 85% RAM tránh OOM), `InlineTaskRunner` (`TASKS_INLINE=true` khi không có Celery worker), lớp lưu trữ `StorageBackend` (`local` / `s3`), Rate Limit fallback in-memory khi mất Redis, TokenBucket/CircuitBreaker/StreamGuard, `/health` (< 5 ms), `/ready`, `/metrics/light` | ✅ |
 
 ---
@@ -117,12 +117,6 @@ python tools/diagnose_attachment.py --reproduce-scenarios
 
 ## 📖 Tài liệu dự án
 
-- [STRUCTURE.md](STRUCTURE.md) — Cấu trúc thư mục chi tiết toàn dự án
-- [WORKFLOW.md](WORKFLOW.md) — Các luồng hoạt động End-to-End
-- [ROADMAP.md](ROADMAP.md) — Lộ trình bảo trì, sửa lỗi & tối ưu Free-Tier
 - [docs/SETUP.md](docs/SETUP.md) — Hướng dẫn cài đặt local & Docker Compose
-- [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md) — Hướng dẫn triển khai lên Render Free (`render.yaml`) & chuyển đổi DB sau 30 ngày
+- [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md) — Hướng dẫn triển khai miễn phí lên Render & Vercel (`render.yaml`)
 - [docs/API.md](docs/API.md) — Tài liệu REST API & SSE endpoints
-- [docs/API.md](docs/API.md) — Tài liệu API đầy đủ
-- [docs/SETUP.md](docs/SETUP.md) — Hướng dẫn cài đặt & triển khai
-- [benchmarks/](benchmarks/) — Các báo cáo đo đạc và kiểm chứng thực nghiệm

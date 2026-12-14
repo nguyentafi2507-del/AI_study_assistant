@@ -198,7 +198,7 @@ export default function StudyWorkspaceDetailPage({
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept=".pdf,.docx,.txt,.md,.epub,.png,.jpg,.jpeg"
+                  accept=".pdf,.docx,.txt,.md,.markdown,.epub,.png,.jpg,.jpeg,.webp,.tif,.tiff,.bmp,.py,.js,.ts,.tsx,.jsx,.java,.cpp,.c,.h,.cs,.go,.rs,.sql,.json,.csv,.html,.css,.yaml,.yml"
                   className="hidden"
                   onChange={handleFileChange}
                 />

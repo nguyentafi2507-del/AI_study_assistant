@@ -301,3 +301,37 @@ def test_b8_fact_checker_catches_known_benchmark_errors():
     assert "leaked_tool:create_custom_document_file" in errs
     good = "Q-learning là thuật toán học tăng cường off-policy, model-free; tác tử quan sát trạng thái tiếp theo s' và phần thưởng R."
     assert check_ql_mdp_facts(good) == []
+
+
+def test_strict_tool_gating_prevents_unwanted_flashcards_and_quiz():
+    """Giải đề thi / giải bài tập chỉ mở công cụ đọc tài liệu, tuyệt đối không mở create_flashcards / create_quiz / export."""
+    from app.ai.agent.tools import allowed_tools_for_message
+
+    # Giải đề thi & giải câu hỏi trắc nghiệm: KHÔNG được mở công cụ tạo hay xuất
+    for msg in [
+        "giải đề thi này giúp tôi",
+        "giải 10 câu trắc nghiệm trong đề thi cuối kỳ",
+        "giải chi tiết bài tập chương 2",
+        "giải thích khái niệm Q-learning là gì",
+    ]:
+        allowed = allowed_tools_for_message(msg)
+        assert allowed == {"list_documents", "search_documents"}, f"Unexpected tools for {msg!r}: {allowed}"
+
+    # Chỉ mở đúng công cụ được yêu cầu tường minh
+    assert "create_flashcards" in allowed_tools_for_message("tạo bộ flashcard từ tài liệu này")
+    assert "create_quiz" not in allowed_tools_for_message("tạo bộ flashcard từ tài liệu này")
+
+    assert "create_quiz" in allowed_tools_for_message("tạo 10 câu trắc nghiệm để ôn tập")
+    assert "create_flashcards" not in allowed_tools_for_message("tạo 10 câu trắc nghiệm để ôn tập")
+
+    mindmap_pdf = allowed_tools_for_message("làm sơ đồ tư duy đi, xuất ra file pdf")
+    assert {"summarize_documents", "export_study_file", "create_custom_document_file"}.issubset(mindmap_pdf)
+    assert "create_flashcards" not in mindmap_pdf
+    assert "create_quiz" not in mindmap_pdf
+
+    roadmap = allowed_tools_for_message("lập lộ trình học môn AI trong 2 tuần")
+    assert "create_learning_path" in roadmap
+    assert "create_flashcards" not in roadmap
+
+    # Tin nhắn rỗng (test trực tiếp) không lọc
+    assert allowed_tools_for_message("") is None

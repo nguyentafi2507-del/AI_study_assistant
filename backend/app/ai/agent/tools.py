@@ -8,6 +8,7 @@ giả mạo user_id hay truy cập tài liệu của cuộc trò chuyện khác.
 from __future__ import annotations
 
 import logging
+import re
 import uuid
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
@@ -59,6 +60,85 @@ SENSITIVE_TOOLS = {
     "create_learning_path",
     "create_custom_document_file",
 }
+
+_FLASHCARD_INTENT_RE = re.compile(
+    r"\b(flash\s*cards?|thẻ\s+ghi\s+nhớ|thẻ\s+học|bộ\s+thẻ|tạo\s+thẻ|làm\s+thẻ|anki|srs)\b",
+    re.IGNORECASE,
+)
+_QUIZ_CREATE_INTENT_RE = re.compile(
+    r"(?:"
+    r"\b(tạo|làm|sinh|ra|cho\s+(?:tôi|mình|em|anh|chị))\s+(?:\d+\s+)?(?:câu\s+)?(?:bài\s+)?(?:quiz|trắc\s+nghiệm|bài\s+kiểm\s+tra|đề\s+kiểm\s+tra|đề\s+thi\s+thử|câu\s+hỏi\s+ôn\s+tập)\b"
+    r"|\b(create|generate|make|build)\s+(?:\d+\s+)?(?:a\s+)?(?:quiz|multiple[\s-]choice|test|practice\s+questions?)\b"
+    r"|\bquiz\s+(?:về|cho|từ|ôn|chương|bài)\b"
+    r")",
+    re.IGNORECASE,
+)
+_SUMMARY_INTENT_RE = re.compile(
+    r"\b(tóm\s+tắt|tổng\s+hợp\s+(?:lại|ý|nội\s+dung|kiến\s+thức)|sơ\s+đồ\s+tư\s+duy|mind\s*map|executive\s+summary|summarize|summary|ý\s+chính)\b",
+    re.IGNORECASE,
+)
+_ROADMAP_INTENT_RE = re.compile(
+    r"\b(lộ\s+trình|roadmap|kế\s+hoạch\s+học|lập\s+kế\s+hoạch|learning\s+path|study\s+plan)\b",
+    re.IGNORECASE,
+)
+_PROGRESS_INTENT_RE = re.compile(
+    r"\b(tiến\s+độ|streak|chuỗi\s+ngày|thống\s+kê\s+học|kết\s+quả\s+học|điểm\s+trung\s+bình|điểm\s+quiz|learning\s+progress)\b",
+    re.IGNORECASE,
+)
+_MEMORY_INTENT_RE = re.compile(
+    r"\b(ghi\s+nhớ\s+(?:giúp|rằng|cho)|nhớ\s+giúp\s+tôi|lưu\s+sở\s+thích|trình\s+độ\s+của\s+tôi|remember\s+that)\b",
+    re.IGNORECASE,
+)
+
+
+_NEGATED_ACTION_CLAUSE_RE = re.compile(
+    r"(?:đừng|không\s+cần|không\s+muốn|không\s+phải|không\s+tạo|không\s+xuất|ko\s+cần|ko\s+tạo|chớ|tránh|don'?t|do\s+not)\b[^.!?\n;]*",
+    re.IGNORECASE,
+)
+
+
+def allowed_tools_for_message(user_message: str) -> Optional[set[str]]:
+    """Xác định chính xác tập công cụ được phép mở cho LLM dựa trên ý định rõ ràng của người dùng.
+
+    - Nếu `user_message` rỗng (ví dụ unit test gọi trực tiếp `build_study_tools(ctx)`): trả về `None` (không lọc).
+    - Loại bỏ các mệnh đề phủ định (vd: "đừng tạo flashcard", "không cần xuất file") trước khi khớp ý định.
+    - Luôn mở 2 công cụ chỉ-đọc: `list_documents`, `search_documents`.
+    - Mọi công cụ tạo/xuất/lưu dữ liệu (`create_flashcards`, `create_quiz`, `summarize_documents`,
+      `create_learning_path`, `export_study_file`, `create_custom_document_file`, `save_user_memory`,
+      `get_learning_progress`) CHỈ được mở khi tin nhắn hiện tại có yêu cầu tường minh.
+    """
+    msg = (user_message or "").strip()
+    if not msg:
+        return None
+
+    from app.services.chat_memory_service import detect_explicit_export_intent
+
+    # Bỏ các mệnh đề phủ định để câu như "giải đề, đừng tạo flashcard hay xuất file" không bị kích hoạt nhầm
+    positive_msg = _NEGATED_ACTION_CLAUSE_RE.sub(" ", msg)
+
+    allowed: set[str] = {"list_documents", "search_documents"}
+    if _FLASHCARD_INTENT_RE.search(positive_msg):
+        allowed.add("create_flashcards")
+    if _QUIZ_CREATE_INTENT_RE.search(positive_msg):
+        allowed.add("create_quiz")
+    if _SUMMARY_INTENT_RE.search(positive_msg):
+        allowed.add("summarize_documents")
+    if _ROADMAP_INTENT_RE.search(positive_msg):
+        allowed.add("create_learning_path")
+    if _PROGRESS_INTENT_RE.search(positive_msg):
+        allowed.add("get_learning_progress")
+    if _MEMORY_INTENT_RE.search(positive_msg):
+        allowed.add("save_user_memory")
+    if detect_explicit_export_intent(positive_msg):
+        allowed.update(
+            {
+                "export_study_file",
+                "create_custom_document_file",
+                "list_recent_messages",
+                "export_message_as_document",
+            }
+        )
+    return allowed
 
 
 def _parse_optional_uuid(raw: Optional[str]) -> Optional[uuid.UUID]:
@@ -242,6 +322,12 @@ def build_study_tools(ctx: AgentContext) -> List[BaseTool]:
         - num_questions: số câu hỏi (từ 3 đến 15, mặc định 5).
         - difficulty: độ khó — chỉ nhận 'easy', 'medium', hoặc 'hard' (mặc định 'medium').
         - document_id: (tùy chọn) để trống để tạo từ tất cả tài liệu sẵn sàng trong Không gian; KHÔNG tự bịa UUID."""
+        allowed_now = allowed_tools_for_message(ctx.current_user_message)
+        if allowed_now is not None and "create_quiz" not in allowed_now:
+            return (
+                "Người học KHÔNG yêu cầu tạo bài Quiz ở tin nhắn này. "
+                "TUYỆT ĐỐI KHÔNG tạo Quiz; hãy thực hiện đúng yêu cầu của người học trực tiếp bằng văn bản trong khung chat."
+            )
         safe_num = max(3, min(int(num_questions or 5), 15))
         safe_diff = difficulty if difficulty in ("easy", "medium", "hard") else "medium"
         doc_uuid = _resolve_safe_doc_id(document_id)
@@ -291,6 +377,12 @@ def build_study_tools(ctx: AgentContext) -> List[BaseTool]:
         Tham số:
         - num_cards: số lượng thẻ (từ 3 đến 20, mặc định 8).
         - document_id: (tùy chọn) để trống để tạo từ tất cả tài liệu sẵn sàng trong Không gian; KHÔNG tự bịa UUID."""
+        allowed_now = allowed_tools_for_message(ctx.current_user_message)
+        if allowed_now is not None and "create_flashcards" not in allowed_now:
+            return (
+                "Người học KHÔNG yêu cầu tạo Flashcards ở tin nhắn này. "
+                "TUYỆT ĐỐI KHÔNG tạo Flashcards; hãy thực hiện đúng yêu cầu của người học trực tiếp bằng văn bản trong khung chat."
+            )
         safe_num = max(3, min(int(num_cards or 8), 20))
         doc_uuid = _resolve_safe_doc_id(document_id)
         if doc_uuid is None and len(ctx.mentioned_document_ids) == 1:
@@ -338,6 +430,12 @@ def build_study_tools(ctx: AgentContext) -> List[BaseTool]:
         Tham số:
         - style: một trong 'brief', 'detailed', 'bullet_points', 'executive', 'mindmap' (mặc định 'bullet_points').
         - document_id: (tùy chọn) để trống để tóm tắt tất cả tài liệu sẵn sàng trong Không gian; KHÔNG tự bịa UUID."""
+        allowed_now = allowed_tools_for_message(ctx.current_user_message)
+        if allowed_now is not None and "summarize_documents" not in allowed_now:
+            return (
+                "Người học KHÔNG yêu cầu tóm tắt hay lập sơ đồ tư duy ở tin nhắn này. "
+                "Hãy dùng `search_documents` và thực hiện đúng yêu cầu của người học."
+            )
         allowed = {"brief", "detailed", "bullet_points", "executive", "mindmap"}
         safe_style = style if style in allowed else "bullet_points"
         doc_uuid = _resolve_safe_doc_id(document_id)
@@ -389,6 +487,12 @@ def build_study_tools(ctx: AgentContext) -> List[BaseTool]:
         Tham số:
         - goal: mục tiêu học tập cụ thể của người học (vd: 'Ôn thi cuối kỳ Mạng máy tính trong 2 tuần').
         - allow_external: True nếu cho phép AI bổ sung kiến thức ngoài tài liệu (mặc định False)."""
+        allowed_now = allowed_tools_for_message(ctx.current_user_message)
+        if allowed_now is not None and "create_learning_path" not in allowed_now:
+            return (
+                "Người học KHÔNG yêu cầu tạo Lộ trình học ở tin nhắn này. "
+                "TUYỆT ĐỐI KHÔNG tạo lộ trình; hãy thực hiện đúng yêu cầu của người học trực tiếp bằng văn bản trong khung chat."
+            )
         doc_ids = ctx.authorized_document_ids if ctx.authorized_document_ids else None
         try:
             path = await learning_path_service.generate_learning_path(
@@ -731,4 +835,8 @@ def build_study_tools(ctx: AgentContext) -> List[BaseTool]:
 
     if settings.EXPORT_BY_MESSAGE_ID_ENABLED:
         tools_list.extend([list_recent_messages, export_message_as_document])
+
+    allowed_names = allowed_tools_for_message(ctx.current_user_message)
+    if allowed_names is not None:
+        tools_list = [t for t in tools_list if t.name in allowed_names]
     return tools_list

@@ -170,3 +170,18 @@ def test_worst_case_corrupt_files_zip_slip_vietnamese_filename_and_double_send(t
     assert idem.check_and_register("user-1", "msg-dup-123") is False
     # User khác cùng client_message_id không bị ảnh hưởng
     assert idem.check_and_register("user-2", "msg-dup-123") is True
+
+
+def test_vision_ocr_prefers_vision_over_tesseract_and_cleans_latex(monkeypatch):
+    """Ảnh đề toán phải ưu tiên Vision OCR trả về LaTeX chuẩn trước khi fallback Tesseract."""
+    from app.core import vision_ocr
+
+    assert vision_ocr._clean_ocr_output("<think>ok</think>```markdown\nCâu 1: $\\int_0^1 x^2 dx$\n```") == "Câu 1: $\\int_0^1 x^2 dx$"
+
+    monkeypatch.setenv("VISION_OCR_IN_TESTS", "1")
+    monkeypatch.setattr(vision_ocr, "_call_gemini_vision", lambda b64, mime: None)
+    monkeypatch.setattr(vision_ocr, "_call_groq_vision", lambda b64, mime: "Câu 1: Tính $\\frac{x^2 + 1}{x - 1}$")
+    monkeypatch.setattr(vision_ocr, "_call_ollama_vision", lambda b64: None)
+
+    out = vision_ocr.extract_text_with_vision_ocr(b"\x89PNG\r\n\x1a\nfakedata", "image/png")
+    assert out == "Câu 1: Tính $\\frac{x^2 + 1}{x - 1}$"

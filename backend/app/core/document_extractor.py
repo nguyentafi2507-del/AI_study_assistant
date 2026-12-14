@@ -29,9 +29,13 @@ from app.core.exceptions import DocumentProcessingException
 logger = logging.getLogger("app.document_extractor")
 
 PDF_EXTS = {".pdf"}
-IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp"}
+IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bmp"}
 DOCX_EXTS = {".docx"}
-TEXT_EXTS = {".txt", ".md", ".markdown"}
+CODE_EXTS = {
+    ".py", ".js", ".ts", ".tsx", ".jsx", ".java", ".cpp", ".c", ".h",
+    ".cs", ".go", ".rs", ".sql", ".json", ".csv", ".html", ".css", ".yaml", ".yml",
+}
+TEXT_EXTS = {".txt", ".md", ".markdown"} | CODE_EXTS
 EPUB_EXTS = {".epub"}
 ALLOWED_EXTENSIONS = PDF_EXTS | IMAGE_EXTS | DOCX_EXTS | TEXT_EXTS | EPUB_EXTS
 
@@ -68,7 +72,23 @@ def _ocr_languages() -> List[str]:
     return seen
 
 
-def _ocr_page(page) -> str:
+def _ocr_page(page, raw_image_bytes: Optional[bytes] = None, mime_type: str = "image/png") -> str:
+    # Ưu tiên Vision LLM OCR (Gemini / Groq / Ollama Vision) để đọc chính xác công thức toán học & ký hiệu LaTeX
+    try:
+        from app.core.vision_ocr import extract_text_with_vision_ocr
+
+        img_bytes = raw_image_bytes
+        img_mime = mime_type
+        if not img_bytes:
+            pix = page.get_pixmap(dpi=max(OCR_DPI, 260))
+            img_bytes = pix.tobytes("png")
+            img_mime = "image/png"
+        vision_text = extract_text_with_vision_ocr(img_bytes, mime_type=img_mime)
+        if vision_text:
+            return vision_text
+    except Exception as exc:
+        logger.warning("Vision OCR gặp lỗi (%s), chuyển sang Tesseract OCR dự phòng.", type(exc).__name__)
+
     try:
         tessdata = _fitz().get_tessdata()
     except Exception as e:
@@ -149,6 +169,36 @@ def _page_text(page) -> str:
 def _extract_pdf_like(path: str, force_ocr: bool = False) -> ExtractResult:
     result = ExtractResult()
     ocr_missing = False
+    raw_img_bytes: Optional[bytes] = None
+    raw_img_mime = "image/png"
+    if force_ocr:
+        ext = os.path.splitext(path)[1].lower()
+        if ext in IMAGE_EXTS:
+            try:
+                if os.path.getsize(path) <= 25 * 1024 * 1024:
+                    with open(path, "rb") as f:
+                        raw_img_bytes = f.read()
+                    raw_img_mime = {
+                        ".png": "image/png",
+                        ".jpg": "image/jpeg",
+                        ".jpeg": "image/jpeg",
+                        ".webp": "image/webp",
+                        ".bmp": "image/bmp",
+                        ".tif": "image/tiff",
+                        ".tiff": "image/tiff",
+                    }.get(ext, "image/png")
+            except Exception:
+                raw_img_bytes = None
+            # Thử Vision OCR trực tiếp ngay trên ảnh gốc (hỗ trợ cả .webp kể cả khi PyMuPDF không mở trực tiếp)
+            if raw_img_bytes:
+                try:
+                    from app.core.vision_ocr import extract_text_with_vision_ocr
+
+                    direct_text = extract_text_with_vision_ocr(raw_img_bytes, mime_type=raw_img_mime)
+                    if direct_text and direct_text.strip():
+                        return ExtractResult(segments=[Segment(text=direct_text.strip(), page=1)], page_count=1, used_ocr=True)
+                except Exception as exc:
+                    logger.warning("Direct Vision OCR thất bại (%s), chuyển sang PyMuPDF/Tesseract.", type(exc).__name__)
     try:
         doc = _fitz().open(path)
     except Exception as e:
@@ -160,7 +210,11 @@ def _extract_pdf_like(path: str, force_ocr: bool = False) -> ExtractResult:
             text = "" if force_ocr else _page_text(page)
             if force_ocr or (len(text.strip()) < MIN_TEXT_CHARS and page.get_images()):
                 try:
-                    ocr_text = _ocr_page(page)
+                    ocr_text = _ocr_page(
+                        page,
+                        raw_image_bytes=raw_img_bytes if (force_ocr and i == 1) else None,
+                        mime_type=raw_img_mime,
+                    )
                     if ocr_text.strip():
                         text = ocr_text
                         result.used_ocr = True
@@ -239,6 +293,10 @@ def _extract_text(path: str) -> ExtractResult:
     text = _read_text(path)
     if not text.strip():
         raise DocumentProcessingException("File văn bản rỗng.")
+    ext = os.path.splitext(path)[1].lower()
+    if ext in CODE_EXTS and ext not in (".csv",):
+        lang = ext.lstrip(".")
+        text = f"```{lang}\n{text}\n```"
     return ExtractResult(segments=[Segment(text=text)], page_count=0)
 
 

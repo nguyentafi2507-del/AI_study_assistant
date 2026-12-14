@@ -15,7 +15,12 @@ import { useChatStore } from "@/store/chatStore";
 const MAX_SIZE = 50 * 1024 * 1024; // 50MB
 
 // Phải khớp với ALLOWED_EXTENSIONS của backend (core/document_extractor.py)
-const ALLOWED_EXTS = [".pdf", ".docx", ".txt", ".md", ".markdown", ".epub", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp"];
+const ALLOWED_EXTS = [
+  ".pdf", ".docx", ".txt", ".md", ".markdown", ".epub",
+  ".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bmp",
+  ".py", ".js", ".ts", ".tsx", ".jsx", ".java", ".cpp", ".c", ".h",
+  ".cs", ".go", ".rs", ".sql", ".json", ".csv", ".html", ".css", ".yaml", ".yml",
+];
 const isAllowed = (name: string) => ALLOWED_EXTS.some((e) => name.toLowerCase().endsWith(e));
 
 function ProgressTrack({ children }: { children: React.ReactNode }) {
