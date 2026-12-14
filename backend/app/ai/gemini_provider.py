@@ -86,13 +86,35 @@ class GeminiProvider(BaseLLMProvider):
                 yield text
 
     async def embed(self, text: str) -> List[float]:
-        """Gemini embedding — dùng text-embedding-004."""
+        """Gemini embedding — dùng self.api_key (từ key_pool GEMINI_API_KEY_1..3) với tự động fallback model."""
         from langchain_google_genai import GoogleGenerativeAIEmbeddings
-        embedder = GoogleGenerativeAIEmbeddings(
-            model=settings.GEMINI_EMBEDDING_MODEL,
-            google_api_key=settings.GEMINI_API_KEY,
-        )
-        return await embedder.aembed_query(text)
+
+        candidates = [settings.GEMINI_EMBEDDING_MODEL]
+        for fallback_model in ("models/gemini-embedding-001", "models/text-embedding-004"):
+            if fallback_model not in candidates:
+                candidates.append(fallback_model)
+
+        last_exc: Exception | None = None
+        for model_id in candidates:
+            try:
+                embedder = GoogleGenerativeAIEmbeddings(
+                    model=model_id,
+                    google_api_key=self.api_key,
+                )
+                return await embedder.aembed_query(text, output_dimensionality=settings.EMBEDDING_DIM)
+            except TypeError:
+                embedder = GoogleGenerativeAIEmbeddings(
+                    model=model_id,
+                    google_api_key=self.api_key,
+                )
+                return await embedder.aembed_query(text)
+            except Exception as exc:
+                last_exc = exc
+                if "not found" in str(exc).lower() or "404" in str(exc):
+                    logger.warning("Gemini embedding model %s không tồn tại, thử model dự phòng...", model_id)
+                    continue
+                raise
+        raise last_exc  # type: ignore[misc]
 
     async def generate_structured(
         self, prompt: str, schema: Dict[str, Any], system_prompt: str = None, **kwargs
