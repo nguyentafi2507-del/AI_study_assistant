@@ -88,7 +88,7 @@ app.add_middleware(
 app.include_router(api_router)
 
 
-@app.get("/", tags=["General"])
+@app.api_route("/", methods=["GET", "HEAD"], tags=["General"])
 async def root():
     return {
         "status": "healthy",
@@ -129,7 +129,7 @@ async def _check_qdrant() -> None:
     await asyncio.to_thread(_ping)
 
 
-@app.get("/health", tags=["General"])
+@app.api_route("/health", methods=["GET", "HEAD"], tags=["General"])
 async def health():
     """B7: Liveness probe trả lời ngay (< 5ms), không chạm DB/Redis/Qdrant để Render cold start nhanh."""
     return {"status": "healthy", "app": settings.APP_NAME, "profile": settings.MOON_PROFILE}
