@@ -133,8 +133,13 @@ def _page_text(page) -> str:
     from app.config import settings
 
     try:
-        finder = page.find_tables()
-        tables = list(finder.tables) if finder else []
+        # Chỉ chạy find_tables() (tốn CPU trên Render Free) khi trang thực sự có nét vẽ kẻ bảng (>= 6 drawings)
+        drawings = page.get_drawings()
+        if drawings and len(drawings) >= 6:
+            finder = page.find_tables()
+            tables = list(finder.tables) if finder else []
+        else:
+            tables = []
     except Exception:
         tables = []
     if not tables:
