@@ -148,7 +148,9 @@ $$
     assert "####" not in full_text
     assert "```" not in full_text
     assert "\u2011" not in full_text
-    if _find_chromium_binary():
+    from app.config import settings
+
+    if _find_chromium_binary() and not settings.DISABLE_CHROMIUM_PDF:
         # Khi có Edge/Chromium + KaTeX: tuyệt đối không còn cú pháp LaTeX thô trong PDF
         assert "$$" not in full_text
         assert "\\left" not in full_text
@@ -183,7 +185,9 @@ Nếu bạn muốn lưu lại nội dung này, hãy nhấn nút bên dưới!
     assert "Nếu bạn muốn lưu lại nội dung này" not in text
     assert "\u2011" not in text
     assert "](#)" not in text
-    if _find_chromium_binary():
+    from app.config import settings
+
+    if _find_chromium_binary() and not settings.DISABLE_CHROMIUM_PDF:
         assert "$$" not in text
         assert "\\left" not in text
         assert "\\epsilon" not in text
