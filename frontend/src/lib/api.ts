@@ -7,7 +7,7 @@ const api = axios.create({
   headers: {
     "Content-Type": "application/json",
   },
-  timeout: 30000,
+  timeout: 75000,
 });
 
 // Request interceptor — attach access token
@@ -60,18 +60,20 @@ api.interceptors.response.use(
       }
     }
 
-    // B3/B7: Xử lý server đang thức dậy trên Render Free (502/503/504/network) cho GET với backoff
+    // B3/B7: Xử lý server đang thức dậy trên Render Free (502/503/504/network/timeout) cho GET và Auth (login)
     const status = error.response?.status;
     const isColdStartOrBusy = !error.response || status === 502 || status === 503 || status === 504;
     const method = (originalRequest?.method || "get").toLowerCase();
-    if (originalRequest && isColdStartOrBusy && method === "get") {
+    const isLoginRetryable = method === "post" && Boolean(originalRequest?.url?.includes("/auth/login"));
+    if (originalRequest && isColdStartOrBusy && (method === "get" || isLoginRetryable)) {
       const attempt = Number(originalRequest._coldRetry || 0);
-      if (attempt < 2) {
+      const maxAttempts = isLoginRetryable ? 1 : 2;
+      if (attempt < maxAttempts) {
         originalRequest._coldRetry = attempt + 1;
-        const retryAfterSec = Number(error.response?.headers?.["retry-after"]) || 3 * (attempt + 1);
-        toast.loading("Máy chủ đang khởi động hoặc tạm bận, vui lòng chờ...", {
+        const retryAfterSec = Number(error.response?.headers?.["retry-after"]) || 4 * (attempt + 1);
+        toast.loading("Máy chủ Render Free đang thức dậy, vui lòng chờ thêm vài giây...", {
           id: "server-waking",
-          duration: Math.min(12000, retryAfterSec * 1000 + 2000),
+          duration: 15000,
         });
         await new Promise((r) => setTimeout(r, Math.min(10000, retryAfterSec * 1000)));
         return api(originalRequest).finally(() => toast.dismiss("server-waking"));

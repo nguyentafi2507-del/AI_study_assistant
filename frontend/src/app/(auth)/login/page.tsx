@@ -5,7 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import Link from "next/link";
 import { Eye, EyeOff, Loader2, Mail, Lock } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { MoonLogo } from "@/components/brand/MoonLogo";
 import { useAuth } from "@/hooks/useAuth";
 import { LoginRequest } from "@/types/auth";
@@ -20,6 +20,14 @@ type FormData = z.infer<typeof schema>;
 export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const { login, isLoggingIn } = useAuth();
+
+  // Đánh thức sẵn backend Render Free ngay khi mở trang đăng nhập để tránh cold-start timeout
+  useEffect(() => {
+    const apiBase = process.env.NEXT_PUBLIC_API_URL || "";
+    if (!apiBase) return;
+    const healthUrl = apiBase.replace(/\/api\/v1\/?$/, "") + "/health";
+    fetch(healthUrl, { method: "GET", mode: "cors" }).catch(() => {});
+  }, []);
 
   const {
     register,
