@@ -1,6 +1,6 @@
 "use client";
 
-import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import toast, { ToastBar, Toaster } from "react-hot-toast";
 import { X } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -8,15 +8,10 @@ import { useEffect, useState } from "react";
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(() => {
     const client = new QueryClient({
-      mutationCache: new MutationCache({
-        onSuccess: () => {
-          // Chỉ refetch các query đang hiển thị trên màn hình; query nền chỉ đánh dấu stale để tránh gọi API hàng loạt gây 429
-          void client.invalidateQueries({ refetchType: "active" });
-        },
-      }),
       defaultOptions: {
         queries: {
-          staleTime: 30 * 1000,
+          staleTime: 60 * 1000,
+          gcTime: 10 * 60 * 1000,
           refetchOnWindowFocus: false,
           retry: 1,
         },

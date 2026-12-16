@@ -127,13 +127,31 @@ export function useDeleteDocument() {
 
   return useMutation({
     mutationFn: async (id: string) => {
-      await api.delete(`/documents/${id}`);
+      try {
+        await api.delete(`/documents/${id}`);
+      } catch (err: any) {
+        if (err?.response?.status === 404) return;
+        throw err;
+      }
+    },
+    onMutate: async (id: string) => {
+      await queryClient.cancelQueries({ queryKey: DOCS_KEY });
+      await queryClient.cancelQueries({ queryKey: ["study-workspace-docs"] });
+      queryClient.setQueriesData<DocumentItem[]>({ queryKey: DOCS_KEY }, (old) =>
+        Array.isArray(old) ? old.filter((d) => d.id !== id) : old
+      );
+      queryClient.setQueriesData<DocumentItem[]>({ queryKey: ["study-workspace-docs"] }, (old) =>
+        Array.isArray(old) ? old.filter((d) => d.id !== id) : old
+      );
     },
     onSuccess: () => {
       toast.success("Đã xóa tài liệu");
       queryClient.invalidateQueries({ queryKey: DOCS_KEY });
+      queryClient.invalidateQueries({ queryKey: ["study-workspace-docs"] });
     },
     onError: (error: any) => {
+      queryClient.invalidateQueries({ queryKey: DOCS_KEY });
+      queryClient.invalidateQueries({ queryKey: ["study-workspace-docs"] });
       toast.error(getErrorMessage(error, "Xóa tài liệu thất bại"));
     },
   });

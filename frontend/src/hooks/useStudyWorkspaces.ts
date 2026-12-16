@@ -130,18 +130,33 @@ export function useDeleteStudyWorkspace() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (workspaceId: string) => {
-      const res = await api.delete<{ success: boolean; deleted_conversation_ids?: string[] }>(
-        `/workspaces/${workspaceId}`
-      );
-      return { workspaceId, deletedConversationIds: res.data?.deleted_conversation_ids ?? [] };
+      try {
+        const res = await api.delete<{ success: boolean; deleted_conversation_ids?: string[] }>(
+          `/workspaces/${workspaceId}`
+        );
+        return { workspaceId, deletedConversationIds: res.data?.deleted_conversation_ids ?? [] };
+      } catch (err: any) {
+        if (err?.response?.status === 404) {
+          return { workspaceId, deletedConversationIds: [] };
+        }
+        throw err;
+      }
     },
-    onSuccess: ({ workspaceId, deletedConversationIds }) => {
-      // Nếu xóa đúng không gian đang mở thì tự thoát trạng thái đang mở
+    onMutate: async (workspaceId: string) => {
+      await qc.cancelQueries({ queryKey: WORKSPACES_KEY });
+      await qc.cancelQueries({ queryKey: workspaceDetailKey(workspaceId) });
+      const prev = qc.getQueryData<StudyWorkspace[]>(WORKSPACES_KEY);
+      qc.setQueryData<StudyWorkspace[]>(WORKSPACES_KEY, (old) =>
+        (old ?? []).filter((w) => w.id !== workspaceId)
+      );
+      qc.removeQueries({ queryKey: workspaceDetailKey(workspaceId) });
       const wsStore = useWorkspaceStore.getState();
       if (wsStore.activeWorkspaceId === workspaceId) {
         wsStore.clearActiveWorkspace();
       }
-      // Xóa luôn các cuộc trò chuyện thuộc workspace đã xóa khỏi localStorage chatStore
+      return { prev };
+    },
+    onSuccess: ({ workspaceId, deletedConversationIds }) => {
       const chatStore = useChatStore.getState();
       for (const cid of deletedConversationIds) {
         chatStore.deleteConversation(cid);
@@ -152,7 +167,10 @@ export function useDeleteStudyWorkspace() {
       qc.invalidateQueries({ queryKey: ["study-workspace-recent-convs"] });
       toast.success("Đã xóa không gian học tập (tài liệu gốc vẫn giữ trong thư viện)");
     },
-    onError: () => toast.error("Không thể xóa không gian học tập"),
+    onError: (_err, _wsId, ctx) => {
+      if (ctx?.prev) qc.setQueryData(WORKSPACES_KEY, ctx.prev);
+      toast.error("Không thể xóa không gian học tập");
+    },
   });
 }
 
@@ -217,15 +235,35 @@ export function useAttachWorkspaceDocument(workspaceId: string) {
 export function useUnlinkWorkspaceDocument(workspaceId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (documentId: string) =>
-      (await api.delete(`/workspaces/${workspaceId}/documents/${documentId}`)).data,
+    mutationFn: async (documentId: string) => {
+      try {
+        return (await api.delete(`/workspaces/${workspaceId}/documents/${documentId}`)).data;
+      } catch (err: any) {
+        // Nếu tài liệu đã bị gỡ ở lần bấm trước đó (404), xem như đã gỡ xong
+        if (err?.response?.status === 404) {
+          return { success: true };
+        }
+        throw err;
+      }
+    },
+    onMutate: async (documentId: string) => {
+      await qc.cancelQueries({ queryKey: workspaceDocsKey(workspaceId) });
+      const prev = qc.getQueryData<Document[]>(workspaceDocsKey(workspaceId));
+      qc.setQueryData<Document[]>(workspaceDocsKey(workspaceId), (old) =>
+        (old ?? []).filter((d) => d.id !== documentId)
+      );
+      return { prev };
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: workspaceDocsKey(workspaceId) });
       qc.invalidateQueries({ queryKey: workspaceDetailKey(workspaceId) });
       qc.invalidateQueries({ queryKey: WORKSPACES_KEY });
       toast.success("Đã gỡ tài liệu khỏi không gian (file gốc vẫn an toàn)");
     },
-    onError: () => toast.error("Không thể gỡ tài liệu"),
+    onError: (_err, _docId, ctx) => {
+      if (ctx?.prev) qc.setQueryData(workspaceDocsKey(workspaceId), ctx.prev);
+      toast.error("Không thể gỡ tài liệu");
+    },
   });
 }
 
