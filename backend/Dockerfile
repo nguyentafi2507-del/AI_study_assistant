@@ -22,6 +22,7 @@ RUN apt-get update \
 ENV TESSDATA_PREFIX=/usr/share/tesseract-ocr/5/tessdata \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    MALLOC_ARENA_MAX=2 \
     PORT=8000
 
 WORKDIR /app

@@ -6,7 +6,6 @@ import redis.asyncio as aioredis
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from qdrant_client import QdrantClient
 from sqlalchemy import text
 
 from app.api.router import api_router
@@ -119,6 +118,8 @@ async def _check_qdrant() -> None:
         return  # Dùng PostgreSQL (Neon/Supabase) làm Vector Store — đã kiểm tra ở _check_db
 
     def _ping():
+        from qdrant_client import QdrantClient
+
         host = (settings.QDRANT_HOST or "localhost").strip()
         api_key = (settings.QDRANT_API_KEY or "").strip() or None
         if host.startswith(("http://", "https://")):

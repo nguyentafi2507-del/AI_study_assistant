@@ -324,6 +324,8 @@ async def _index_document(SessionLocal, document_id: uuid.UUID) -> None:
 
 
 def _run_with_engine(coro_factory):
+    import gc
+
     async def _runner():
         from app.core.database import normalize_async_database_url
 
@@ -335,7 +337,10 @@ def _run_with_engine(coro_factory):
         finally:
             await engine.dispose()
 
-    return asyncio.run(_runner())
+    try:
+        return asyncio.run(_runner())
+    finally:
+        gc.collect()
 
 
 @celery_app.task(bind=True, max_retries=2, default_retry_delay=5)
