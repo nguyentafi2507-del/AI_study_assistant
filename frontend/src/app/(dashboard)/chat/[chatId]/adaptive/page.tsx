@@ -1,17 +1,22 @@
 "use client";
 
-import { use, useEffect, useMemo, useState } from "react";
+import { use, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowRight,
+  Bold,
   Brain,
   CalendarClock,
   CheckCircle2,
+  CheckSquare,
   Circle,
   Eye,
   FilePenLine,
+  Heading2,
+  Italic,
   Layers,
+  List,
   Loader2,
   Network,
   Plus,
@@ -53,11 +58,11 @@ import { useWorkspaceByConversation } from "@/hooks/useStudyWorkspaces";
 
 type TabId = "adaptive" | "graph" | "planner" | "notes";
 
-const TABS: { id: TabId; label: string; icon: typeof Sparkles }[] = [
-  { id: "adaptive", label: "Gợi ý ôn tập", icon: Sparkles },
-  { id: "graph", label: "Đồ thị kiến thức", icon: Network },
-  { id: "planner", label: "Lập lịch AI", icon: CalendarClock },
-  { id: "notes", label: "Ghi chú thông minh", icon: FilePenLine },
+const TABS: { id: TabId; label: string; desc: string; icon: typeof Sparkles }[] = [
+  { id: "adaptive", label: "Gợi ý ôn tập", desc: "Xem bạn đang vững phần nào và nên ôn gì trước", icon: Sparkles },
+  { id: "graph", label: "Bản đồ kiến thức", desc: "Nhìn toàn cảnh các khái niệm liên kết với nhau", icon: Network },
+  { id: "planner", label: "Lập lịch học AI", desc: "Tự chia thời khóa biểu ôn tập từng ngày", icon: CalendarClock },
+  { id: "notes", label: "Ghi chú thông minh", desc: "Ghi chép bài học & nhờ AI tóm gọn, trình bày đẹp", icon: FilePenLine },
 ];
 
 const inputStyle = {
@@ -131,11 +136,32 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
   const [noteTitle, setNoteTitle] = useState("");
   const [noteContent, setNoteContent] = useState("");
   const [previewNote, setPreviewNote] = useState(false);
+  const noteTextareaRef = useRef<HTMLTextAreaElement>(null);
 
   const selectNote = (n: { id: string; title: string; content: string }) => {
     setActiveNoteId(n.id);
     setNoteTitle(n.title);
     setNoteContent(n.content);
+  };
+
+  /** Chèn nhanh định dạng kiểu Word/Google Docs để người dùng không cần biết cú pháp kỹ thuật. */
+  const applyNoteFormat = (prefix: string, suffix = "", placeholder = "") => {
+    const el = noteTextareaRef.current;
+    if (!el) {
+      setNoteContent((prev) => `${prev}${prev ? "\n" : ""}${prefix}${placeholder}${suffix}`);
+      return;
+    }
+    const start = el.selectionStart ?? noteContent.length;
+    const end = el.selectionEnd ?? noteContent.length;
+    const selected = noteContent.slice(start, end) || placeholder;
+    const next = `${noteContent.slice(0, start)}${prefix}${selected}${suffix}${noteContent.slice(end)}`;
+    setNoteContent(next);
+    setPreviewNote(false);
+    requestAnimationFrame(() => {
+      el.focus();
+      const cursor = start + prefix.length + selected.length;
+      el.setSelectionRange(cursor, cursor);
+    });
   };
 
   return (
@@ -161,7 +187,7 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
               Ôn tập thông minh
             </h1>
             <p className="text-xs sm:text-sm mt-0.5" style={{ color: "var(--text-secondary)" }}>
-              Gợi ý ôn tập theo điểm yếu · Đồ thị kiến thức · Lập lịch học AI · Ghi chú thông minh
+              {TABS.find((t) => t.id === tab)?.desc || "Công cụ hỗ trợ ôn tập thông minh cùng AI"}
             </p>
           </div>
         </div>
@@ -212,7 +238,7 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
               >
                 <span className="flex items-center gap-2">
                   <Network size={14} style={{ color: "#c4b5fd" }} />
-                  Tạo Knowledge Graph để theo dõi mức nắm vững theo khái niệm
+                  Vẽ Bản đồ kiến thức để xem toàn cảnh các khái niệm và theo dõi phần nào bạn đã nắm vững
                 </span>
                 <button
                   type="button"
@@ -220,7 +246,7 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
                   className="px-3 py-1 rounded-lg font-semibold cursor-pointer"
                   style={{ background: "rgba(139, 92, 246, 0.25)", color: "#e9d5ff" }}
                 >
-                  Tạo ngay →
+                  Vẽ ngay →
                 </button>
               </div>
             )}
@@ -261,7 +287,7 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
 
                 <div className="card-night p-5 space-y-3">
                   <h2 className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
-                    Hành động thích ứng AI đề xuất ngay bây giờ
+                    Gợi ý nên học gì tiếp theo
                   </h2>
                   {rec.data.actions.map((a, idx) => (
                     <Link
@@ -286,7 +312,7 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
                 {rec.data.weak_concepts.length > 0 && (
                   <div className="card-night p-5 space-y-2.5">
                     <h2 className="text-sm font-bold" style={{ color: "#fbbf24" }}>
-                      Khái niệm cần ưu tiên ôn lại (Hộp Leitner 1–2)
+                      Những phần bạn còn chưa vững (nhấn vào để hỏi AI giảng lại ngay)
                     </h2>
                     <div className="flex flex-wrap gap-2">
                       {rec.data.weak_concepts.map((c) => (
@@ -303,7 +329,7 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
                             color: "var(--text-primary)",
                           }}
                         >
-                          {c.front} (Hộp {c.box}) → Hỏi AI
+                          {c.front} · Cần ôn thêm → Hỏi AI
                         </Link>
                       ))}
                     </div>
@@ -314,39 +340,49 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
           </div>
         )}
 
-        {/* ═════════ 2. KNOWLEDGE GRAPH ═════════ */}
+        {/* ═════════ 2. BẢN ĐỒ KIẾN THỨC ═════════ */}
         {tab === "graph" && (
           <div className="space-y-5">
-            <div className="card-night p-5 flex flex-wrap items-center gap-3">
-              <input
-                value={kgTopic}
-                onChange={(e) => setKgTopic(e.target.value)}
-                placeholder="Nhập chủ đề (hoặc để trống để trích xuất tự động từ tài liệu)..."
-                className="flex-1 min-w-[220px] px-3.5 py-2.5 rounded-xl text-sm focus:outline-none"
-                style={inputStyle}
-              />
-              <button
-                type="button"
-                disabled={genKg.isPending}
-                onClick={() => genKg.mutate({ topic: kgTopic.trim() || undefined, forceRegenerate: false })}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-50 cursor-pointer"
-                style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
-              >
-                {genKg.isPending ? <Loader2 size={15} className="animate-spin" /> : <Network size={15} />}
-                {genKg.isPending ? "Đang dựng đồ thị..." : kg.data ? "Mở / Cập nhật đồ thị" : "Tạo Đồ thị Kiến thức"}
-              </button>
-              {kg.data && (
+            <div className="card-night p-5 space-y-3">
+              <div>
+                <h2 className="text-base font-bold" style={{ color: "var(--text-primary)" }}>
+                  Bản đồ kiến thức — Nhìn nhanh toàn bộ các ý chính liên kết với nhau
+                </h2>
+                <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>
+                  AI tự đọc tài liệu của bạn để vẽ thành sơ đồ các khái niệm chính và giải thích bằng lời dễ hiểu. Bạn có thể bấm vào từng ô để hỏi AI giảng sâu thêm.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <input
+                  value={kgTopic}
+                  onChange={(e) => setKgTopic(e.target.value)}
+                  placeholder="Nhập chủ đề muốn xem (hoặc bỏ trống để AI tự vẽ từ toàn bộ tài liệu)..."
+                  className="flex-1 min-w-[220px] px-3.5 py-2.5 rounded-xl text-sm focus:outline-none"
+                  style={inputStyle}
+                />
                 <button
                   type="button"
                   disabled={genKg.isPending}
-                  onClick={() => genKg.mutate({ topic: kgTopic.trim() || undefined, forceRegenerate: true })}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold disabled:opacity-50 cursor-pointer"
-                  style={inputStyle}
-                  title="Dựng một đồ thị hoàn toàn mới từ tài liệu hiện tại"
+                  onClick={() => genKg.mutate({ topic: kgTopic.trim() || undefined, forceRegenerate: false })}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-50 cursor-pointer"
+                  style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
                 >
-                  Tạo lại bản mới
+                  {genKg.isPending ? <Loader2 size={15} className="animate-spin" /> : <Network size={15} />}
+                  {genKg.isPending ? "Đang vẽ bản đồ..." : kg.data ? "Cập nhật bản đồ" : "Vẽ Bản đồ kiến thức"}
                 </button>
-              )}
+                {kg.data && (
+                  <button
+                    type="button"
+                    disabled={genKg.isPending}
+                    onClick={() => genKg.mutate({ topic: kgTopic.trim() || undefined, forceRegenerate: true })}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                    style={inputStyle}
+                    title="Vẽ lại một bản đồ hoàn toàn mới từ tài liệu hiện tại"
+                  >
+                    Vẽ lại bản mới
+                  </button>
+                )}
+              </div>
             </div>
 
             {kg.data ? (
@@ -361,7 +397,7 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
               <div className="card-night p-10 text-center">
                 <Network size={30} className="mx-auto mb-2" color="#c4b5fd" />
                 <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-                  Chưa có đồ thị kiến thức. Bấm &quot;Tạo Đồ thị Kiến thức&quot; để AI vẽ bản đồ khái niệm từ tài liệu.
+                  Chưa có bản đồ kiến thức nào. Nhấn nút &quot;Vẽ Bản đồ kiến thức&quot; ở trên để AI tự tổng hợp từ tài liệu của bạn.
                 </p>
               </div>
             )}
@@ -388,7 +424,7 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
                   <input
                     value={planGoal}
                     onChange={(e) => setPlanGoal(e.target.value)}
-                    placeholder="VD: Ôn thi giữa kỳ Học tăng cường (RL)"
+                    placeholder="VD: Ôn thi cuối kỳ trong 7 ngày, nắm chắc các chương trọng tâm"
                     className="w-full px-3.5 py-2.5 rounded-xl text-sm focus:outline-none"
                     style={inputStyle}
                   />
@@ -502,9 +538,14 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
                 {activePlanGroup && (
                   <div className="space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-                      <p className="text-xs font-semibold" style={{ color: "#bae6fd" }}>
-                        Mục tiêu: {activePlanGroup.goal} ({activePlanGroup.done}/{activePlanGroup.items.length} buổi hoàn thành)
-                      </p>
+                      <div>
+                        <p className="text-xs font-semibold" style={{ color: "#bae6fd" }}>
+                          Mục tiêu: {activePlanGroup.goal} ({activePlanGroup.done}/{activePlanGroup.items.length} buổi hoàn thành)
+                        </p>
+                        <p className="text-[11px] mt-0.5" style={{ color: "var(--text-muted)" }}>
+                          Mẹo: Bấm vòng tròn bên trái để đánh dấu đã học xong, hoặc bấm vào tên buổi học để mở khung chat hỏi AI giảng bài ngay.
+                        </p>
+                      </div>
                       <button
                         type="button"
                         disabled={delPlanByGoal.isPending}
@@ -645,16 +686,16 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
                     <button
                       type="button"
                       onClick={() => setPreviewNote((v) => !v)}
-                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-medium"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium cursor-pointer"
                       style={inputStyle}
                     >
                       <Eye size={13} />
-                      {previewNote ? "Sửa" : "Xem LaTeX"}
+                      {previewNote ? "Quay lại viết" : "Xem bản đẹp"}
                     </button>
                     <button
                       type="button"
                       onClick={() => updateNote.mutate({ id: activeNoteId, title: noteTitle, content: noteContent })}
-                      className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl text-xs font-semibold text-white"
+                      className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer"
                       style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
                     >
                       <Save size={13} />
@@ -662,16 +703,73 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
                     </button>
                   </div>
 
-                  {/* Thanh công cụ AI cho Smart Notes (gắn ngữ cảnh Không gian & tài liệu) */}
+                  {/* Thanh định dạng nhanh giống Word (người dùng không cần biết cú pháp kỹ thuật) */}
+                  {!previewNote && (
+                    <div
+                      className="flex flex-wrap items-center gap-1 px-2 py-1.5 rounded-xl"
+                      style={{ background: "rgba(13,13,38,0.65)", border: "1px solid var(--border-subtle)" }}
+                    >
+                      <span className="text-[11px] px-1.5 mr-1" style={{ color: "var(--text-muted)" }}>
+                        Định dạng nhanh:
+                      </span>
+                      <button
+                        type="button"
+                        title="In đậm chữ đang chọn"
+                        onClick={() => applyNoteFormat("**", "**", "chữ in đậm")}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs hover:bg-white/10 transition cursor-pointer"
+                        style={{ color: "var(--text-primary)" }}
+                      >
+                        <Bold size={13} /> Đậm
+                      </button>
+                      <button
+                        type="button"
+                        title="In nghiêng chữ đang chọn"
+                        onClick={() => applyNoteFormat("*", "*", "chữ in nghiêng")}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs hover:bg-white/10 transition cursor-pointer"
+                        style={{ color: "var(--text-primary)" }}
+                      >
+                        <Italic size={13} /> Nghiêng
+                      </button>
+                      <button
+                        type="button"
+                        title="Thêm tiêu đề mục"
+                        onClick={() => applyNoteFormat("\n## ", "", "Tiêu đề mục")}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs hover:bg-white/10 transition cursor-pointer"
+                        style={{ color: "var(--text-primary)" }}
+                      >
+                        <Heading2 size={13} /> Tiêu đề
+                      </button>
+                      <button
+                        type="button"
+                        title="Thêm gạch đầu dòng"
+                        onClick={() => applyNoteFormat("\n- ", "", "Ý chính cần nhớ")}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs hover:bg-white/10 transition cursor-pointer"
+                        style={{ color: "var(--text-primary)" }}
+                      >
+                        <List size={13} /> Gạch đầu dòng
+                      </button>
+                      <button
+                        type="button"
+                        title="Thêm ô việc cần ôn"
+                        onClick={() => applyNoteFormat("\n- [ ] ", "", "Phần cần ôn lại")}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs hover:bg-white/10 transition cursor-pointer"
+                        style={{ color: "var(--text-primary)" }}
+                      >
+                        <CheckSquare size={13} /> Việc cần làm
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Thanh công cụ AI cho Ghi chú thông minh */}
                   <div className="space-y-2">
                     <div className="flex flex-wrap gap-2">
                       {(
                         [
-                          { action: "generate_from_docs", label: "AI Tạo từ tài liệu Không gian", icon: Sparkles },
-                          { action: "expand", label: "AI Mở rộng theo tài liệu", icon: Wand2 },
-                          { action: "summarize", label: "AI Tóm gọn ôn thi", icon: Brain },
-                          { action: "polish", label: "AI Chuẩn hóa LaTeX", icon: FilePenLine },
-                          { action: "flashcards", label: "Tạo Flashcards từ ghi chú", icon: Layers },
+                          { action: "generate_from_docs", label: "AI Tự viết ghi chú từ tài liệu", icon: Sparkles },
+                          { action: "expand", label: "AI Viết chi tiết thêm", icon: Wand2 },
+                          { action: "summarize", label: "AI Tóm gọn để ôn thi", icon: Brain },
+                          { action: "polish", label: "AI Trình bày đẹp & rõ hơn", icon: FilePenLine },
+                          { action: "flashcards", label: "Tạo Flashcards từ ghi chú này", icon: Layers },
                         ] as const
                       ).map((btn) => {
                         const Icon = btn.icon;
@@ -717,8 +815,8 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
                     </div>
                     {wsLookup.data && (
                       <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-                        AI tự động đối chiếu chủ đề <strong style={{ color: "#c4b5fd" }}>{wsLookup.data.name}</strong>
-                        {wsLookup.data.subject ? ` (${wsLookup.data.subject})` : ""} và các tài liệu đã sẵn sàng trong Không gian.
+                        AI tự động dựa vào tài liệu trong không gian <strong style={{ color: "#c4b5fd" }}>{wsLookup.data.name}</strong>
+                        {wsLookup.data.subject ? ` (${wsLookup.data.subject})` : ""} để hỗ trợ bạn ghi chép nhanh hơn.
                       </p>
                     )}
                   </div>
@@ -728,25 +826,39 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
                       className="min-h-[300px] p-4 rounded-xl text-sm"
                       style={{ background: "rgba(13,13,38,0.6)", border: "1px solid var(--border-subtle)" }}
                     >
-                      <Markdown content={noteContent || "_Ghi chú trống_"} />
+                      <Markdown content={noteContent || "_Ghi chú đang trống — bấm \"Quay lại viết\" hoặc nhờ AI tự viết giúp bạn._"} />
                     </div>
                   ) : (
                     <textarea
+                      ref={noteTextareaRef}
                       rows={12}
                       value={noteContent}
                       onChange={(e) => setNoteContent(e.target.value)}
-                      placeholder="Viết ghi chú bằng Markdown & LaTeX ($...$, $$...$$)..."
+                      placeholder="Ghi lại ý chính, công thức hoặc những chỗ cần nhớ bằng tiếng Việt bình thường... Bạn có thể dùng thanh Định dạng nhanh ở trên hoặc bấm các nút AI để tóm gọn và trình bày đẹp giúp."
                       className="w-full px-4 py-3 rounded-xl text-sm leading-relaxed focus:outline-none"
                       style={inputStyle}
                     />
                   )}
                 </>
               ) : (
-                <div className="py-16 text-center">
-                  <FilePenLine size={28} className="mx-auto mb-2" color="#c4b5fd" />
+                <div className="py-16 text-center space-y-3">
+                  <FilePenLine size={28} className="mx-auto" color="#c4b5fd" />
                   <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-                    Chọn một ghi chú bên trái hoặc bấm &quot;Mới&quot; để bắt đầu viết Ghi chú thông minh.
+                    Chọn một ghi chú bên trái hoặc tạo mới để bắt đầu ghi chép — AI có thể tự viết bản tóm tắt từ tài liệu giúp bạn chỉ với 1 lần bấm.
                   </p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      createNote.mutate(
+                        { title: "Ghi chú mới", content: "" },
+                        { onSuccess: (n) => selectNote(n) }
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer"
+                    style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
+                  >
+                    <Plus size={14} /> Tạo ghi chú mới ngay
+                  </button>
                 </div>
               )}
             </div>
