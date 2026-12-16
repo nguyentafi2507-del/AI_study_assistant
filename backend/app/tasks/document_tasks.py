@@ -9,8 +9,9 @@
 
 import asyncio
 import logging
+import os
 import uuid
-from typing import Callable, List, Optional
+from typing import Callable, List, Optional, Tuple
 
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from sqlalchemy import delete, select
@@ -32,6 +33,21 @@ from app.services.document_classifier import WorkspaceProfile, classify_document
 from app.tasks.celery_app import celery_app
 
 logger = logging.getLogger("app.tasks.document_tasks")
+
+
+def _split_extracted_segments(extracted) -> Tuple[List[str], List[Optional[int]]]:
+    text_splitter = RecursiveCharacterTextSplitter(
+        chunk_size=800,
+        chunk_overlap=150,
+        length_function=len,
+    )
+    chunks: List[str] = []
+    chunk_pages: List[Optional[int]] = []
+    for segment in extracted.segments:
+        for piece in text_splitter.split_text(segment.text):
+            chunks.append(piece)
+            chunk_pages.append(segment.page)
+    return chunks, chunk_pages
 
 
 async def _set_status(
@@ -98,10 +114,25 @@ async def _classify_document(
         if not full_text:
             raise ValueError("Không trích xuất được nội dung văn bản từ tài liệu.")
 
+        # Lưu sẵn văn bản đã tách đoạn vào PostgreSQL (CHƯA embed / CHƯA nạp VectorStore)
+        # để bước "Duyệt & nạp" không phải OCR/extract lại lần 2 và không lỗi mất file tạm trên Render Free
+        pre_chunks, pre_pages = _split_extracted_segments(extracted)
         async with SessionLocal() as db:
             doc = (await db.execute(select(Document).where(Document.id == document_id))).scalar_one()
             doc.page_count = extracted.page_count
             doc.status = DocumentStatus.CLASSIFYING.value
+            if pre_chunks:
+                await db.execute(delete(DocumentChunk).where(DocumentChunk.document_id == document_id))
+                for idx, content in enumerate(pre_chunks):
+                    db.add(
+                        DocumentChunk(
+                            document_id=document_id,
+                            chunk_index=idx,
+                            page_number=pre_pages[idx],
+                            content=content,
+                            token_count=len(content.split()),
+                        )
+                    )
             await db.commit()
 
             # Nạp thông tin Workspace đích & các Workspace khác thuộc CHÍNH user_id đó
@@ -215,26 +246,41 @@ async def _index_document(SessionLocal, document_id: uuid.UUID) -> None:
         await db.commit()
 
     try:
-        extracted = await asyncio.to_thread(extract_document, file_path)
-        if extracted.used_ocr:
-            logger.info("Tài liệu %s có trang được nhận dạng bằng OCR.", title)
-
-        async with SessionLocal() as db:
-            doc = (await db.execute(select(Document).where(Document.id == document_id))).scalar_one()
-            doc.page_count = extracted.page_count
-            await db.commit()
-
-        text_splitter = RecursiveCharacterTextSplitter(
-            chunk_size=800,
-            chunk_overlap=150,
-            length_function=len,
-        )
+        # Ưu tiên dùng lại các đoạn văn bản đã trích xuất ở Giai đoạn 1 (tránh OCR lặp & không phụ thuộc ổ tạm Render)
         chunks: List[str] = []
         chunk_pages: List[Optional[int]] = []
-        for segment in extracted.segments:
-            for piece in text_splitter.split_text(segment.text):
-                chunks.append(piece)
-                chunk_pages.append(segment.page)
+        reused_from_db = False
+        async with SessionLocal() as db:
+            existing_chunks = list(
+                (
+                    await db.execute(
+                        select(DocumentChunk)
+                        .where(DocumentChunk.document_id == document_id)
+                        .order_by(DocumentChunk.chunk_index.asc())
+                    )
+                ).scalars().all()
+            )
+            if existing_chunks:
+                chunks = [c.content for c in existing_chunks]
+                chunk_pages = [c.page_number for c in existing_chunks]
+                reused_from_db = True
+
+        if not reused_from_db:
+            if not file_path or not os.path.isfile(file_path):
+                raise ValueError(
+                    "Tệp tạm trên máy chủ đã bị dọn sau khi hệ thống cập nhật/khởi động lại. "
+                    "Vui lòng xóa tài liệu này và tải lại tệp."
+                )
+            extracted = await asyncio.to_thread(extract_document, file_path)
+            if extracted.used_ocr:
+                logger.info("Tài liệu %s có trang được nhận dạng bằng OCR.", title)
+
+            async with SessionLocal() as db:
+                doc = (await db.execute(select(Document).where(Document.id == document_id))).scalar_one()
+                doc.page_count = extracted.page_count
+                await db.commit()
+
+            chunks, chunk_pages = _split_extracted_segments(extracted)
 
         if not chunks:
             raise ValueError("Không trích xuất được nội dung từ tài liệu.")
@@ -247,18 +293,18 @@ async def _index_document(SessionLocal, document_id: uuid.UUID) -> None:
         vector_store.add_chunks(document_id, chunks, embeddings, pages=chunk_pages)
 
         async with SessionLocal() as db:
-            # Xóa chunks cũ trước khi chèn lại để đảm bảo idempotent khi retry
-            await db.execute(delete(DocumentChunk).where(DocumentChunk.document_id == document_id))
-            for idx, content in enumerate(chunks):
-                db.add(
-                    DocumentChunk(
-                        document_id=document_id,
-                        chunk_index=idx,
-                        page_number=chunk_pages[idx],
-                        content=content,
-                        token_count=len(content.split()),
+            if not reused_from_db:
+                await db.execute(delete(DocumentChunk).where(DocumentChunk.document_id == document_id))
+                for idx, content in enumerate(chunks):
+                    db.add(
+                        DocumentChunk(
+                            document_id=document_id,
+                            chunk_index=idx,
+                            page_number=chunk_pages[idx],
+                            content=content,
+                            token_count=len(content.split()),
+                        )
                     )
-                )
 
             doc = (await db.execute(select(Document).where(Document.id == document_id))).scalar_one()
             doc.status = DocumentStatus.READY.value
