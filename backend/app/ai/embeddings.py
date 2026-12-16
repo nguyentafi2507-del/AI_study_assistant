@@ -64,6 +64,12 @@ class EmbeddingService:
         return await self.provider.embed(text)
 
     async def embed_chunks(self, chunks: List[str], concurrency: int = 4) -> List[List[float]]:
+        if not chunks:
+            return []
+        batch_fn = getattr(self.provider, "embed_batch", None)
+        if callable(batch_fn):
+            return await batch_fn(chunks)
+
         sem = asyncio.Semaphore(concurrency)
 
         async def _one(chunk: str) -> List[float]:

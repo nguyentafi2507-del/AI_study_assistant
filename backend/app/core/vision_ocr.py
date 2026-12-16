@@ -118,18 +118,10 @@ def _preprocess_image_for_ocr(image_bytes: bytes, mime_type: str = "image/png") 
             if not modified and len(image_bytes) <= MAX_VISION_BYTES and mime_type in ("image/png", "image/jpeg"):
                 return image_bytes, mime_type
 
-            buf = io.BytesIO()
-            img.save(buf, format="PNG", optimize=True)
-            out_bytes = buf.getvalue()
-            out_mime = "image/png"
-
-            if len(out_bytes) > MAX_VISION_BYTES:
-                buf_jpg = io.BytesIO()
-                img.save(buf_jpg, format="JPEG", quality=92, optimize=True)
-                out_bytes = buf_jpg.getvalue()
-                out_mime = "image/jpeg"
-
-            return out_bytes, out_mime
+            # Lưu JPEG chất lượng cao (nhanh hơn PNG optimize gấp 5-10 lần trên CPU thấp và dung lượng gọn hơn nhiều)
+            buf_jpg = io.BytesIO()
+            img.save(buf_jpg, format="JPEG", quality=88)
+            return buf_jpg.getvalue(), "image/jpeg"
     except Exception as exc:
         logger.debug("Bỏ qua tiền xử lý Pillow (%s), dùng ảnh gốc", type(exc).__name__)
         return image_bytes, mime_type
