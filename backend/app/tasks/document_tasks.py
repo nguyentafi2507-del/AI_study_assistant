@@ -37,8 +37,8 @@ logger = logging.getLogger("app.tasks.document_tasks")
 
 def _split_extracted_segments(extracted) -> Tuple[List[str], List[Optional[int]]]:
     text_splitter = RecursiveCharacterTextSplitter(
-        chunk_size=800,
-        chunk_overlap=150,
+        chunk_size=1400,
+        chunk_overlap=180,
         length_function=len,
     )
     chunks: List[str] = []

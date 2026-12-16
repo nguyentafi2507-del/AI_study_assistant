@@ -235,6 +235,9 @@ async def classify_document(
     async def _run_embed() -> Optional[float]:
         if not ws_text.strip():
             return None
+        # Trên Render Free: tiết kiệm quota embedding Gemini cho bước nạp chính thức & tăng tốc Giai đoạn 1
+        if embed_text is None and getattr(settings, "MOON_PROFILE", "safe") == "render_free":
+            return None
         try:
             embed_fn = embed_text
             if embed_fn is None:

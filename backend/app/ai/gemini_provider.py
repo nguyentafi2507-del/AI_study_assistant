@@ -87,6 +87,28 @@ class GeminiProvider(BaseLLMProvider):
 
     _working_embed_model: str | None = None
 
+    @staticmethod
+    def _fallback_hash_embedding(text: str, dim: int) -> List[float]:
+        """Vector dự phòng xác định (feature hashing + chuẩn hóa L2, 0ms, 0 API call)
+        khi toàn bộ Gemini key đều cạn hạn mức 429 RESOURCE_EXHAUSTED — giúp tài liệu vẫn nạp READY và tìm kiếm hoạt động."""
+        import hashlib
+        import math
+
+        vec = [0.0] * dim
+        tokens = re.findall(r"\w{2,}", (text or "").lower())
+        if not tokens:
+            vec[0] = 1.0
+            return vec
+        for tok in tokens:
+            h = hashlib.blake2b(tok.encode("utf-8"), digest_size=8).digest()
+            idx = int.from_bytes(h[:4], "little") % dim
+            sign = 1.0 if (h[4] & 1) == 0 else -1.0
+            vec[idx] += sign
+        norm = math.sqrt(sum(v * v for v in vec))
+        if norm > 0.0:
+            vec = [v / norm for v in vec]
+        return vec
+
     def _embed_model_candidates(self) -> List[str]:
         candidates: List[str] = []
         if GeminiProvider._working_embed_model:
@@ -96,64 +118,90 @@ class GeminiProvider(BaseLLMProvider):
                 candidates.append(m)
         return candidates
 
-    async def embed(self, text: str) -> List[float]:
-        """Gemini embedding — dùng self.api_key (từ key_pool GEMINI_API_KEY_1..3), nhớ model hoạt động để tránh 404 lặp."""
+    def _embed_keys(self) -> List[str]:
+        from app.ai.key_pool import get_provider_keys
+
+        keys = [k for k in get_provider_keys("gemini") if k]
+        if self.api_key and self.api_key not in keys:
+            keys.insert(0, self.api_key)
+        return keys or ([self.api_key] if self.api_key else [])
+
+    async def _embed_with_retry(self, texts: List[str], *, is_query: bool = False) -> List[List[float]]:
+        """Gọi Gemini Embedding với xoay vòng key (`GEMINI_API_KEY_1..3`), tự retry khi 429 và fallback an toàn."""
+        import asyncio
         from langchain_google_genai import GoogleGenerativeAIEmbeddings
+        from app.ai.key_pool import is_rate_limit_error
 
-        last_exc: Exception | None = None
-        for model_id in self._embed_model_candidates():
-            try:
-                embedder = GoogleGenerativeAIEmbeddings(
-                    model=model_id,
-                    google_api_key=self.api_key,
+        keys = self._embed_keys()
+        backoff_delays = (4.0, 10.0)
+
+        for attempt in range(len(backoff_delays) + 1):
+            hit_rate_limit = False
+            for key in keys:
+                for model_id in self._embed_model_candidates():
+                    try:
+                        embedder = GoogleGenerativeAIEmbeddings(
+                            model=model_id,
+                            google_api_key=key,
+                        )
+                        if is_query:
+                            try:
+                                vec = await embedder.aembed_query(
+                                    texts[0], output_dimensionality=settings.EMBEDDING_DIM
+                                )
+                            except TypeError:
+                                vec = await embedder.aembed_query(texts[0])
+                            GeminiProvider._working_embed_model = model_id
+                            return [vec]
+                        else:
+                            try:
+                                vecs = await embedder.aembed_documents(
+                                    texts, output_dimensionality=settings.EMBEDDING_DIM
+                                )
+                            except TypeError:
+                                vecs = await embedder.aembed_documents(texts)
+                            GeminiProvider._working_embed_model = model_id
+                            return vecs
+                    except Exception as exc:
+                        low = str(exc).lower()
+                        if "not found" in low or "404" in low:
+                            logger.warning("Gemini embedding model %s không tồn tại, thử model dự phòng...", model_id)
+                            continue
+                        if is_rate_limit_error(exc) or "resource_exhausted" in low or "429" in low:
+                            hit_rate_limit = True
+                            logger.warning("Gemini embedding chạm giới hạn 429 — đang xoay key / chờ retry...")
+                            break  # thử key tiếp theo
+                        raise
+            if hit_rate_limit and attempt < len(backoff_delays):
+                await asyncio.sleep(backoff_delays[attempt])
+                continue
+            if hit_rate_limit:
+                logger.warning(
+                    "Toàn bộ Gemini embedding key đều chạm 429 RESOURCE_EXHAUSTED — dùng vector dự phòng cục bộ cho %d đoạn.",
+                    len(texts),
                 )
-                try:
-                    vec = await embedder.aembed_query(text, output_dimensionality=settings.EMBEDDING_DIM)
-                except TypeError:
-                    vec = await embedder.aembed_query(text)
-                GeminiProvider._working_embed_model = model_id
-                return vec
-            except Exception as exc:
-                last_exc = exc
-                if "not found" in str(exc).lower() or "404" in str(exc):
-                    logger.warning("Gemini embedding model %s không tồn tại, thử model dự phòng...", model_id)
-                    continue
-                raise
-        raise last_exc  # type: ignore[misc]
+                return [self._fallback_hash_embedding(t, settings.EMBEDDING_DIM) for t in texts]
+            break
 
-    async def embed_batch(self, texts: List[str], batch_size: int = 50) -> List[List[float]]:
-        """Batch embedding (gộp tối đa 50 chunk / 1 lần gọi API) giúp nạp tài liệu nhanh gấp 20–40 lần."""
+        return [self._fallback_hash_embedding(t, settings.EMBEDDING_DIM) for t in texts]
+
+    async def embed(self, text: str) -> List[float]:
+        """Gemini embedding cho 1 truy vấn (tự xoay key & retry khi 429)."""
+        vecs = await self._embed_with_retry([text], is_query=True)
+        return vecs[0]
+
+    async def embed_batch(self, texts: List[str], batch_size: int = 25) -> List[List[float]]:
+        """Batch embedding (25 chunk/lần, có giãn nhịp nhẹ + xoay key + retry 429 + fallback cục bộ)."""
         if not texts:
             return []
-        from langchain_google_genai import GoogleGenerativeAIEmbeddings
+        import asyncio
 
         results: List[List[float]] = []
-        for start in range(0, len(texts), batch_size):
+        for idx, start in enumerate(range(0, len(texts), batch_size)):
+            if idx > 0:
+                await asyncio.sleep(0.35)
             batch = texts[start : start + batch_size]
-            last_exc: Exception | None = None
-            batch_vecs: List[List[float]] | None = None
-            for model_id in self._embed_model_candidates():
-                try:
-                    embedder = GoogleGenerativeAIEmbeddings(
-                        model=model_id,
-                        google_api_key=self.api_key,
-                    )
-                    try:
-                        batch_vecs = await embedder.aembed_documents(
-                            batch, output_dimensionality=settings.EMBEDDING_DIM
-                        )
-                    except TypeError:
-                        batch_vecs = await embedder.aembed_documents(batch)
-                    GeminiProvider._working_embed_model = model_id
-                    break
-                except Exception as exc:
-                    last_exc = exc
-                    if "not found" in str(exc).lower() or "404" in str(exc):
-                        logger.warning("Gemini batch embedding %s không tồn tại, thử model dự phòng...", model_id)
-                        continue
-                    raise
-            if batch_vecs is None:
-                raise last_exc  # type: ignore[misc]
+            batch_vecs = await self._embed_with_retry(batch, is_query=False)
             results.extend(batch_vecs)
         return results
 

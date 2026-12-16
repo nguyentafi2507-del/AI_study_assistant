@@ -133,11 +133,16 @@ def _page_text(page) -> str:
     from app.config import settings
 
     try:
-        # Chỉ chạy find_tables() (tốn CPU trên Render Free) khi trang thực sự có nét vẽ kẻ bảng (>= 6 drawings)
-        drawings = page.get_drawings()
-        if drawings and len(drawings) >= 6:
-            finder = page.find_tables()
-            tables = list(finder.tables) if finder else []
+        # Trên Render Free (0.1 vCPU) hoặc trang có đồ thị/hình vẽ dày đặc (> 120 vector paths),
+        # page.find_tables() cực kỳ tốn CPU (5-10s/trang). Chỉ chạy khi không phải render_free và số nét vẽ vừa phải.
+        use_table_finder = getattr(settings, "MOON_PROFILE", "safe") != "render_free"
+        if use_table_finder:
+            drawings = page.get_drawings()
+            if drawings and 6 <= len(drawings) <= 120:
+                finder = page.find_tables()
+                tables = list(finder.tables) if finder else []
+            else:
+                tables = []
         else:
             tables = []
     except Exception:
