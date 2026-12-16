@@ -1127,6 +1127,249 @@ def _mindmap_to_outline_html(mindmap_text: str) -> str:
     return "\n".join(rows)
 
 
+def _find_vietnamese_font_path() -> Optional[str]:
+    """Tìm font TTF hỗ trợ đầy đủ tiếng Việt trên Linux (Render/Docker) và Windows."""
+    candidates = [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+        "C:/Windows/Fonts/segoeui.ttf",
+        "C:/Windows/Fonts/arial.ttf",
+        "C:/Windows/Fonts/tahoma.ttf",
+    ]
+    for p in candidates:
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+def _hex_to_rgb01(hex_color: str) -> Tuple[float, float, float]:
+    h = hex_color.lstrip("#")
+    return (int(h[0:2], 16) / 255.0, int(h[2:4], 16) / 255.0, int(h[4:6], 16) / 255.0)
+
+
+def _render_mindmap_pdf_native(mindmap_text: str, title: str) -> Optional[bytes]:
+    """Vẽ sơ đồ tư duy dạng vector trực tiếp bằng PyMuPDF (A4 ngang, hỗ trợ tiếng Việt đầy đủ,
+    không phụ thuộc Chromium hay fitz.Story <svg>, tự thu phóng vừa khít 100% trang) + trang 2 dàn ý chi tiết."""
+    try:
+        import fitz
+
+        raw_lines = [ln for ln in (mindmap_text or "").splitlines() if ln.strip() and not ln.strip().startswith("```")]
+        nodes: List[Dict[str, Any]] = []
+        stack: List[Tuple[int, int]] = []
+
+        def _wrap_lbl(text: str, max_chars: int = 24) -> List[str]:
+            words = text.split()
+            if not words or len(text) <= max_chars:
+                return [text]
+            l1: List[str] = []
+            l2: List[str] = []
+            for w in words:
+                cur = " ".join(l1)
+                if not l2 and (len(cur) + (1 if l1 else 0) + len(w) <= max_chars or not l1):
+                    l1.append(w)
+                else:
+                    l2.append(w)
+            res = [" ".join(l1)]
+            if l2:
+                second = " ".join(l2)
+                if len(second) > max_chars + 4:
+                    second = second[: max_chars + 1].rstrip() + "…"
+                res.append(second)
+            return res
+
+        for ln in raw_lines:
+            stripped = ln.strip()
+            if stripped.lower() == "mindmap":
+                continue
+            indent = len(ln) - len(ln.lstrip(" "))
+            label = re.sub(r"^(?:root)?[\(\[\{]+|[\)\]\}]+$", "", stripped).strip()
+            if not label:
+                continue
+            while stack and stack[-1][0] >= indent:
+                stack.pop()
+            parent_idx = stack[-1][1] if stack else -1
+            depth = len(stack)
+            idx = len(nodes)
+            clean_lbl = label[:60]
+            nodes.append(
+                {
+                    "id": idx,
+                    "label": clean_lbl,
+                    "lines": _wrap_lbl(clean_lbl, 24),
+                    "parent": parent_idx,
+                    "depth": depth,
+                    "children": [],
+                    "y": 0.0,
+                }
+            )
+            if parent_idx >= 0:
+                nodes[parent_idx]["children"].append(idx)
+            stack.append((indent, idx))
+
+        if not nodes:
+            return None
+
+        row_h = 52.0
+        box_w = 210.0
+        box_h = 40.0
+        col_step = 258.0
+        pad_x = 20.0
+        pad_y = 20.0
+        y_cursor = [0.0]
+
+        def _assign_y(n_idx: int) -> float:
+            children = nodes[n_idx]["children"]
+            if not children:
+                y = y_cursor[0]
+                y_cursor[0] += row_h
+                nodes[n_idx]["y"] = y
+                return y
+            ys = [_assign_y(c) for c in children]
+            y = sum(ys) / len(ys)
+            nodes[n_idx]["y"] = y
+            return y
+
+        for r in [n["id"] for n in nodes if n["parent"] == -1]:
+            _assign_y(r)
+
+        max_depth = max((n["depth"] for n in nodes), default=0)
+        tree_w = pad_x * 2 + max_depth * col_step + box_w
+        tree_h = pad_y * 2 + max(row_h, y_cursor[0])
+
+        branch_colors = ["#4f46e5", "#0284c7", "#059669", "#d97706", "#db2777", "#7c3aed", "#0d9488"]
+        branch_fills = ["#eef2ff", "#e0f2fe", "#d1fae5", "#fef3c7", "#fce7f3", "#ede9fe", "#ccfbf1"]
+
+        for n in nodes:
+            if n["depth"] == 0:
+                n["color_idx"] = -1
+            elif n["depth"] == 1:
+                siblings = nodes[n["parent"]]["children"] if n["parent"] >= 0 else [n["id"]]
+                n["color_idx"] = siblings.index(n["id"]) % len(branch_colors)
+            else:
+                n["color_idx"] = nodes[n["parent"]].get("color_idx", 0)
+
+        doc = fitz.open()
+        page_w, page_h = 842.0, 595.0  # A4 Landscape (pt)
+        page = doc.new_page(width=page_w, height=page_h)
+
+        font_path = _find_vietnamese_font_path()
+        font_name = "moon_vi" if font_path else "helv"
+        if font_path:
+            page.insert_font(fontname=font_name, fontfile=font_path)
+
+        # Nền trắng + tiêu đề rõ ràng phía trên
+        page.draw_rect(fitz.Rect(0, 0, page_w, page_h), color=None, fill=(1, 1, 1))
+        page.insert_text(
+            fitz.Point(28, 34),
+            title,
+            fontsize=15,
+            fontname=font_name,
+            color=_hex_to_rgb01("#312e81"),
+        )
+        page.draw_line(
+            fitz.Point(28, 44),
+            fitz.Point(page_w - 28, 44),
+            color=_hex_to_rgb01("#6366f1"),
+            width=1.5,
+        )
+
+        # Vùng vẽ sơ đồ vừa khít phần còn lại của trang A4 ngang
+        avail_x0, avail_y0 = 24.0, 54.0
+        avail_w = page_w - 48.0
+        avail_h = page_h - 76.0
+        scale = min(1.0, avail_w / max(tree_w, 1.0), avail_h / max(tree_h, 1.0))
+        off_x = avail_x0 + (avail_w - tree_w * scale) / 2.0
+        off_y = avail_y0 + (avail_h - tree_h * scale) / 2.0
+
+        def _tx(x: float) -> float:
+            return off_x + x * scale
+
+        def _ty(y: float) -> float:
+            return off_y + y * scale
+
+        # 1. Vẽ khung viền nhẹ bao sơ đồ
+        frame = fitz.Rect(avail_x0 - 4, avail_y0 - 2, page_w - avail_x0 + 4, page_h - 18)
+        page.draw_rect(frame, color=_hex_to_rgb01("#e2e8f0"), fill=_hex_to_rgb01("#fcfcff"), width=0.8, radius=0.02)
+
+        # 2. Vẽ đường cong Bezier nối cha → con
+        shape = page.new_shape()
+        for n in nodes:
+            if n["parent"] < 0:
+                continue
+            p = nodes[n["parent"]]
+            x0 = _tx(pad_x + p["depth"] * col_step + box_w)
+            y0 = _ty(pad_y + p["y"] + box_h / 2.0)
+            x1 = _tx(pad_x + n["depth"] * col_step)
+            y1 = _ty(pad_y + n["y"] + box_h / 2.0)
+            cx = (x0 + x1) / 2.0
+            c_rgb = _hex_to_rgb01(branch_colors[n["color_idx"] % len(branch_colors)])
+            shape.draw_bezier(fitz.Point(x0, y0), fitz.Point(cx, y0), fitz.Point(cx, y1), fitz.Point(x1, y1))
+            shape.finish(color=c_rgb, width=max(1.0, 1.8 * scale))
+        shape.commit()
+
+        # 3. Vẽ từng hộp node bo tròn + chữ căn giữa hỗ trợ đầy đủ tiếng Việt
+        for n in nodes:
+            rx0 = _tx(pad_x + n["depth"] * col_step)
+            ry0 = _ty(pad_y + n["y"])
+            rx1 = _tx(pad_x + n["depth"] * col_step + box_w)
+            ry1 = _ty(pad_y + n["y"] + box_h)
+            rect = fitz.Rect(rx0, ry0, rx1, ry1)
+
+            if n["depth"] == 0:
+                fc, ec, tc, base_fs = "#4f46e5", "#312e81", "#ffffff", 10.5
+            elif n["depth"] == 1:
+                ci = n["color_idx"] % len(branch_colors)
+                fc, ec, tc, base_fs = branch_fills[ci], branch_colors[ci], "#111827", 9.5
+            else:
+                ci = n["color_idx"] % len(branch_colors)
+                fc, ec, tc, base_fs = "#ffffff", branch_colors[ci], "#1f2937", 8.8
+
+            page.draw_rect(
+                rect,
+                color=_hex_to_rgb01(ec),
+                fill=_hex_to_rgb01(fc),
+                width=max(0.8, 1.4 * scale),
+                radius=0.18,
+            )
+
+            fs = max(5.8, base_fs * scale)
+            text_str = "\n".join(n["lines"])
+            pad_in = max(2.0, 4.0 * scale)
+            inner = fitz.Rect(rx0 + pad_in, ry0 + pad_in * 0.7, rx1 - pad_in, ry1 - pad_in * 0.5)
+            # Tự hạ nhẹ cỡ chữ nếu chuỗi quá dài để tuyệt đối không bị cắt chữ
+            for _ in range(4):
+                rc = page.insert_textbox(
+                    inner,
+                    text_str,
+                    fontsize=fs,
+                    fontname=font_name,
+                    color=_hex_to_rgb01(tc),
+                    align=fitz.TEXT_ALIGN_CENTER,
+                )
+                if rc >= 0:
+                    break
+                fs = max(4.8, fs - 0.8)
+
+        # Trang 2+: Đính kèm dàn ý chi tiết theo từng nhánh để người học dễ đọc kỹ trên điện thoại/in ấn
+        outline_html = _mindmap_to_outline_html(mindmap_text)
+        if outline_html:
+            # Bỏ page-break-before thừa vì nối thành trang riêng
+            clean_outline = outline_html.replace('style="page-break-before:always;"', "")
+            outline_pdf = _html_to_pdf(clean_outline, landscape=False)
+            with fitz.open(stream=outline_pdf, filetype="pdf") as outline_doc:
+                doc.insert_pdf(outline_doc)
+
+        out_bytes = doc.tobytes(garbage=3, deflate=True)
+        doc.close()
+        return out_bytes
+    except Exception:
+        import logging
+
+        logging.getLogger(__name__).exception("Lỗi vẽ Mindmap PDF native bằng PyMuPDF")
+        return None
+
+
 # ═════════════════════════ 4. SUMMARY EXPORT ═════════════════════════
 def export_summary(summary: Summary, fmt: str) -> Tuple[bytes, str, str]:
     """Xuất bản tóm tắt sang: pdf | docx."""
@@ -1136,17 +1379,21 @@ def export_summary(summary: Summary, fmt: str) -> Tuple[bytes, str, str]:
 
     if fmt == "pdf":
         if summary.style == "mindmap":
-            svg_markup = _render_mindmap_svg(summary.content)
-            outline_html = _mindmap_to_outline_html(summary.content)
-            mindmap_html = (
-                f'<style>@page {{ size: A4 landscape; margin: 10mm; }}</style>'
-                f'<div style="text-align:center;margin:6px 0;">{svg_markup}</div>'
-                f'{outline_html}'
-                if svg_markup
-                else f"<pre>{html.escape(summary.content)}</pre>"
-            )
-            body = f"<h1 style='margin-bottom:6px;font-size:15pt;'>{html.escape(title)}</h1>{mindmap_html}"
-            data = _html_to_pdf(body, landscape=True)
+            native_pdf = _render_mindmap_pdf_native(summary.content, title)
+            if native_pdf:
+                data = native_pdf
+            else:
+                svg_markup = _render_mindmap_svg(summary.content)
+                outline_html = _mindmap_to_outline_html(summary.content)
+                mindmap_html = (
+                    f'<style>@page {{ size: A4 landscape; margin: 10mm; }}</style>'
+                    f'<div style="text-align:center;margin:6px 0;">{svg_markup}</div>'
+                    f'{outline_html}'
+                    if svg_markup
+                    else f"<pre>{html.escape(summary.content)}</pre>"
+                )
+                body = f"<h1 style='margin-bottom:6px;font-size:15pt;'>{html.escape(title)}</h1>{mindmap_html}"
+                data = _html_to_pdf(body, landscape=True)
         else:
             body = f"<h1>{html.escape(title)}</h1>{_md_to_html(summary.content)}"
             data = _html_to_pdf(body)
@@ -1178,15 +1425,22 @@ def export_custom_content(
     clean_title = _EMOJI_RE.sub("", (title or "Tài liệu Moon").replace("\u2011", "-").replace("\u2010", "-")).strip()[:120]
 
     if fmt == "pdf":
-        parts = [f"<h1>{html.escape(clean_title)}</h1>"]
-        if content_markdown and content_markdown.strip():
-            parts.append(_md_to_html(content_markdown))
-        if table_headers and table_rows:
-            parts.append("<table><tr>" + "".join(f"<th>{html.escape(str(h))}</th>" for h in table_headers) + "</tr>")
-            for row in table_rows:
-                parts.append("<tr>" + "".join(f"<td>{html.escape(str(c))}</td>" for c in row) + "</tr>")
-            parts.append("</table>")
-        data = _html_to_pdf("\n".join(parts))
+        # Nếu nội dung là sơ đồ tư duy Mermaid mindmap → vẽ thẳng sơ đồ vector A4 ngang chuẩn tiếng Việt
+        mm_match = re.search(r"```(?:mermaid)?\s*\n(mindmap[\s\S]*?)```", content_markdown or "", re.IGNORECASE)
+        mm_raw = mm_match.group(1) if mm_match else (content_markdown if (content_markdown or "").lstrip().lower().startswith("mindmap") else None)
+        native_mm = _render_mindmap_pdf_native(mm_raw, clean_title) if mm_raw else None
+        if native_mm:
+            data = native_mm
+        else:
+            parts = [f"<h1>{html.escape(clean_title)}</h1>"]
+            if content_markdown and content_markdown.strip():
+                parts.append(_md_to_html(content_markdown))
+            if table_headers and table_rows:
+                parts.append("<table><tr>" + "".join(f"<th>{html.escape(str(h))}</th>" for h in table_headers) + "</tr>")
+                for row in table_rows:
+                    parts.append("<tr>" + "".join(f"<td>{html.escape(str(c))}</td>" for c in row) + "</tr>")
+                parts.append("</table>")
+            data = _html_to_pdf("\n".join(parts))
 
     elif fmt == "docx":
         import docx

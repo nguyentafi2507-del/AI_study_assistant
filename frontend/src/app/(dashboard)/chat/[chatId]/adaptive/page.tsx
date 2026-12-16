@@ -516,44 +516,58 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
                         Xóa toàn bộ lịch mục tiêu này
                       </button>
                     </div>
-                    {activePlanGroup.items.map((item) => (
-                      <div
-                        key={item.id}
-                        className="card-night px-4 py-3.5 flex items-center justify-between gap-3"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => togglePlan.mutate(item.id)}
-                          className="flex items-center gap-3 text-left flex-1 min-w-0 cursor-pointer"
+                    {activePlanGroup.items.map((item) => {
+                      const askPrompt = `Hãy giảng giải chi tiết và hướng dẫn tôi học phần "${item.topic}" (thuộc mục tiêu: ${activePlanGroup.goal}, thời lượng dự kiến ${item.duration_minutes} phút) kèm ví dụ minh họa và câu hỏi tự kiểm tra.`;
+                      return (
+                        <div
+                          key={item.id}
+                          className="card-night px-4 py-3.5 flex items-center justify-between gap-3 transition hover:border-purple-400/50"
                         >
-                          {item.is_completed ? (
-                            <CheckCircle2 size={18} color="#4ade80" className="flex-shrink-0" />
-                          ) : (
-                            <Circle size={18} color="#8f86e0" className="flex-shrink-0" />
-                          )}
-                          <div className="min-w-0">
+                          <button
+                            type="button"
+                            onClick={() => togglePlan.mutate(item.id)}
+                            title={item.is_completed ? "Đánh dấu chưa hoàn thành" : "Đánh dấu đã hoàn thành"}
+                            className="p-1 rounded-lg hover:bg-white/10 transition flex-shrink-0 cursor-pointer"
+                          >
+                            {item.is_completed ? (
+                              <CheckCircle2 size={18} color="#4ade80" />
+                            ) : (
+                              <Circle size={18} color="#8f86e0" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              router.push(`/chat/${chatId}?prompt=${encodeURIComponent(askPrompt)}`)
+                            }
+                            title="Nhấn để mở trò chuyện AI với câu hỏi sẵn về buổi học này"
+                            className="flex-1 min-w-0 text-left group cursor-pointer"
+                          >
                             <p
-                              className={`text-sm font-semibold truncate ${item.is_completed ? "line-through opacity-60" : ""}`}
+                              className={`text-sm font-semibold truncate group-hover:underline ${item.is_completed ? "line-through opacity-60" : ""}`}
                               style={{ color: "var(--text-primary)" }}
                             >
                               {item.topic}
                             </p>
-                            <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
-                              {item.scheduled_date} · {item.time_slot} · {item.duration_minutes} phút
+                            <p className="text-xs mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5" style={{ color: "var(--text-secondary)" }}>
+                              <span>{item.scheduled_date} · {item.time_slot} · {item.duration_minutes} phút</span>
+                              <span className="inline-flex items-center gap-1 font-medium" style={{ color: "#c4b5fd" }}>
+                                Hỏi AI <ArrowRight size={11} />
+                              </span>
                             </p>
-                          </div>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => delPlan.mutate(item.id)}
-                          title="Xóa buổi học này"
-                          className="p-1.5 rounded-lg hover:bg-red-500/20 cursor-pointer"
-                          style={{ color: "var(--error)" }}
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    ))}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => delPlan.mutate(item.id)}
+                            title="Xóa buổi học này"
+                            className="p-1.5 rounded-lg hover:bg-red-500/20 cursor-pointer flex-shrink-0"
+                            style={{ color: "var(--error)" }}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>
