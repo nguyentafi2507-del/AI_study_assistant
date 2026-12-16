@@ -31,9 +31,13 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1
 
 // Các endpoint auth: lỗi 401 ở đây là sai thông tin, không phải token hết hạn
 const AUTH_URLS = ["/auth/login", "/auth/register", "/auth/refresh"];
+let lastWakeToastAt = 0;
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    toast.dismiss("server-waking");
+    return response;
+  },
   async (error) => {
     const originalRequest = error.config;
     const isAuthRequest = AUTH_URLS.some((u) => originalRequest?.url?.includes(u));
@@ -65,19 +69,26 @@ api.interceptors.response.use(
     const isColdStartOrBusy = !error.response || status === 502 || status === 503 || status === 504;
     const method = (originalRequest?.method || "get").toLowerCase();
     const isLoginRetryable = method === "post" && Boolean(originalRequest?.url?.includes("/auth/login"));
-    if (originalRequest && isColdStartOrBusy && (method === "get" || isLoginRetryable)) {
+    const isRemoteApi = !API_URL.includes("localhost") && !API_URL.includes("127.0.0.1");
+    if (originalRequest && isColdStartOrBusy && isRemoteApi && (method === "get" || isLoginRetryable)) {
       const attempt = Number(originalRequest._coldRetry || 0);
       const maxAttempts = isLoginRetryable ? 1 : 2;
       if (attempt < maxAttempts) {
         originalRequest._coldRetry = attempt + 1;
         const retryAfterSec = Number(error.response?.headers?.["retry-after"]) || 4 * (attempt + 1);
-        toast.loading("Máy chủ Render Free đang thức dậy, vui lòng chờ thêm vài giây...", {
-          id: "server-waking",
-          duration: 15000,
-        });
-        await new Promise((r) => setTimeout(r, Math.min(10000, retryAfterSec * 1000)));
-        return api(originalRequest).finally(() => toast.dismiss("server-waking"));
+        const now = Date.now();
+        if (now - lastWakeToastAt > 15000) {
+          lastWakeToastAt = now;
+          toast("Máy chủ đang khởi động lại, vui lòng chờ vài giây...", {
+            id: "server-waking",
+            icon: "⏳",
+            duration: 5000,
+          });
+        }
+        await new Promise((r) => setTimeout(r, Math.min(8000, retryAfterSec * 1000)));
+        return api(originalRequest);
       }
+      toast.dismiss("server-waking");
     }
 
     return Promise.reject(error);
