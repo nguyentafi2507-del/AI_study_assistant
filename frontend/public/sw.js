@@ -23,6 +23,8 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+  // Không chặn điều hướng trang (tránh lỗi network response khi chuyển trang Next.js)
+  if (event.request.mode === "navigate") return;
   const url = new URL(event.request.url);
   // Chỉ xử lý tài nguyên tĩnh cùng origin; bỏ qua API và Next.js runtime/HMR
   if (url.origin !== self.location.origin) return;

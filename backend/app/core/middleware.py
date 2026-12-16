@@ -116,17 +116,28 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
 
 
 class MemoryGuardMiddleware(BaseHTTPMiddleware):
-    """B1: Từ chối nhận việc mới bằng 503 + Retry-After khi RSS vượt ngưỡng ngân sách bộ nhớ (tránh OOM-kill)."""
+    """B1: Bảo vệ chống OOM-kill trên Render Free (512 MB):
+    - KHÔNG chặn các request đọc nhẹ (`GET`/`HEAD`/`OPTIONS`) hay `/api/v1/auth/*` để người dùng luôn vào được app.
+    - Chỉ chặn `POST`/`PUT` nặng khi RSS vượt ngưỡng ngay cả sau khi gọi `gc.collect()`.
+    """
 
     async def dispatch(self, request: Request, call_next) -> Response:
         if not settings.MEMORY_GUARD_ENABLED:
             return await call_next(request)
         path = request.url.path
-        if path in ("/", "/health", "/ready", "/metrics/light"):
+        if path in ("/", "/health", "/ready", "/metrics/light") or path.startswith("/api/v1/auth/"):
+            return await call_next(request)
+        # Các request đọc (GET/HEAD/OPTIONS) hầu như không tốn thêm RAM — không bao giờ chặn
+        if request.method.upper() in ("GET", "HEAD", "OPTIONS"):
             return await call_next(request)
 
         rss_mb = get_process_rss_mb()
         limit_mb = settings.MEMORY_LIMIT_MB * (settings.MEMORY_REJECT_PERCENT / 100.0)
+        if rss_mb > 0 and rss_mb >= limit_mb:
+            import gc
+
+            gc.collect()
+            rss_mb = get_process_rss_mb()
         if rss_mb > 0 and rss_mb >= limit_mb:
             logger.warning("MemoryGuard rejected %s %s (RSS=%.1fMB >= %.1fMB)", request.method, path, rss_mb, limit_mb)
             return JSONResponse(

@@ -198,8 +198,8 @@
           "reason": "B1: Ngân sách RAM chuẩn của Render Web Service Free."
         },
         "MEMORY_REJECT_PERCENT": {
-          "value": 85,
-          "reason": "B1: Ngưỡng an toàn ~435 MB để còn khoảng trống xử lý phản hồi và GC."
+          "value": 94,
+          "reason": "B1: Ngưỡng ~481 MB (chỉ chặn POST nặng sau gc.collect(), không chặn GET nhẹ hay auth ở mức nền ~440 MB)."
         },
         "TASKS_INLINE": {
           "value": true,
