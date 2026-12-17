@@ -1,15 +1,12 @@
 "use client";
 
-import { use, useEffect, useMemo, useRef, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowRight,
   Bold,
-  CalendarClock,
-  CheckCircle2,
   CheckSquare,
-  Circle,
   Eye,
   FilePenLine,
   Heading2,
@@ -43,27 +40,21 @@ import {
   useCreateNote,
   useDeleteKnowledgeGraph,
   useDeleteNote,
-  useDeletePlanByGoal,
-  useDeletePlanItem,
   useGenerateKnowledgeGraph,
-  useGeneratePlan,
   useKnowledgeGraph,
   useKnowledgeGraphList,
   useNoteAIAssist,
   useSmartNotes,
-  useStudyPlanner,
-  useTogglePlanItem,
   useUpdateNote,
 } from "@/hooks/useAdaptive";
 import { useReadyDocs } from "@/hooks/useStudy";
 import { useWorkspaceByConversation } from "@/hooks/useStudyWorkspaces";
 
-type TabId = "adaptive" | "graph" | "planner" | "notes";
+type TabId = "adaptive" | "graph" | "notes";
 
 const TABS: { id: TabId; label: string; desc: string; icon: typeof Sparkles }[] = [
   { id: "adaptive", label: "Gợi ý ôn tập", desc: "Xem bạn đang vững phần nào và nên ôn gì trước", icon: Sparkles },
   { id: "graph", label: "Bản đồ kiến thức", desc: "Nhìn toàn cảnh các khái niệm liên kết với nhau", icon: Network },
-  { id: "planner", label: "Lập lịch học AI", desc: "Tự chia thời khóa biểu ôn tập từng ngày", icon: CalendarClock },
   { id: "notes", label: "Ghi chú thông minh", desc: "Ghi chép bài học & nhờ AI tóm gọn, trình bày đẹp", icon: FilePenLine },
 ];
 
@@ -80,10 +71,12 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
   const rawTab = searchParams.get("tab") || "adaptive";
   const [tab, setTab] = useState<TabId>(TABS.some((t) => t.id === rawTab) ? (rawTab as TabId) : "adaptive");
 
-  // Chuyển hướng các liên kết cũ ?tab=exam hoặc ?tab=exercises sang trang Quiz & Thi thử
+  // Chuyển hướng các liên kết cũ (?tab=exam, ?tab=exercises -> Quiz; ?tab=planner -> Trung tâm học tập)
   useEffect(() => {
     if (rawTab === "exam" || rawTab === "exercises") {
       router.replace(`/chat/${chatId}/quiz?tab=${rawTab}`);
+    } else if (rawTab === "planner") {
+      router.replace("/workspace?tab=calendar#goals-section");
     } else if (TABS.some((t) => t.id === rawTab)) {
       setTab(rawTab as TabId);
     }
@@ -114,36 +107,7 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
   const activeGraph =
     savedGraphs.find((g) => g.id === selectedKgId) ?? savedGraphs[0] ?? kg.data ?? null;
 
-  // 3. AI Study Planner
-  const plan = useStudyPlanner(chatId);
-  const genPlan = useGeneratePlan(chatId);
-  const togglePlan = useTogglePlanItem(chatId);
-  const delPlan = useDeletePlanItem(chatId);
-  const delPlanByGoal = useDeletePlanByGoal(chatId);
-  const [planGoal, setPlanGoal] = useState("");
-  const [planDays, setPlanDays] = useState(7);
-  const [planMins, setPlanMins] = useState(45);
-  const [selectedPlanGoal, setSelectedPlanGoal] = useState<string | null>(null);
-
-  const planGroups = useMemo(() => {
-    const map = new Map<string, NonNullable<typeof plan.data>>();
-    for (const item of plan.data ?? []) {
-      const g = (item.goal || "Lịch học chung").trim();
-      const arr = map.get(g) ?? [];
-      arr.push(item);
-      map.set(g, arr);
-    }
-    return Array.from(map.entries()).map(([goal, items]) => ({
-      goal,
-      items,
-      done: items.filter((x) => x.is_completed).length,
-    }));
-  }, [plan.data]);
-
-  const activePlanGroup =
-    planGroups.find((g) => g.goal === selectedPlanGoal) ?? planGroups[0] ?? null;
-
-  // 6. Smart Notes
+  // 3. Smart Notes
   const notes = useSmartNotes(chatId);
   const createNote = useCreateNote(chatId);
   const updateNote = useUpdateNote(chatId);
@@ -537,219 +501,7 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
           </div>
         )}
 
-        {/* ═════════ 3. AI STUDY PLANNER ═════════ */}
-        {tab === "planner" && (
-          <div className="space-y-5">
-            <div className="card-night p-5 space-y-4">
-              <div>
-                <h2 className="text-base font-bold" style={{ color: "var(--text-primary)" }}>
-                  Lập lịch học AI — Tự chia thời khóa biểu ôn tập từng ngày
-                </h2>
-                <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>
-                  Nhập mục tiêu cần ôn, số ngày học và thời lượng mỗi ngày — AI sẽ tự chia lịch từng ngày và <strong>tự động tích hợp chung vào Mục tiêu học tập &amp; Lịch học</strong> ở Trung tâm học tập.
-                </p>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <label className="md:col-span-2 block space-y-1.5">
-                  <span className="block text-xs font-semibold" style={{ color: "var(--text-secondary)" }}>
-                    Mục tiêu ôn tập
-                  </span>
-                  <input
-                    value={planGoal}
-                    onChange={(e) => setPlanGoal(e.target.value)}
-                    placeholder="VD: Ôn thi cuối kỳ trong 7 ngày, nắm chắc các chương trọng tâm"
-                    className="w-full px-3.5 py-2.5 rounded-xl text-sm focus:outline-none"
-                    style={inputStyle}
-                  />
-                </label>
-                <label className="block space-y-1.5">
-                  <span className="block text-xs font-semibold" style={{ color: "var(--text-secondary)" }}>
-                    Số ngày học (1–30 ngày)
-                  </span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={30}
-                    value={planDays}
-                    onChange={(e) => setPlanDays(Math.min(30, Math.max(1, Number(e.target.value) || 7)))}
-                    className="w-full px-3.5 py-2.5 rounded-xl text-sm focus:outline-none"
-                    style={inputStyle}
-                  />
-                  <span className="block text-[11px]" style={{ color: "var(--text-muted)" }}>
-                    Tổng số ngày muốn chia lịch
-                  </span>
-                </label>
-                <label className="block space-y-1.5">
-                  <span className="block text-xs font-semibold" style={{ color: "var(--text-secondary)" }}>
-                    Thời lượng mỗi ngày (phút)
-                  </span>
-                  <input
-                    type="number"
-                    min={15}
-                    max={360}
-                    value={planMins}
-                    onChange={(e) => setPlanMins(Math.min(360, Math.max(15, Number(e.target.value) || 45)))}
-                    className="w-full px-3.5 py-2.5 rounded-xl text-sm focus:outline-none"
-                    style={inputStyle}
-                  />
-                  <span className="block text-[11px]" style={{ color: "var(--text-muted)" }}>
-                    Số phút học mỗi ngày (15–360)
-                  </span>
-                </label>
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <button
-                  type="button"
-                  disabled={planGoal.trim().length < 3 || genPlan.isPending}
-                  onClick={() => {
-                    const goalText = planGoal.trim();
-                    genPlan.mutate(
-                      { goal: goalText, days: planDays, minutes_per_day: planMins },
-                      {
-                        onSuccess: () => {
-                          setSelectedPlanGoal(goalText.slice(0, 70));
-                          setPlanGoal("");
-                        },
-                      }
-                    );
-                  }}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-50 cursor-pointer"
-                  style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
-                >
-                  {genPlan.isPending ? <Loader2 size={15} className="animate-spin" /> : <CalendarClock size={15} />}
-                  {genPlan.isPending ? "AI đang xếp lịch..." : "Lập lịch học AI"}
-                </button>
-                <Link
-                  href="/workspace?tab=calendar"
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-xl hover:bg-white/5 transition"
-                  style={{ color: "#38bdf8", border: "1px solid rgba(56, 189, 248, 0.35)" }}
-                >
-                  Xem đồng bộ trên Lịch Trung tâm học tập
-                  <ArrowRight size={13} />
-                </Link>
-              </div>
-            </div>
-
-            {/* Gom nhóm lịch theo từng Mục tiêu riêng biệt để không bị chồng chéo */}
-            {planGroups.length > 0 && (
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  {planGroups.map((g) => {
-                    const isSelected = activePlanGroup?.goal === g.goal;
-                    return (
-                      <button
-                        key={g.goal}
-                        type="button"
-                        onClick={() => setSelectedPlanGoal(g.goal)}
-                        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer"
-                        style={
-                          isSelected
-                            ? {
-                                background: "rgba(56, 189, 248, 0.18)",
-                                border: "1px solid rgba(56, 189, 248, 0.55)",
-                                color: "#e0f2fe",
-                              }
-                            : {
-                                background: "rgba(13,13,38,0.65)",
-                                border: "1px solid var(--border-subtle)",
-                                color: "var(--text-secondary)",
-                              }
-                        }
-                      >
-                        <span className="truncate max-w-[220px]">{g.goal}</span>
-                        <span
-                          className="px-1.5 py-0.5 rounded-md text-[10px]"
-                          style={{ background: "rgba(255,255,255,0.08)" }}
-                        >
-                          {g.done}/{g.items.length}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {activePlanGroup && (
-                  <div className="space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-                      <div>
-                        <p className="text-xs font-semibold" style={{ color: "#bae6fd" }}>
-                          Mục tiêu: {activePlanGroup.goal} ({activePlanGroup.done}/{activePlanGroup.items.length} buổi hoàn thành)
-                        </p>
-                        <p className="text-[11px] mt-0.5" style={{ color: "var(--text-muted)" }}>
-                          Mẹo: Bấm vòng tròn bên trái để đánh dấu đã học xong, hoặc bấm vào tên buổi học để mở khung chat hỏi AI giảng bài ngay.
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={delPlanByGoal.isPending}
-                        onClick={() => delPlanByGoal.mutate(activePlanGroup.goal)}
-                        className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg hover:bg-red-500/20 transition cursor-pointer"
-                        style={{ color: "#fca5a5" }}
-                      >
-                        <Trash2 size={12} />
-                        Xóa toàn bộ lịch mục tiêu này
-                      </button>
-                    </div>
-                    {activePlanGroup.items.map((item) => {
-                      const askPrompt = `Hãy giảng giải chi tiết và hướng dẫn tôi học phần "${item.topic}" (thuộc mục tiêu: ${activePlanGroup.goal}, thời lượng dự kiến ${item.duration_minutes} phút) kèm ví dụ minh họa và câu hỏi tự kiểm tra.`;
-                      return (
-                        <div
-                          key={item.id}
-                          className="card-night px-4 py-3.5 flex items-center justify-between gap-3 transition hover:border-purple-400/50"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => togglePlan.mutate(item.id)}
-                            title={item.is_completed ? "Đánh dấu chưa hoàn thành" : "Đánh dấu đã hoàn thành"}
-                            className="p-1 rounded-lg hover:bg-white/10 transition flex-shrink-0 cursor-pointer"
-                          >
-                            {item.is_completed ? (
-                              <CheckCircle2 size={18} color="#4ade80" />
-                            ) : (
-                              <Circle size={18} color="#8f86e0" />
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              router.push(`/chat/${chatId}?prompt=${encodeURIComponent(askPrompt)}`)
-                            }
-                            title="Nhấn để mở trò chuyện AI với câu hỏi sẵn về buổi học này"
-                            className="flex-1 min-w-0 text-left group cursor-pointer"
-                          >
-                            <p
-                              className={`text-sm font-semibold truncate group-hover:underline ${item.is_completed ? "line-through opacity-60" : ""}`}
-                              style={{ color: "var(--text-primary)" }}
-                            >
-                              {item.topic}
-                            </p>
-                            <p className="text-xs mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5" style={{ color: "var(--text-secondary)" }}>
-                              <span>{item.scheduled_date} · {item.time_slot} · {item.duration_minutes} phút</span>
-                              <span className="inline-flex items-center gap-1 font-medium" style={{ color: "#c4b5fd" }}>
-                                Hỏi AI <ArrowRight size={11} />
-                              </span>
-                            </p>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => delPlan.mutate(item.id)}
-                            title="Xóa buổi học này"
-                            className="p-1.5 rounded-lg hover:bg-red-500/20 cursor-pointer flex-shrink-0"
-                            style={{ color: "var(--error)" }}
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ═════════ 6. SMART NOTES ═════════ */}
+        {/* ═════════ 3. SMART NOTES ═════════ */}
         {tab === "notes" && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <div className="card-night p-4 space-y-3">

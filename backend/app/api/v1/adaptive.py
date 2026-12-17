@@ -490,7 +490,7 @@ JSON:"""
 
 
 class PlannerGenerateRequest(BaseModel):
-    conversation_id: str = Field(..., min_length=1, max_length=64)
+    conversation_id: Optional[str] = Field(default=None, max_length=64)
     goal: str = Field(..., min_length=3, max_length=500)
     days: int = Field(7, ge=1, le=30)
     minutes_per_day: int = Field(45, ge=15, le=480)
@@ -520,18 +520,16 @@ def split_plan_topic(raw_topic: str) -> tuple[str, str]:
 
 @router.get("/planner", summary="Danh sách lịch học theo ngày của AI Study Planner (kèm tên mục tiêu)")
 async def list_plan_items(
-    conversation_id: str = ConvQuery,
+    conversation_id: Optional[str] = Query(default=None, max_length=64),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
+    stmt = select(StudyPlanItem).where(StudyPlanItem.user_id == current_user.id)
+    if conversation_id and conversation_id.strip():
+        stmt = stmt.where(StudyPlanItem.conversation_id == conversation_id.strip())
     rows = (
         await db.execute(
-            select(StudyPlanItem)
-            .where(
-                StudyPlanItem.user_id == current_user.id,
-                StudyPlanItem.conversation_id == conversation_id,
-            )
-            .order_by(StudyPlanItem.scheduled_date.asc(), StudyPlanItem.created_at.asc())
+            stmt.order_by(StudyPlanItem.scheduled_date.asc(), StudyPlanItem.created_at.asc())
         )
     ).scalars().all()
     out = []
@@ -540,6 +538,7 @@ async def list_plan_items(
         out.append(
             {
                 "id": str(r.id),
+                "conversation_id": r.conversation_id if r.conversation_id and r.conversation_id != "global" else None,
                 "goal": goal_name,
                 "scheduled_date": r.scheduled_date,
                 "time_slot": r.time_slot,
@@ -559,7 +558,8 @@ async def generate_study_plan(
     current_user: User = Depends(get_current_active_user),
 ):
     base_date = date.fromisoformat(data.start_date) if data.start_date else date.today()
-    docs = await _ready_docs(db, current_user.id, data.conversation_id)
+    conv_id = (data.conversation_id or "").strip() or "global"
+    docs = await _ready_docs(db, current_user.id, conv_id) if conv_id != "global" else []
     ai = AIService()
     if docs:
         items = await ai.retrieve_with_sources(docs, data.goal, total_k=8, db=db)
@@ -590,7 +590,7 @@ async def generate_study_plan(
         sched = (base_date + timedelta(days=offset)).isoformat()
         row = StudyPlanItem(
             user_id=current_user.id,
-            conversation_id=data.conversation_id,
+            conversation_id=conv_id,
             scheduled_date=sched,
             time_slot=str(it.get("time_slot") or "Buổi tối")[:50],
             topic=encode_plan_topic(data.goal, str(it["topic"])),
@@ -632,19 +632,15 @@ async def generate_study_plan(
 
 @router.delete("/planner/by-goal", summary="Xóa toàn bộ buổi học thuộc một mục tiêu cụ thể")
 async def delete_plan_by_goal(
-    conversation_id: str = ConvQuery,
+    conversation_id: Optional[str] = Query(default=None, max_length=64),
     goal: str = Query(..., min_length=1, max_length=100),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    rows = (
-        await db.execute(
-            select(StudyPlanItem).where(
-                StudyPlanItem.user_id == current_user.id,
-                StudyPlanItem.conversation_id == conversation_id,
-            )
-        )
-    ).scalars().all()
+    stmt = select(StudyPlanItem).where(StudyPlanItem.user_id == current_user.id)
+    if conversation_id and conversation_id.strip():
+        stmt = stmt.where(StudyPlanItem.conversation_id == conversation_id.strip())
+    rows = (await db.execute(stmt)).scalars().all()
     deleted = 0
     target = goal.strip().lower()
     for r in rows:

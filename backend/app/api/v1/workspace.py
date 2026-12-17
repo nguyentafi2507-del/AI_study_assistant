@@ -382,7 +382,7 @@ async def get_notifications(
                     "type": "ai_plan",
                     "title": f"Lịch học AI ({g_name}): {', '.join(detail_parts)}",
                     "body": f"Buổi tiếp theo: {first_topic} ({items[0].time_slot}, {items[0].duration_minutes} phút).",
-                    "url": f"/chat/{conv_id}/adaptive?tab=planner" if conv_id else "/workspace?tab=calendar",
+                    "url": "/workspace?tab=calendar#goals-section",
                     "workspace_id": ws_id,
                     "workspace_name": ws_name,
                     "conversation_id": conv_id,
@@ -572,7 +572,7 @@ async def get_calendar(
                 "duration_minutes": pr.duration_minutes,
                 "is_completed": pr.is_completed,
                 "conversation_id": pr.conversation_id,
-                "url": f"/chat/{pr.conversation_id}/adaptive?tab=planner",
+                "url": "/workspace?tab=calendar#goals-section",
             }
         )
 

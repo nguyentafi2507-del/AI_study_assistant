@@ -35,6 +35,7 @@ export interface KnowledgeGraphData {
 
 export interface StudyPlanTask {
   id: string;
+  conversation_id?: string | null;
   goal?: string;
   scheduled_date: string;
   time_slot: string;
@@ -210,57 +211,93 @@ export function useGenerateKnowledgeGraph(chatId: string) {
   return { ...m, isPending: m.isPending || globalPending };
 }
 
-export function useStudyPlanner(chatId: string) {
+export function useStudyPlanner(chatId?: string) {
   return useQuery({
-    queryKey: ["adaptive", "planner", chatId],
+    queryKey: ["adaptive", "planner", chatId ?? "all"],
     queryFn: async () =>
-      (await api.get<StudyPlanTask[]>("/adaptive/planner", { params: { conversation_id: chatId } })).data,
+      (
+        await api.get<StudyPlanTask[]>("/adaptive/planner", {
+          params: chatId ? { conversation_id: chatId } : undefined,
+        })
+      ).data,
   });
 }
 
-export function useGeneratePlan(chatId: string) {
+export function useGeneratePlan(chatId?: string) {
   const qc = useQueryClient();
-  const mutationKey = ["gen", "planner", chatId] as const;
+  const mutationKey = ["gen", "planner", chatId ?? "all"] as const;
   const globalPending = useIsMutating({ mutationKey }) > 0;
   const m = useMutation({
     mutationKey,
-    mutationFn: async (p: { goal: string; days: number; minutes_per_day: number }) =>
-      (await api.post("/adaptive/planner/generate", { conversation_id: chatId, ...p }, { timeout: 120000 })).data,
+    mutationFn: async (p: {
+      goal: string;
+      days: number;
+      minutes_per_day: number;
+      conversation_id?: string | null;
+    }) =>
+      (
+        await api.post(
+          "/adaptive/planner/generate",
+          {
+            conversation_id: p.conversation_id ?? chatId ?? null,
+            goal: p.goal,
+            days: p.days,
+            minutes_per_day: p.minutes_per_day,
+          },
+          { timeout: 120000 }
+        )
+      ).data,
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["adaptive", "planner", chatId] });
+      qc.invalidateQueries({ queryKey: ["adaptive", "planner"] });
       qc.invalidateQueries({ queryKey: ["workspace", "goals"] });
       qc.invalidateQueries({ queryKey: ["workspace", "calendar"] });
       qc.invalidateQueries({ queryKey: ["workspace", "notifications"] });
-      toast.success("Đã lập lịch học AI & tự động gắn vào Mục tiêu học tập!");
+      toast.success("Đã tạo mục tiêu & AI chia lịch học từng ngày!");
     },
     onError: (e: any) => toast.error(e?.response?.data?.detail || "Lập lịch thất bại"),
   });
   return { ...m, isPending: m.isPending || globalPending };
 }
 
-export function useTogglePlanItem(chatId: string) {
+export function useTogglePlanItem(chatId?: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => (await api.post(`/adaptive/planner/${id}/toggle`)).data,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["adaptive", "planner", chatId] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["adaptive", "planner"] });
+      qc.invalidateQueries({ queryKey: ["workspace", "calendar"] });
+      qc.invalidateQueries({ queryKey: ["workspace", "notifications"] });
+      if (chatId) qc.invalidateQueries({ queryKey: ["adaptive", "planner", chatId] });
+    },
   });
 }
 
-export function useDeletePlanItem(chatId: string) {
+export function useDeletePlanItem(chatId?: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => (await api.delete(`/adaptive/planner/${id}`)).data,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["adaptive", "planner", chatId] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["adaptive", "planner"] });
+      qc.invalidateQueries({ queryKey: ["workspace", "calendar"] });
+      qc.invalidateQueries({ queryKey: ["workspace", "notifications"] });
+      if (chatId) qc.invalidateQueries({ queryKey: ["adaptive", "planner", chatId] });
+    },
   });
 }
 
-export function useDeletePlanByGoal(chatId: string) {
+export function useDeletePlanByGoal(chatId?: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (goal: string) =>
-      (await api.delete("/adaptive/planner/by-goal", { params: { conversation_id: chatId, goal } })).data,
+      (
+        await api.delete("/adaptive/planner/by-goal", {
+          params: chatId ? { conversation_id: chatId, goal } : { goal },
+        })
+      ).data,
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["adaptive", "planner", chatId] });
+      qc.invalidateQueries({ queryKey: ["adaptive", "planner"] });
+      qc.invalidateQueries({ queryKey: ["workspace", "calendar"] });
+      qc.invalidateQueries({ queryKey: ["workspace", "notifications"] });
       toast.success("Đã xóa toàn bộ lịch của mục tiêu này");
     },
   });

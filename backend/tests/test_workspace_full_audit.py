@@ -307,7 +307,7 @@ async def test_ai_planner_groups_by_goal_and_syncs_to_calendar_and_notifications
         assert any(
             n["type"] == "ai_plan"
             and "Ôn thi giữa kỳ RL" in n["title"]
-            and n["url"] == "/chat/conv-plan-1/adaptive?tab=planner"
+            and n["url"] == "/workspace?tab=calendar#goals-section"
             for n in notifs["items"]
         )
 
