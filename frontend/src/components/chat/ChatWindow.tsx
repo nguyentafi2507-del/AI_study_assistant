@@ -25,13 +25,6 @@ const QUICK_PROMPTS = [
   "Xem tiến độ học của tôi và gợi ý ôn tập",
 ];
 
-const TUTOR_MODES = [
-  { id: "default", label: "Gia sư chuẩn" },
-  { id: "socratic", label: "Socratic gợi mở" },
-  { id: "eli5", label: "Đơn giản (ELI5)" },
-  { id: "exam_coach", label: "Luyện thi & Chấm bài" },
-];
-
 export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps) {
   void _conversationId;
   const router = useRouter();
@@ -49,7 +42,6 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
     }
   }, [searchParams, router]);
 
-  const [tutorMode, setTutorMode] = useState("default");
   // B5: Giữ mặc định allowExternal=true (như hành vi cũ); tắt = chỉ bám tài liệu đã duyệt của Workspace
   const [allowExternal, setAllowExternal] = useState(true);
   const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
@@ -113,7 +105,7 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
     void _mentions;
     sendMessage(content, [], {
       ...options,
-      tutorMode,
+      tutorMode: "default",
       documentScope: "workspace",
       workspaceId: activeWorkspaceId || undefined,
       allowExternal,
@@ -125,7 +117,7 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
   const handleApprovePrompt = (promptText: string) => {
     sendMessage(promptText, [], {
       requireApproval: false,
-      tutorMode,
+      tutorMode: "default",
       documentScope: "workspace",
       workspaceId: activeWorkspaceId || undefined,
       allowExternal,
@@ -229,23 +221,6 @@ export function ChatWindow({ conversationId: _conversationId }: ChatWindowProps)
             >
               <span>{allowExternal ? "Kiến thức ngoài: Bật" : "Chỉ bám tài liệu"}</span>
             </button>
-            <select
-              value={tutorMode}
-              onChange={(e) => setTutorMode(e.target.value)}
-              title="Chế độ Gia sư AI (AI Tutor Mode)"
-              className="px-2 sm:px-2.5 py-1.5 sm:py-1 rounded-lg text-xs font-medium focus:outline-none flex-shrink-0"
-              style={{
-                background: "rgba(109, 94, 252, 0.16)",
-                border: "1px solid rgba(160, 140, 255, 0.35)",
-                color: "#c4b5fd",
-              }}
-            >
-              {TUTOR_MODES.map((m) => (
-                <option key={m.id} value={m.id} style={{ background: "#0d0d26", color: "#eeeaff" }}>
-                  Mode: {m.label}
-                </option>
-              ))}
-            </select>
           </div>
         </div>
 

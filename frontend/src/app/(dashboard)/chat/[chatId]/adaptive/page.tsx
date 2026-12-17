@@ -6,7 +6,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowRight,
   Bold,
-  Brain,
   CalendarClock,
   CheckCircle2,
   CheckSquare,
@@ -42,18 +41,21 @@ import {
   useAdaptiveRecommendations,
   useConceptMastery,
   useCreateNote,
+  useDeleteKnowledgeGraph,
   useDeleteNote,
   useDeletePlanByGoal,
   useDeletePlanItem,
   useGenerateKnowledgeGraph,
   useGeneratePlan,
   useKnowledgeGraph,
+  useKnowledgeGraphList,
   useNoteAIAssist,
   useSmartNotes,
   useStudyPlanner,
   useTogglePlanItem,
   useUpdateNote,
 } from "@/hooks/useAdaptive";
+import { useReadyDocs } from "@/hooks/useStudy";
 import { useWorkspaceByConversation } from "@/hooks/useStudyWorkspaces";
 
 type TabId = "adaptive" | "graph" | "planner" | "notes";
@@ -92,10 +94,25 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
   const wsLookup = useWorkspaceByConversation(chatId);
   const conceptMastery = useConceptMastery(wsLookup.data?.id);
 
-  // 2. Knowledge Graph
+  // 2. Knowledge Graph (chọn tài liệu + lưu nhiều bản đồ)
+  const readyDocs = useReadyDocs(chatId);
   const kg = useKnowledgeGraph(chatId);
+  const kgList = useKnowledgeGraphList(chatId);
   const genKg = useGenerateKnowledgeGraph(chatId);
+  const delKg = useDeleteKnowledgeGraph(chatId);
   const [kgTopic, setKgTopic] = useState("");
+  const [kgDocIds, setKgDocIds] = useState<string[]>([]);
+  const [selectedKgId, setSelectedKgId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (readyDocs.length > 0 && kgDocIds.length === 0) {
+      setKgDocIds([readyDocs[0].id]);
+    }
+  }, [readyDocs, kgDocIds.length]);
+
+  const savedGraphs = kgList.data ?? [];
+  const activeGraph =
+    savedGraphs.find((g) => g.id === selectedKgId) ?? savedGraphs[0] ?? kg.data ?? null;
 
   // 3. AI Study Planner
   const plan = useStudyPlanner(chatId);
@@ -135,8 +152,16 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
   const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
   const [noteTitle, setNoteTitle] = useState("");
   const [noteContent, setNoteContent] = useState("");
+  const [noteDocIds, setNoteDocIds] = useState<string[]>([]);
+  const [noteFocus, setNoteFocus] = useState("");
   const [previewNote, setPreviewNote] = useState(false);
   const noteTextareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (readyDocs.length > 0 && noteDocIds.length === 0) {
+      setNoteDocIds([readyDocs[0].id]);
+    }
+  }, [readyDocs, noteDocIds.length]);
 
   const selectNote = (n: { id: string; title: string; content: string }) => {
     setActiveNoteId(n.id);
@@ -343,51 +368,159 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
         {/* ═════════ 2. BẢN ĐỒ KIẾN THỨC ═════════ */}
         {tab === "graph" && (
           <div className="space-y-5">
-            <div className="card-night p-5 space-y-3">
+            <div className="card-night p-5 space-y-4">
               <div>
                 <h2 className="text-base font-bold" style={{ color: "var(--text-primary)" }}>
-                  Bản đồ kiến thức — Nhìn nhanh toàn bộ các ý chính liên kết với nhau
+                  Bản đồ kiến thức — Chọn tài liệu để vẽ bản đồ riêng, gọn gàng &amp; dễ hiểu
                 </h2>
                 <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>
-                  AI tự đọc tài liệu của bạn để vẽ thành sơ đồ các khái niệm chính và giải thích bằng lời dễ hiểu. Bạn có thể bấm vào từng ô để hỏi AI giảng sâu thêm.
+                  Chọn 1 hoặc vài tài liệu bạn muốn tổng hợp để bản đồ không bị quá dày. Mỗi lần vẽ sẽ được lưu thành 1 bản đồ riêng để bạn mở lại bất cứ lúc nào.
                 </p>
               </div>
+
+              {/* Chọn tài liệu nguồn cho Bản đồ kiến thức */}
+              {readyDocs.length > 0 && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold" style={{ color: "#c4b5fd" }}>
+                      Chọn tài liệu để vẽ bản đồ ({kgDocIds.length}/{readyDocs.length})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setKgDocIds(kgDocIds.length === readyDocs.length ? [readyDocs[0].id] : readyDocs.map((d) => d.id))
+                      }
+                      className="text-[11px] font-medium hover:underline cursor-pointer"
+                      style={{ color: "#93c5fd" }}
+                    >
+                      {kgDocIds.length === readyDocs.length ? "Chỉ chọn 1 tài liệu đầu" : "Chọn tất cả"}
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {readyDocs.map((d) => {
+                      const checked = kgDocIds.includes(d.id);
+                      return (
+                        <label
+                          key={d.id}
+                          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs cursor-pointer transition"
+                          style={{
+                            background: checked ? "rgba(109,94,252,0.22)" : "rgba(13,13,38,0.65)",
+                            border: checked ? "1px solid rgba(167,139,250,0.55)" : "1px solid var(--border-subtle)",
+                            color: checked ? "var(--text-primary)" : "var(--text-secondary)",
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              setKgDocIds((prev) =>
+                                prev.includes(d.id) ? prev.filter((id) => id !== d.id) : [...prev, d.id]
+                              )
+                            }
+                            className="accent-purple-500"
+                          />
+                          <span className="truncate max-w-[220px]" title={d.title}>
+                            {d.title}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               <div className="flex flex-wrap items-center gap-3">
                 <input
                   value={kgTopic}
                   onChange={(e) => setKgTopic(e.target.value)}
-                  placeholder="Nhập chủ đề muốn xem (hoặc bỏ trống để AI tự vẽ từ toàn bộ tài liệu)..."
+                  placeholder="Chủ đề muốn tập trung (tùy chọn — bỏ trống để vẽ toàn bộ tài liệu đã chọn)..."
                   className="flex-1 min-w-[220px] px-3.5 py-2.5 rounded-xl text-sm focus:outline-none"
                   style={inputStyle}
                 />
                 <button
                   type="button"
-                  disabled={genKg.isPending}
-                  onClick={() => genKg.mutate({ topic: kgTopic.trim() || undefined, forceRegenerate: false })}
+                  disabled={genKg.isPending || (readyDocs.length > 0 && kgDocIds.length === 0 && !kgTopic.trim())}
+                  onClick={() =>
+                    genKg.mutate(
+                      {
+                        topic: kgTopic.trim() || undefined,
+                        documentIds: kgDocIds,
+                        forceRegenerate: true,
+                      },
+                      {
+                        onSuccess: (created) => {
+                          if (created?.id) setSelectedKgId(created.id);
+                          setKgTopic("");
+                        },
+                      }
+                    )
+                  }
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-50 cursor-pointer"
                   style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
                 >
                   {genKg.isPending ? <Loader2 size={15} className="animate-spin" /> : <Network size={15} />}
-                  {genKg.isPending ? "Đang vẽ bản đồ..." : kg.data ? "Cập nhật bản đồ" : "Vẽ Bản đồ kiến thức"}
+                  {genKg.isPending ? "Đang vẽ bản đồ..." : "Tạo Bản đồ kiến thức mới"}
                 </button>
-                {kg.data && (
-                  <button
-                    type="button"
-                    disabled={genKg.isPending}
-                    onClick={() => genKg.mutate({ topic: kgTopic.trim() || undefined, forceRegenerate: true })}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold disabled:opacity-50 cursor-pointer"
-                    style={inputStyle}
-                    title="Vẽ lại một bản đồ hoàn toàn mới từ tài liệu hiện tại"
-                  >
-                    Vẽ lại bản mới
-                  </button>
-                )}
               </div>
             </div>
 
-            {kg.data ? (
+            {/* Danh sách các Bản đồ kiến thức đã lưu để chuyển đổi xem lại */}
+            {savedGraphs.length > 0 && (
+              <div className="card-night p-4 space-y-2.5">
+                <p className="text-xs font-semibold" style={{ color: "#c4b5fd" }}>
+                  Các Bản đồ kiến thức đã lưu ({savedGraphs.length}) — bấm để xem lại:
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {savedGraphs.map((g) => {
+                    const isCur = activeGraph?.id === g.id;
+                    return (
+                      <div
+                        key={g.id}
+                        className="inline-flex items-center gap-1.5 rounded-xl pl-3 pr-1.5 py-1.5 text-xs transition"
+                        style={
+                          isCur
+                            ? {
+                                background: "rgba(109,94,252,0.28)",
+                                border: "1px solid rgba(167,139,250,0.6)",
+                                color: "var(--text-primary)",
+                              }
+                            : {
+                                background: "rgba(13,13,38,0.65)",
+                                border: "1px solid var(--border-subtle)",
+                                color: "var(--text-secondary)",
+                              }
+                        }
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setSelectedKgId(g.id)}
+                          className="font-semibold truncate max-w-[240px] cursor-pointer text-left"
+                          title={g.title}
+                        >
+                          {g.title}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            delKg.mutate(g.id);
+                            if (selectedKgId === g.id) setSelectedKgId(null);
+                          }}
+                          title="Xóa bản đồ này"
+                          className="p-1 rounded-md hover:bg-red-500/20 cursor-pointer"
+                          style={{ color: "#fca5a5" }}
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {activeGraph ? (
               <KnowledgeGraphViewer
-                graph={kg.data}
+                graph={activeGraph}
                 chatId={chatId}
                 weakConcepts={rec.data?.weak_concepts ?? []}
                 conceptMastery={conceptMastery.data?.items ?? []}
@@ -397,7 +530,7 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
               <div className="card-night p-10 text-center">
                 <Network size={30} className="mx-auto mb-2" color="#c4b5fd" />
                 <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-                  Chưa có bản đồ kiến thức nào. Nhấn nút &quot;Vẽ Bản đồ kiến thức&quot; ở trên để AI tự tổng hợp từ tài liệu của bạn.
+                  Chưa có bản đồ kiến thức nào. Chọn tài liệu ở trên rồi nhấn &quot;Tạo Bản đồ kiến thức mới&quot; để AI vẽ giúp bạn.
                 </p>
               </div>
             )}
@@ -413,7 +546,7 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
                   Lập lịch học AI — Tự chia thời khóa biểu ôn tập từng ngày
                 </h2>
                 <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>
-                  Nhập mục tiêu cần ôn, số ngày học và thời lượng mỗi ngày — AI sẽ tự tạo danh sách buổi học chi tiết theo từng ngày dựa trên tài liệu trong không gian học tập.
+                  Nhập mục tiêu cần ôn, số ngày học và thời lượng mỗi ngày — AI sẽ tự chia lịch từng ngày và <strong>tự động tích hợp chung vào Mục tiêu học tập &amp; Lịch học</strong> ở Trung tâm học tập.
                 </p>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -760,15 +893,81 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
                     </div>
                   )}
 
-                  {/* Thanh công cụ AI cho Ghi chú thông minh */}
-                  <div className="space-y-2">
+                  {/* Chọn tài liệu nguồn & yêu cầu cụ thể cho AI Ghi chú */}
+                  <div
+                    className="p-3 rounded-xl space-y-2.5"
+                    style={{ background: "rgba(13,13,38,0.55)", border: "1px solid var(--border-subtle)" }}
+                  >
+                    {readyDocs.length > 0 && (
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-semibold" style={{ color: "#c4b5fd" }}>
+                            Tài liệu AI sẽ dựa vào ({noteDocIds.length}/{readyDocs.length}):
+                          </span>
+                          {readyDocs.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setNoteDocIds(
+                                  noteDocIds.length === readyDocs.length ? [readyDocs[0].id] : readyDocs.map((d) => d.id)
+                                )
+                              }
+                              className="text-[11px] hover:underline cursor-pointer"
+                              style={{ color: "#93c5fd" }}
+                            >
+                              {noteDocIds.length === readyDocs.length ? "Chỉ chọn 1 tài liệu" : "Chọn tất cả"}
+                            </button>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {readyDocs.map((d) => {
+                            const checked = noteDocIds.includes(d.id);
+                            return (
+                              <label
+                                key={d.id}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] cursor-pointer transition"
+                                style={{
+                                  background: checked ? "rgba(52, 211, 153, 0.16)" : "rgba(255,255,255,0.03)",
+                                  border: checked
+                                    ? "1px solid rgba(52, 211, 153, 0.45)"
+                                    : "1px solid var(--border-subtle)",
+                                  color: checked ? "#a7f3d0" : "var(--text-secondary)",
+                                }}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() =>
+                                    setNoteDocIds((prev) =>
+                                      prev.includes(d.id) ? prev.filter((id) => id !== d.id) : [...prev, d.id]
+                                    )
+                                  }
+                                  className="accent-emerald-500"
+                                />
+                                <span className="truncate max-w-[200px]" title={d.title}>
+                                  {d.title}
+                                </span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    <input
+                      value={noteFocus}
+                      onChange={(e) => setNoteFocus(e.target.value)}
+                      placeholder="Muốn AI ghi chú về phần nào? (VD: Tóm tắt công thức chương 2, So sánh 2 thuật toán... — để trống để tổng hợp toàn bộ)"
+                      className="w-full px-3 py-2 rounded-lg text-xs focus:outline-none"
+                      style={inputStyle}
+                    />
+
+                    {/* 3 chức năng AI gọn gàng, rõ ràng, không trùng lặp */}
                     <div className="flex flex-wrap gap-2">
                       {(
                         [
-                          { action: "generate_from_docs", label: "AI Tự viết ghi chú từ tài liệu", icon: Sparkles },
-                          { action: "expand", label: "AI Viết chi tiết thêm", icon: Wand2 },
-                          { action: "summarize", label: "AI Tóm gọn để ôn thi", icon: Brain },
-                          { action: "polish", label: "AI Trình bày đẹp & rõ hơn", icon: FilePenLine },
+                          { action: "compose_from_docs", label: "AI Soạn / Bổ sung từ tài liệu đã chọn", icon: Sparkles },
+                          { action: "condense_and_polish", label: "AI Tóm gọn & Trình bày đẹp", icon: Wand2 },
                           { action: "flashcards", label: "Tạo Flashcards từ ghi chú này", icon: Layers },
                         ] as const
                       ).map((btn) => {
@@ -786,6 +985,8 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
                                   title: noteTitle,
                                   content: noteContent,
                                   workspace_id: wsLookup.data?.id ?? null,
+                                  document_ids: noteDocIds,
+                                  instruction: noteFocus,
                                 },
                                 {
                                   onSuccess: (res: any) => {
@@ -797,14 +998,14 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium hover:brightness-125 transition cursor-pointer disabled:opacity-60"
                             style={{
                               background:
-                                btn.action === "generate_from_docs"
+                                btn.action === "compose_from_docs"
                                   ? "rgba(52, 211, 153, 0.16)"
                                   : "rgba(109,94,252,0.16)",
                               border:
-                                btn.action === "generate_from_docs"
+                                btn.action === "compose_from_docs"
                                   ? "1px solid rgba(52, 211, 153, 0.38)"
                                   : "1px solid rgba(160,140,255,0.32)",
-                              color: btn.action === "generate_from_docs" ? "#6ee7b7" : "#c4b5fd",
+                              color: btn.action === "compose_from_docs" ? "#6ee7b7" : "#c4b5fd",
                             }}
                           >
                             {noteAI.isPending ? <Loader2 size={12} className="animate-spin" /> : <Icon size={12} />}
@@ -813,12 +1014,6 @@ export default function AdaptiveStudioPage({ params }: { params: Promise<{ chatI
                         );
                       })}
                     </div>
-                    {wsLookup.data && (
-                      <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-                        AI tự động dựa vào tài liệu trong không gian <strong style={{ color: "#c4b5fd" }}>{wsLookup.data.name}</strong>
-                        {wsLookup.data.subject ? ` (${wsLookup.data.subject})` : ""} để hỗ trợ bạn ghi chép nhanh hơn.
-                      </p>
-                    )}
                   </div>
 
                   {previewNote ? (

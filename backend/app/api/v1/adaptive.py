@@ -278,7 +278,58 @@ JSON:"""
 class KnowledgeGraphGenerateRequest(BaseModel):
     conversation_id: str = Field(..., min_length=1, max_length=64)
     topic: Optional[str] = None
+    document_ids: List[uuid.UUID] = []
     force_regenerate: bool = False
+
+
+@router.get("/knowledge-graph/list", summary="Danh sách tất cả Bản đồ kiến thức đã lưu của cuộc trò chuyện")
+async def list_knowledge_graphs(
+    conversation_id: str = ConvQuery,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    rows = (
+        await db.execute(
+            select(KnowledgeGraphSnapshot)
+            .where(
+                KnowledgeGraphSnapshot.user_id == current_user.id,
+                KnowledgeGraphSnapshot.conversation_id == conversation_id,
+            )
+            .order_by(KnowledgeGraphSnapshot.created_at.desc())
+            .limit(20)
+        )
+    ).scalars().all()
+    return [
+        {
+            "id": str(r.id),
+            "title": r.title,
+            "nodes": r.nodes,
+            "edges": r.edges,
+            "created_at": r.created_at.isoformat(),
+        }
+        for r in rows
+    ]
+
+
+@router.delete("/knowledge-graph/{graph_id}", summary="Xóa một Bản đồ kiến thức đã lưu")
+async def delete_knowledge_graph(
+    graph_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    row = (
+        await db.execute(
+            select(KnowledgeGraphSnapshot).where(
+                KnowledgeGraphSnapshot.id == graph_id,
+                KnowledgeGraphSnapshot.user_id == current_user.id,
+            )
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy Bản đồ kiến thức.")
+    await db.delete(row)
+    await db.commit()
+    return {"success": True}
 
 
 @router.get("/knowledge-graph", summary="Lấy đồ thị kiến thức mới nhất của cuộc trò chuyện")
@@ -315,11 +366,17 @@ async def generate_knowledge_graph(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    docs = await _ready_docs(db, current_user.id, data.conversation_id)
+    all_docs = await _ready_docs(db, current_user.id, data.conversation_id)
+    if data.document_ids:
+        sel = set(data.document_ids)
+        docs = [d for d in all_docs if d.id in sel]
+        if not docs:
+            raise HTTPException(status_code=400, detail="Không tìm thấy tài liệu đã chọn trong Không gian học tập.")
+    else:
+        docs = all_docs
 
-    # Ổn định hóa đồ thị: nếu tài liệu không thay đổi và không yêu cầu tạo mới (`force_regenerate=False`),
-    # tái dùng snapshot hiện có để tránh mỗi lần bấm lại ra một đồ thị khác nhau trên cùng 1 tài liệu.
-    if docs and not data.force_regenerate and not (data.topic or "").strip():
+    # Chỉ tái dùng bản cũ khi người dùng không chọn tài liệu riêng, không nhập chủ đề và không yêu cầu tạo mới
+    if docs and not data.force_regenerate and not data.document_ids and not (data.topic or "").strip():
         existing = (
             await db.execute(
                 select(KnowledgeGraphSnapshot)
@@ -382,7 +439,16 @@ async def generate_knowledge_graph(
             for e in edges
             if isinstance(e, dict) and str(e.get("source", "")) in valid_ids and str(e.get("target", "")) in valid_ids
         ]
-        title = str(parsed.get("title") or data.topic or "Đồ thị Kiến thức")[:255]
+        default_title = (
+            docs[0].title.rsplit(".", 1)[0]
+            if len(docs) == 1
+            else (data.topic or "Bản đồ kiến thức")
+        )
+        raw_title = str(parsed.get("title") or default_title).strip()
+        if len(docs) == 1 and default_title.lower() not in raw_title.lower():
+            title = f"{raw_title} ({default_title})"[:255]
+        else:
+            title = raw_title[:255]
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"AI trả về cấu trúc đồ thị chưa hợp lệ: {str(e)[:120]}")
 
@@ -534,8 +600,34 @@ async def generate_study_plan(
         db.add(row)
         created.append(row)
 
+    # Tự động tích hợp Lập lịch học AI vào Mục tiêu học tập (StudyGoal) để đồng bộ 1 chỗ trên Trung tâm học tập
+    from app.models.workspace import StudyGoal
+
+    goal_title = data.goal.strip()[:180]
+    existing_goal = (
+        await db.execute(
+            select(StudyGoal).where(
+                StudyGoal.user_id == current_user.id,
+                StudyGoal.title == goal_title,
+                StudyGoal.is_active.is_(True),
+            )
+        )
+    ).scalar_one_or_none()
+    if existing_goal is None and goal_title:
+        db.add(
+            StudyGoal(
+                user_id=current_user.id,
+                title=goal_title,
+                period="daily",
+                target_minutes=data.minutes_per_day,
+                target_quizzes=1,
+                target_cards=10,
+                is_active=True,
+            )
+        )
+
     await db.commit()
-    return {"created": len(created), "goal": data.goal.strip()[:70]}
+    return {"created": len(created), "goal": data.goal.strip()[:70], "synced_goal": True}
 
 
 @router.delete("/planner/by-goal", summary="Xóa toàn bộ buổi học thuộc một mục tiêu cụ thể")
@@ -1296,10 +1388,20 @@ class NoteUpdate(BaseModel):
 
 
 class NoteAIAssistRequest(BaseModel):
-    action: Literal["generate_from_docs", "expand", "summarize", "polish", "flashcards"]
+    action: Literal[
+        "compose_from_docs",
+        "condense_and_polish",
+        "generate_from_docs",
+        "expand",
+        "summarize",
+        "polish",
+        "flashcards",
+    ]
     title: Optional[str] = None
     content: Optional[str] = None
     workspace_id: Optional[uuid.UUID] = None
+    document_ids: List[uuid.UUID] = []
+    instruction: Optional[str] = Field(None, max_length=500)
 
 
 @router.get("/notes", summary="Danh sách Ghi chú thông minh của cuộc trò chuyện")
@@ -1462,21 +1564,28 @@ async def note_ai_assist(
                 ).scalars().all()
             )
 
-    if data.action == "generate_from_docs" and not docs:
+    # Lọc đúng các tài liệu người dùng đã tick chọn (tránh mơ hồ khi Không gian có nhiều tài liệu)
+    if data.document_ids:
+        sel_ids = set(data.document_ids)
+        docs = [d for d in docs if d.id in sel_ids]
+
+    if data.action in ("generate_from_docs", "compose_from_docs") and not docs:
         raise HTTPException(
             status_code=400,
-            detail="Không gian học tập chưa có tài liệu đã duyệt và sẵn sàng để AI tạo ghi chú.",
+            detail="Vui lòng chọn ít nhất 1 tài liệu đã duyệt và sẵn sàng để AI soạn ghi chú.",
         )
-    if data.action in ("summarize", "polish") and not note.content.strip():
-        raise HTTPException(status_code=400, detail="Ghi chú đang trống. Hãy nhập nội dung trước.")
+    if data.action in ("summarize", "polish", "condense_and_polish") and not note.content.strip():
+        raise HTTPException(status_code=400, detail="Ghi chú đang trống. Hãy nhập nội dung hoặc nhờ AI soạn từ tài liệu trước.")
 
     ai = AIService()
     rag_blocks: List[str] = []
     sources_used: List[str] = []
+    user_focus = (data.instruction or "").strip()
     if docs:
         query_seed = " ".join(
             part
             for part in (
+                user_focus,
                 note.title if note.title.lower() != "ghi chú mới" else "",
                 note.content[:300],
                 ws_obj.subject if ws_obj and ws_obj.subject else "",
@@ -1513,6 +1622,29 @@ async def note_ai_assist(
     )
 
     instructions = {
+        "compose_from_docs": (
+            "Dựa CHẶT CHẼ vào các tài liệu người học đã chọn bên dưới"
+            + (f" và TẬP TRUNG vào yêu cầu cụ thể: \"{user_focus}\"" if user_focus else "")
+            + ", hãy "
+            + (
+                "mở rộng và hoàn thiện ghi chú hiện có của người học thành bản chi tiết, đầy đủ"
+                if note.content.strip()
+                else "soạn một bản **Ghi chú học tập thông minh** hoàn chỉnh"
+            )
+            + " bằng tiếng Việt rõ ràng, dễ hiểu gồm:\n"
+            "1. **Tổng quan & Ý chính trọng tâm**\n"
+            "2. **Khái niệm & Công thức cốt lõi** (công thức toán viết gọn gàng bằng LaTeX `$...$` / `$$...$$`)\n"
+            "3. **Ví dụ minh họa từ tài liệu**\n"
+            "4. **Lưu ý dễ nhầm lẫn & Mẹo ôn thi**\n"
+            "5. **2–3 câu hỏi tự kiểm tra nhanh**\n"
+            "Ghi trích dẫn tên tài liệu (và trang nếu có). Không bịa kiến thức ngoài tài liệu."
+        ),
+        "condense_and_polish": (
+            "Hãy biên tập lại ghi chú hiện tại của người học thành bản **cô đọng, sạch đẹp và dễ ôn thi** bằng tiếng Việt"
+            + (f" (ưu tiên theo yêu cầu: \"{user_focus}\")" if user_focus else "")
+            + ": giữ trọn các ý cốt lõi dạng gạch đầu dòng rõ ràng, sửa lỗi chính tả, "
+            "định dạng lại tiêu đề & công thức toán chuẩn đẹp (`$...$` / `$$...$$`), đối chiếu nhất quán với tài liệu."
+        ),
         "generate_from_docs": (
             "Dựa CHẶT CHẼ vào ngữ cảnh Không gian học tập và các trích đoạn tài liệu bên dưới, "
             "hãy tạo một bản **Ghi chú học tập thông minh** bằng tiếng Việt có cấu trúc Markdown rõ ràng gồm:\n"

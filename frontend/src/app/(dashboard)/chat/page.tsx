@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -16,7 +16,6 @@ import {
   Map,
   MessageSquare,
   Plus,
-  Search,
   Send,
   Sparkles,
   Target,
@@ -95,33 +94,10 @@ export default function ChatListPage() {
   const createWsConv = useCreateWorkspaceConversation(activeWorkspace?.id ?? "");
   const ensureConversation = useChatStore((s) => s.ensureConversation);
 
-  const [query, setQuery] = useState("");
   const [prompt, setPrompt] = useState("");
-  const searchRef = useRef<HTMLInputElement>(null);
   const workspacesSectionRef = useRef<HTMLElement>(null);
 
-  // Ctrl + K để tìm kiếm nhanh
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        searchRef.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
-  const filteredWorkspaces = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return workspaces;
-    return workspaces.filter(
-      (ws) =>
-        ws.name.toLowerCase().includes(q) ||
-        (ws.subject || "").toLowerCase().includes(q) ||
-        (ws.learning_goal || "").toLowerCase().includes(q)
-    );
-  }, [workspaces, query]);
+  const filteredWorkspaces = workspaces;
 
   const openWorkspaceTool = async (slug: string, title: string) => {
     if (!activeWorkspace) {
@@ -193,25 +169,11 @@ export default function ChatListPage() {
       <Sidebar variant="home" />
 
       <main className="flex-1 overflow-y-auto min-w-0">
-        {/* ─── Thanh trên cùng: tìm kiếm + người dùng ─── */}
+        {/* ─── Thanh trên cùng: tìm kiếm toàn cục + thông báo + người dùng ─── */}
         <header
-          className="flex items-center gap-2 sm:gap-4 pl-16 lg:pl-8 pr-3 sm:pr-8 py-3 sm:py-4 sticky top-0 z-10 safe-top"
+          className="flex items-center justify-end gap-2 sm:gap-4 pl-16 lg:pl-8 pr-3 sm:pr-8 py-3 sm:py-4 sticky top-0 z-10 safe-top"
           style={{ background: "rgba(8,8,24,0.72)", backdropFilter: "blur(12px)" }}
         >
-          <div
-            className="flex items-center gap-2 sm:gap-3 flex-1 max-w-xl px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl min-w-0"
-            style={{ background: "var(--bg-secondary)", border: "1px solid var(--border-default)" }}
-          >
-            <Search size={16} className="flex-shrink-0" style={{ color: "var(--text-secondary)" }} />
-            <input
-              ref={searchRef}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Tìm không gian học tập... (Ctrl + K)"
-              className="flex-1 min-w-0 bg-transparent text-base sm:text-sm focus:outline-none"
-              style={{ color: "var(--text-primary)" }}
-            />
-          </div>
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2.5 flex-shrink-0">
             <GlobalSearchButton />
             <NotificationBell />
@@ -473,21 +435,19 @@ export default function ChatListPage() {
               >
                 <FolderKanban size={32} className="mx-auto" style={{ color: "#c4b5fd" }} />
                 <p className="text-base font-semibold" style={{ color: "var(--text-primary)" }}>
-                  {query ? "Không tìm thấy không gian học tập phù hợp" : "Bạn chưa có không gian học tập nào"}
+                  Bạn chưa có không gian học tập nào
                 </p>
                 <p className="text-xs max-w-md mx-auto" style={{ color: "var(--text-secondary)" }}>
                   Tạo một không gian cho từng môn học hoặc mục tiêu ôn thi để AI phân loại tài liệu và đồng hành chính xác hơn.
                 </p>
-                {!query && (
-                  <Link
-                    href="/workspaces"
-                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-semibold text-white"
-                    style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
-                  >
-                    <Plus size={15} />
-                    Tạo không gian học tập đầu tiên
-                  </Link>
-                )}
+                <Link
+                  href="/workspaces"
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-semibold text-white"
+                  style={{ background: "linear-gradient(135deg, var(--accent-from), var(--accent-to))" }}
+                >
+                  <Plus size={15} />
+                  Tạo không gian học tập đầu tiên
+                </Link>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

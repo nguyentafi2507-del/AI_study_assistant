@@ -156,32 +156,56 @@ export function useKnowledgeGraph(chatId: string) {
   });
 }
 
+export function useKnowledgeGraphList(chatId: string) {
+  return useQuery({
+    queryKey: ["adaptive", "kg-list", chatId],
+    queryFn: async () =>
+      (await api.get<KnowledgeGraphData[]>("/adaptive/knowledge-graph/list", { params: { conversation_id: chatId } }))
+        .data,
+  });
+}
+
+export function useDeleteKnowledgeGraph(chatId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (graphId: string) => (await api.delete(`/adaptive/knowledge-graph/${graphId}`)).data,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["adaptive", "kg-list", chatId] });
+      qc.invalidateQueries({ queryKey: ["adaptive", "kg", chatId] });
+      toast.success("Đã xóa Bản đồ kiến thức");
+    },
+    onError: () => toast.error("Không thể xóa Bản đồ kiến thức"),
+  });
+}
+
 export function useGenerateKnowledgeGraph(chatId: string) {
   const qc = useQueryClient();
   const mutationKey = ["gen", "kg", chatId] as const;
   const globalPending = useIsMutating({ mutationKey }) > 0;
   const m = useMutation({
     mutationKey,
-    mutationFn: async (arg?: string | { topic?: string; forceRegenerate?: boolean }) => {
+    mutationFn: async (arg?: string | { topic?: string; documentIds?: string[]; forceRegenerate?: boolean }) => {
       const topic = typeof arg === "string" ? arg : arg?.topic;
+      const document_ids = typeof arg === "object" && arg?.documentIds ? arg.documentIds : [];
       const force_regenerate = typeof arg === "object" ? Boolean(arg?.forceRegenerate) : false;
       return (
         await api.post<KnowledgeGraphData & { reused?: boolean }>(
           "/adaptive/knowledge-graph/generate",
-          { conversation_id: chatId, topic: topic || undefined, force_regenerate },
+          { conversation_id: chatId, topic: topic || undefined, document_ids, force_regenerate },
           { timeout: 120000 }
         )
       ).data;
     },
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ["adaptive", "kg", chatId] });
+      qc.invalidateQueries({ queryKey: ["adaptive", "kg-list", chatId] });
       toast.success(
         res?.reused
-          ? "Giữ nguyên Đồ thị Kiến thức ổn định cho tài liệu hiện tại (nhấn 'Tạo lại bản mới' nếu muốn dựng lại)."
-          : "Đã xây dựng Đồ thị Kiến thức"
+          ? "Đang hiển thị Bản đồ kiến thức đã lưu cho tài liệu hiện tại."
+          : "Đã tạo và lưu Bản đồ kiến thức mới!"
       );
     },
-    onError: (e: any) => toast.error(e?.response?.data?.detail || "Tạo đồ thị thất bại"),
+    onError: (e: any) => toast.error(e?.response?.data?.detail || "Tạo Bản đồ kiến thức thất bại"),
   });
   return { ...m, isPending: m.isPending || globalPending };
 }
@@ -204,7 +228,10 @@ export function useGeneratePlan(chatId: string) {
       (await api.post("/adaptive/planner/generate", { conversation_id: chatId, ...p }, { timeout: 120000 })).data,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["adaptive", "planner", chatId] });
-      toast.success("AI đã lập xong lịch học từng ngày");
+      qc.invalidateQueries({ queryKey: ["workspace", "goals"] });
+      qc.invalidateQueries({ queryKey: ["workspace", "calendar"] });
+      qc.invalidateQueries({ queryKey: ["workspace", "notifications"] });
+      toast.success("Đã lập lịch học AI & tự động gắn vào Mục tiêu học tập!");
     },
     onError: (e: any) => toast.error(e?.response?.data?.detail || "Lập lịch thất bại"),
   });
@@ -418,10 +445,19 @@ export function useNoteAIAssist(chatId: string) {
   return useMutation({
     mutationFn: async (p: {
       id: string;
-      action: "generate_from_docs" | "expand" | "summarize" | "polish" | "flashcards";
+      action:
+        | "compose_from_docs"
+        | "condense_and_polish"
+        | "generate_from_docs"
+        | "expand"
+        | "summarize"
+        | "polish"
+        | "flashcards";
       title?: string;
       content?: string;
       workspace_id?: string | null;
+      document_ids?: string[];
+      instruction?: string;
     }) =>
       (
         await api.post(
@@ -431,6 +467,8 @@ export function useNoteAIAssist(chatId: string) {
             title: p.title,
             content: p.content,
             workspace_id: p.workspace_id || undefined,
+            document_ids: p.document_ids ?? [],
+            instruction: p.instruction?.trim() || undefined,
           },
           { timeout: 120000 }
         )

@@ -28,8 +28,6 @@
    - **Lộ trình học & Ôn tập thông minh:** Lập Roadmap từng chặng, Đồ thị Kiến thức, Lập lịch AI và Ghi chú thông minh.
    - **Trung tâm học tập & Thống kê:** Theo dõi lịch học, mục tiêu học tập, dấu trang và xuất/nhập dữ liệu sao lưu JSON.
 
-> **Lưu ý:** Backend đang chạy trên gói miễn phí Render Free nên nếu hệ thống vừa nghỉ sau 15 phút không có truy cập, lần mở/đăng nhập đầu tiên có thể mất khoảng 30–50 giây để máy chủ khởi động lại, sau đó sẽ phản hồi bình thường.
-
 ---
 
 ## 📌 Tính năng chính
